@@ -214,8 +214,8 @@ async function loadPays() {
     const { items } = await call('adminTossOrders');
     if (!items.length) { $('#paylist').innerHTML = '<p class="empty">아직 홈페이지 결제가 없어요.</p>'; return; }
     $('#paylist').innerHTML = items.map((o) => `<div class="row" data-o="${esc(o.orderId)}">
-      <div class="line"><span class="tag${o.status === 'canceled' ? ' red' : ''}">${o.status === 'canceled' ? '취소됨' : '결제 완료'}</span><span class="sub">${o.amount.toLocaleString()}원 · ${o.points.toLocaleString()}P · ${esc(o.method || '')} · ${esc(day(o.at))}</span></div>
-      <div class="quote">주문번호 ${esc(o.orderId)} · 회원 ${esc(o.uid.slice(0, 8))}… · 지금 충전 포인트 ${o.paidNow.toLocaleString()}P</div>
+      <div class="line"><span class="tag${o.status === 'canceled' ? ' red' : ''}">${o.status === 'canceled' ? '취소됨' : '결제 완료'}</span><span class="sub">${o.amount.toLocaleString()}원 · ${o.type === 'wreath' ? '근조화환(' + esc(NAMES[o.wcode] || o.wcode) + ')' : o.points.toLocaleString() + 'P'} · ${esc(o.method || '')} · ${esc(day(o.at))}</span></div>
+      <div class="quote">주문번호 ${esc(o.orderId)} · 회원 ${esc(o.uid.slice(0, 8))}… · ${o.type === 'wreath' ? '취소하면 화환도 내려가요' : '지금 충전 포인트 ' + o.paidNow.toLocaleString() + 'P'}</div>
       ${o.status === 'done' ? '<div class="line"><button class="btn" data-c="1" type="button">결제 취소</button></div>' : ''}
       <p class="msg" role="status"></p></div>`).join('');
     document.querySelectorAll('#paylist .row').forEach((row) => {

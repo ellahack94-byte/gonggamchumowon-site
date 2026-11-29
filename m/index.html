@@ -155,6 +155,8 @@ textarea { min-height: 120px; resize: vertical; }
 .err { color: #f0a58f; font-size: 15px; margin-top: 10px; min-height: 1em; }
 form .btns { display: flex; gap: 10px; margin-top: 16px; }
 form .btns .btn { flex: 1; }
+.wf .btns { flex-wrap: wrap; }
+.wf .btns #wcard { order: 3; flex-basis: 100%; }
 
 .app { margin: 34px 0 20px; padding: 22px; border-radius: 18px; background: linear-gradient(160deg, #241f19, #17140f); border: 1px solid #4b4031; }
 .app h2 { font-family: var(--display); font-weight: 400; font-size: 21px; margin: 0 0 6px; }
@@ -211,6 +213,8 @@ footer a { color: var(--sub); }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://js.tosspayments.com/v2/standard"></script>
+<script src="/js/toss.js?v=1"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/figs.js?v=1"></script>
 
@@ -304,25 +308,58 @@ async function wreathForm(v) {
     try { const w = await GG.call('getWallet', {}); const n = (w.free || 0) + (w.paid || 0); $('#wbal').innerHTML = `내 포인트 ${n.toLocaleString('ko-KR')}P · 1P = 1원으로 보내요. <a href="/charge/" style="color:var(--gold)">포인트 충전하기</a>`; } catch (e) {}
   }
   $('#wcancel').onclick = () => { f.hidden = true; };
-  f.onsubmit = async (e) => {
-    e.preventDefault(); err.textContent = '';
+  const read = async () => {
+    err.textContent = '';
     const uu = await GG.user();
-    if (!GG.isMember(uu)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (!GG.isMember(uu)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); return null; }
     const phrase = $('#wp').value === '__custom' ? $('#wpc').value.trim() : $('#wp').value;
     const from = $('#wfrom').value.trim();
-    if (!phrase) { err.textContent = '리본 문구를 적어 주세요.'; return; }
-    if (!from) { err.textContent = '보내는 분 이름을 적어 주세요.'; return; }
-    const k = WDATA.kinds.find((x) => x.id === kind);
+    if (!phrase) { err.textContent = '리본 문구를 적어 주세요.'; return null; }
+    if (!from) { err.textContent = '보내는 분 이름을 적어 주세요.'; return null; }
+    return { uu, phrase, from, k: WDATA.kinds.find((x) => x.id === kind) };
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const r0 = await read(); if (!r0) return;
     $('#wsend').disabled = true;
     try {
-      const r = await GG.call('sendWreath', { code: v.code, kind, phrase, from, expect: k.price });
-      $('#wr-list').innerHTML = wreathItems(r.wreaths); $('#wr-n').textContent = r.wreaths.length + '개';
-      const fr = document.querySelector('.v3d iframe'); try { fr.contentWindow.chumowonWreaths(r.wreaths); } catch (x) {}
+      const r = await GG.call('sendWreath', { code: v.code, kind, phrase: r0.phrase, from: r0.from, expect: r0.k.price });
+      showWreaths(r.wreaths);
       f.hidden = true; toast('근조화환을 보냈어요. 분향소에 세워졌어요.');
       document.querySelector('.v3d').scrollIntoView({ behavior: 'smooth' });
     } catch (x) { err.textContent = x.message; }
     $('#wsend').disabled = false;
   };
+  /* 포인트 없이 카드·간편결제로 바로 보내기: 결제가 끝나면 이 페이지로 돌아와 화환을 세운다 */
+  $('#wcard').onclick = async () => {
+    const r0 = await read(); if (!r0) return;
+    $('#wcard').disabled = true; $('#wcard').textContent = '결제창을 여는 중…';
+    try {
+      const o = await GG.call('tossOrder', { productId: 'wreath', code: v.code, kind, phrase: r0.phrase, from: r0.from });
+      const back = location.origin + '/m/?c=' + encodeURIComponent(v.code);
+      await GGPay.open(r0.uu, o, back + '&wok=1', back + '&wfail=1');
+    } catch (x) { if (!x || x.code !== 'USER_CANCEL') err.textContent = (x && x.message) || '결제창을 열지 못했어요.'; }
+    $('#wcard').disabled = false; $('#wcard').textContent = '카드·간편결제로 보내기';
+  };
+}
+function showWreaths(list) {
+  $('#wr-list').innerHTML = wreathItems(list); $('#wr-n').textContent = list.length + '개';
+  const fr = document.querySelector('.v3d iframe'); try { fr.contentWindow.chumowonWreaths(list); } catch (x) {}
+}
+/* 카드 결제창에서 돌아왔을 때 */
+async function wreathReturn() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('wfail')) { toast(q.get('message') || '결제를 취소했어요.'); history.replaceState(null, '', '/m/?c=' + code); return; }
+  if (!q.get('wok') || !q.get('paymentKey')) return;
+  history.replaceState(null, '', '/m/?c=' + code);
+  toast('결제를 확인하는 중이에요…');
+  try {
+    await GG.requireMember();
+    const r = await GG.call('tossConfirm', { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) });
+    if (r.wreaths) showWreaths(r.wreaths);
+    toast('근조화환을 보냈어요. 분향소에 세워졌어요.');
+    setTimeout(() => { const el = document.querySelector('.v3d'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 400);
+  } catch (x) { toast((x.message || '결제를 마치지 못했어요.') + ' 돈이 빠져나갔다면 주문번호 ' + (q.get('orderId') || '') + '를 알려 주세요.'); }
 }
 async function letters(v) {
   const box = $('#lt-box');
@@ -397,7 +434,7 @@ function render(v) {
       <p class="wf-note">화면 속 분향소에 세워지는 디지털 화환이에요(실물 배송 없음). 세워진 뒤에는 철회·환불이 어려워요. <a href="/terms.html" target="_blank">이용약관</a></p>
       <p class="wf-note" id="wbal"></p>
       <div class="err" id="werr"></div>
-      <div class="btns"><button type="button" class="btn line" id="wcancel">닫기</button><button type="submit" class="btn gold" id="wsend">보내기</button></div>
+      <div class="btns"><button type="button" class="btn line" id="wcancel">닫기</button><button type="button" class="btn line" id="wcard">카드·간편결제로 보내기</button><button type="submit" class="btn gold" id="wsend">포인트로 보내기</button></div>
     </form>
   </section>
   ${(v.story && (v.story.bio || v.story.life.length)) || FIG_VIDEO[v.code] ? `<section class="story" aria-labelledby="st"><h2 id="st">생애 이야기</h2>${v.story && v.story.bio ? `<p class="bio">${esc(v.story.bio)}</p>` : ''}${FIG_VIDEO[v.code] ? `<figure class="yt"><div class="yt-box"><iframe src="https://www.youtube-nocookie.com/embed/${FIG_VIDEO[v.code][0]}?rel=0" title="${esc(FIG_VIDEO[v.code][1])}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><figcaption>생애를 담은 영상 · ${esc(FIG_VIDEO[v.code][1])}</figcaption></figure>` : ''}${v.story && v.story.life.length ? `<ul class="life">${v.story.life.map((l) => `<li><span class="y">${esc(l.y)}</span><span class="dot"></span><span class="t">${esc(l.t)}</span></li>`).join('')}</ul>` : ''}</section>` : ''}
@@ -465,6 +502,7 @@ async function load() {
       : state('추모관을 찾지 못했어요', '번호가 바뀌었거나 추모관이 정리되었을 수 있어요. 링크를 보내 주신 분께 한 번 더 확인해 주세요.');
     try { FIGP = await (await fetch('/3d/figs.json')).json(); } catch (e) {}
     render(v);
+    wreathReturn();
   } catch (e) {
     state('잠시 연결이 어려워요', '인터넷 연결을 확인하고 다시 열어 주세요.');
   }

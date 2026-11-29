@@ -63,11 +63,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://js.tosspayments.com/v2/standard"></script>
+<script src="/js/toss.js?v=1"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/site.js?v=21"></script>
 <script>
-/* 토스페이먼츠 클라이언트 키(공개용). 라이브 계약이 끝나면 live_ck_ 키로 바꾼다 */
-const TOSS_CLIENT_KEY = 'test_ck_c19Bmx9u6GSOjViKFFhXapnDl0mqeN5p4I';
 const PACKS = [
   { id: 'points_1000', price: 1000, points: 1000 },
   { id: 'points_5000', price: 5000, points: 5500 },
@@ -97,19 +96,7 @@ async function pay() {
   $('#pay').disabled = true; $('#pay').textContent = '결제창을 여는 중…';
   try {
     const o = await GG.call('tossOrder', { productId: pick.id });
-    const toss = TossPayments(TOSS_CLIENT_KEY);
-    const payment = toss.payment({ customerKey: user.uid });
-    await payment.requestPayment({
-      method: 'CARD',
-      amount: { currency: 'KRW', value: o.amount },
-      orderId: o.orderId,
-      orderName: o.orderName,
-      successUrl: location.origin + '/charge/?ok=1',
-      failUrl: location.origin + '/charge/?fail=1',
-      customerEmail: user.email || undefined,
-      customerName: user.displayName || undefined,
-      card: { useEscrow: false, flowMode: 'DEFAULT', useCardPoint: false, useAppCardOnly: false },
-    });
+    await GGPay.open(user, o, location.origin + '/charge/?ok=1', location.origin + '/charge/?fail=1');
   } catch (e) {
     if (e && e.code !== 'USER_CANCEL') toast(e.message || '결제창을 열지 못했어요.');
     $('#pay').disabled = false; $('#pay').textContent = '결제하기';
