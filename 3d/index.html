@@ -4736,7 +4736,7 @@ document.addEventListener('input', (e) => { if (e.target && e.target.id === 'w-f
 /* 앱이 결과를 알려 준다 */
 window.chumowonWreathResult = function (ok, list, msg) {
   WF.busy = false;
-  if (ok) { if (Array.isArray(list)) scenes.altar.setWreaths(list); toast('근조화환을 보냈어요. 분향소에 세워졌어요.'); }
+  if (ok) { if (Array.isArray(list)) scenes.altar.setWreaths(list); toast('근조화환을 보냈어요. 세워진 화환을 보여 드릴게요.'); setTimeout(() => window.chumowonFocusWreath(0), 500); }
   else toast(msg || '화환을 보내지 못했어요.');
   try { renderPanel(); } catch (e) {}
 };
