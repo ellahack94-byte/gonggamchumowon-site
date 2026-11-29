@@ -36,7 +36,7 @@ header .wrap { display: flex; align-items: center; gap: 10px; height: 60px; }
 /* 분향소: 촛불빛이 영정 뒤로 번진다 */
 .altar { position: relative; text-align: center; padding: 10px 0 24px; isolation: isolate; }
 .altar::before { content: ""; position: absolute; inset: 0 -40px; z-index: -1; background: radial-gradient(ellipse 60% 52% at 50% 36%, rgba(201, 164, 92, .20), transparent 70%); }
-#main { overflow-x: clip; }
+.altar { overflow-x: clip; }
 .portrait { position: relative; width: min(62vw, 240px); aspect-ratio: 3 / 4; margin: 0 auto; padding: 10px; background: linear-gradient(145deg, #e7cf93, #9c7a37 45%, #e1c47f 70%, #8a6a2d); border-radius: 4px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
 .portrait .in { width: 100%; height: 100%; background: #0d0c0b center / cover no-repeat; border-radius: 2px; display: grid; place-items: center; overflow: hidden; }
 .portrait .in svg { width: 46%; opacity: .35; }
@@ -82,6 +82,13 @@ h1 small { font-size: .5em; color: var(--sub); margin-left: 6px; }
 .wr-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--line); }
 .wr-list li b { font-weight: 600; font-size: 14px; color: var(--gold-soft); }
 .wr-list li span { font-weight: 600; }
+.wr-list li.mine { box-shadow: inset 0 0 0 1px var(--gold); background: rgba(201, 164, 92, .08); }
+.wr-list li.just { animation: wrjust 2.4s ease 2; }
+@keyframes wrjust { 50% { background: rgba(201, 164, 92, .22); } }
+.wr-list li .tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--gold); color: #17140f; font-size: 12px; font-weight: 600; vertical-align: 1px; }
+.wr-list .wr-see { grid-column: 1 / -1; justify-self: start; margin-top: 6px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--gold-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.wr-list .wr-see:hover, .wr-list .wr-see:focus-visible { border-color: var(--gold); outline: none; }
+@media (prefers-reduced-motion: reduce) { .wr-list li.just { animation: none; } }
 .wr-list li em { grid-column: 1 / -1; font-style: normal; color: var(--sub); font-size: 14.5px; font-family: var(--display); }
 .wr-list li.empty { display: block; color: var(--sub); background: none; box-shadow: none; padding: 0; }
 .btn.wide { width: 100%; }
@@ -288,8 +295,20 @@ function v3dUrl(v) {
   return '/3d/index.html?' + q.toString();
 }
 const WK_NAME = { basket: '근조바구니', t1: '근조화환 1단', t2: '근조화환 2단', t3: '근조화환 3단' };
+/* 이 휴대폰에서 보낸 화환 번호를 기억해 두고 목록에 '내가 보낸 화환'으로 표시한다 */
+function myWreaths() { try { return JSON.parse(localStorage.getItem('gg_my_wreaths') || '[]'); } catch (e) { return []; } }
+function rememberWreath(id) { if (!id) return; try { const a = myWreaths().filter((x) => x !== id); a.unshift(id); localStorage.setItem('gg_my_wreaths', JSON.stringify(a.slice(0, 50))); } catch (e) {} }
 function wreathItems(list) {
-  return (list || []).map((w) => `<li><b>${esc(WK_NAME[w.kind] || '근조화환')}</b><span>${esc(w.from)}</span><em>${esc(w.phrase)}</em></li>`).join('') || '<li class="empty">아직 세워진 화환이 없어요. 첫 화환으로 마음을 전해 주세요.</li>';
+  const mine = myWreaths();
+  return (list || []).map((w, i) => `<li class="${mine.includes(w.id) ? 'mine' : ''}" data-i="${i}"><b>${esc(WK_NAME[w.kind] || '근조화환')}</b><span>${esc(w.from)}${mine.includes(w.id) ? ' <small class="tag">내가 보낸 화환</small>' : ''}</span><em>${esc(w.phrase)}</em>${i < 16 ? '<button type="button" class="wr-see">분향소에서 보기</button>' : ''}</li>`).join('') || '<li class="empty">아직 세워진 화환이 없어요. 첫 화환으로 마음을 전해 주세요.</li>';
+}
+/* 3D 분향소에서 n번째 화환 앞으로 카메라를 옮긴다 */
+function seeWreath(n) {
+  const v3 = document.querySelector('.v3d'); if (v3) v3.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const fr = document.querySelector('.v3d iframe');
+  let tries = 0;
+  const go = () => { let ok = false; try { ok = fr.contentWindow.chumowonFocusWreath(n); } catch (x) {} if (!ok && ++tries < 12) setTimeout(go, 500); };
+  setTimeout(go, 500);
 }
 let WDATA = null;
 async function wreathForm(v) {
@@ -324,9 +343,8 @@ async function wreathForm(v) {
     $('#wsend').disabled = true;
     try {
       const r = await GG.call('sendWreath', { code: v.code, kind, phrase: r0.phrase, from: r0.from, expect: r0.k.price });
-      showWreaths(r.wreaths);
-      f.hidden = true; toast('근조화환을 보냈어요. 분향소에 세워졌어요.');
-      document.querySelector('.v3d').scrollIntoView({ behavior: 'smooth' });
+      f.hidden = true; toast('근조화환을 보냈어요. 분향소에 세워진 화환을 보여 드릴게요.');
+      showWreaths(r.wreaths, r.id);
     } catch (x) { err.textContent = x.message; }
     $('#wsend').disabled = false;
   };
@@ -342,9 +360,11 @@ async function wreathForm(v) {
     $('#wcard').disabled = false; $('#wcard').textContent = '카드·간편결제로 보내기';
   };
 }
-function showWreaths(list) {
+function showWreaths(list, sentId) {
+  if (sentId) rememberWreath(sentId);
   $('#wr-list').innerHTML = wreathItems(list); $('#wr-n').textContent = list.length + '개';
   const fr = document.querySelector('.v3d iframe'); try { fr.contentWindow.chumowonWreaths(list); } catch (x) {}
+  if (sentId) { const n = list.findIndex((w) => w.id === sentId); if (n >= 0) { const li = $('#wr-list').children[n]; if (li) li.classList.add('just'); seeWreath(n); } }
 }
 /* 카드 결제창에서 돌아왔을 때 */
 async function wreathReturn() {
@@ -356,9 +376,8 @@ async function wreathReturn() {
   try {
     await GG.requireMember();
     const r = await GG.call('tossConfirm', { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) });
-    if (r.wreaths) showWreaths(r.wreaths);
-    toast('근조화환을 보냈어요. 분향소에 세워졌어요.');
-    setTimeout(() => { const el = document.querySelector('.v3d'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 400);
+    toast('근조화환을 보냈어요. 분향소에 세워진 화환을 보여 드릴게요.');
+    if (r.wreaths) setTimeout(() => showWreaths(r.wreaths, r.id), 1500);
   } catch (x) { toast((x.message || '결제를 마치지 못했어요.') + ' 돈이 빠져나갔다면 주문번호 ' + (q.get('orderId') || '') + '를 알려 주세요.'); }
 }
 async function letters(v) {
@@ -471,6 +490,7 @@ function render(v) {
   };
   $('#b-note').onclick = () => open();
   $('#b-wreath').onclick = () => wreathForm(v);
+  $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
   $('#cancel').onclick = () => f.classList.remove('on');
   $('#cp').onclick = () => copy(v.code);

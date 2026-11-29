@@ -1034,12 +1034,13 @@ function buildAltar() {
     // 제단 양옆에서 시작해 벽 쪽으로 둥글게 휘어지는 호를 따라, 옆 화환과 잎이 조금씩 겹치게 세운다
     const side = i % 2 ? 1 : -1, idx = Math.floor(i / 2);
     if (kind === 'basket') return { x: side * 1.6, z: 0.55 - idx * 0.6, ry: -side * 0.25 };
-    const t = Math.min(1, idx / 7) * (Math.PI / 2) * 0.92;
+    const t = Math.min(1, idx / 7) * (Math.PI / 2) * 0.8;
     const x = side * (1.95 + 1.85 * Math.sin(t)), z = -0.05 + 2.5 * (1 - Math.cos(t));
     const jit = Math.sin(i * 12.9898) * 0.03;
     const ry = Math.atan2(0 - x, 2.4 - z) + jit;
     return { x: x + jit, z: z, ry: ry };
   }
+  const wreathSpots = [];
   function setWreaths(list) {
     if (Array.isArray(list)) wreathList = list.slice(0, 16);
     while (wreathGroup.children.length) wreathGroup.remove(wreathGroup.children[0]);
@@ -1050,8 +1051,10 @@ function buildAltar() {
     if (S.public && !S.pet) { const nStand = real.filter((w) => w.kind !== 'basket').length, nBas = real.length - nStand; pubDefault = PUB.filter((w) => w[0] !== 'basket').slice(0, Math.max(0, 16 - nStand)).concat(PUB.filter((w) => w[0] === 'basket').slice(0, Math.max(0, 2 - nBas))).map((w) => ({ kind: w[0], phrase: w[1], from: w[2] })); }
     const items = S.public && !S.pet ? real.concat(pubDefault) : real.length ? real : (S.pet ? [] : ([{ kind: 't3', phrase: DEFAULT_PHRASE, from: '' }, { kind: 't3', phrase: S.religion === 'ki' ? (S.catholic ? '주님, 영원한 안식을 주소서' : '주님의 품에서 편히 쉬소서') : S.religion === 'bul' ? '극락왕생하소서' : '故人의 永眠을 기원합니다', from: '' }]));
     const baskets = items.filter((w) => w.kind === 'basket'), stands = items.filter((w) => w.kind !== 'basket');
-    stands.forEach((w, i) => { const g = makeWreath(w, 61 + i, i >= 8 || LOW), p = wreathSlot(i, stands.length, w.kind); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; wreathGroup.add(g); });
-    baskets.slice(0, 6).forEach((w, i) => { const g = makeWreath(w, 91 + i), p = wreathSlot(i, baskets.length, 'basket'); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; wreathGroup.add(g); });
+    wreathSpots.length = 0;
+    // 실제로 보낸 화환은 제단 바로 옆 앞자리부터 세우고, 자세히 보이도록 항상 고화질로 만든다
+    stands.forEach((w, i) => { const isReal = real.includes(w); const g = makeWreath(w, 61 + i, !isReal && (i >= 8 || LOW)), p = wreathSlot(i, stands.length, w.kind); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; wreathGroup.add(g); if (isReal) wreathSpots[real.indexOf(w)] = p; });
+    baskets.slice(0, 6).forEach((w, i) => { const g = makeWreath(w, 91 + i), p = wreathSlot(i, baskets.length, 'basket'); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; wreathGroup.add(g); if (real.includes(w)) wreathSpots[real.indexOf(w)] = { ...p, basket: true }; });
   }
   setWreaths(null);
   const wreaths = [];
@@ -2271,7 +2274,7 @@ function buildAltar() {
     paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
-    burn: burn, offer: offer, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco
+    burn: burn, offer: offer, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
   };
   paintFlowers(); applyFrame(); applyBackdrop(); applyTheme(); applyReligion(); applyCandles(); applyAdeco();
   return api;
@@ -5608,6 +5611,18 @@ SAVED_MEDIA.forEach((m) => {
 if (G.items.some((i) => !i.ex)) G.items = G.items.filter((i) => !i.ex);
 if (S.webWreaths && S.webWreaths.length) { try { scenes.altar.setWreaths(S.webWreaths); } catch (e) {} }
 /* 화환 목록이 바뀌면(앱이 알려 주거나 홈페이지에서 보내면) 다시 세운다 */
+/* 보낸 화환을 가까이 보여 준다: n번째(0 = 가장 최근) 화환 앞으로 카메라를 옮긴다 */
+window.chumowonFocusWreath = function (n) {
+  try {
+    if (scenes.active !== scenes.altar) return false;
+    const p = scenes.altar.wreathAt(n || 0); if (!p) return false;
+    // 방 한가운데 앞쪽에서 그 화환을 비스듬히 바라보게 한다(옆 화환 잎에 카메라가 묻히지 않도록)
+    const h = p.basket ? 0.75 : 1.4, d = p.basket ? 2.4 : 3.7;
+    const dir = new THREE.Vector3(-p.x * 0.55, 0, 4.2 - p.z).normalize();
+    moveCam(new THREE.Vector3(p.x + dir.x * d, h + 0.3, p.z + dir.z * d), new THREE.Vector3(p.x, h, p.z), 1.6);
+    return true;
+  } catch (e) { return false; }
+};
 window.chumowonWreaths = function (list) { try { scenes.altar.setWreaths(Array.isArray(list) ? list : []); } catch (e) {} };
 if (S.web) {
   G.items = G.items.filter((i) => !i.ex);
