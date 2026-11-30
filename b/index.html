@@ -158,12 +158,12 @@ function wireReports(list, kind, parent) {
 
 function realWreath(b, place) {
   const url = window.REAL_WREATH_URL;
-  if (!url || !place) return '';
+  if (!url) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(b.leave || '');
   if (m && new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 23, m[5] ? +m[5] : 59) < new Date()) return '';
-  const info = [`장례식장: ${place}`, b.addr ? `주소: ${b.addr}` : '', `고인: 故 ${b.name}`, (b.chief || [])[0] ? `상주: ${b.chief[0].name}` : ''].filter(Boolean).join('\n');
+  const info = [place ? `장례식장: ${place}` : '', b.addr ? `주소: ${b.addr}` : '', `고인: 故 ${b.name}`, (b.chief || [])[0] ? `상주: ${b.chief[0].name}` : ''].filter(Boolean).join('\n');
   return `<section class="sec"><h2>근조화환 보내기</h2><p class="tip" style="margin-top:0">빈소로 근조화환을 보낼 수 있어요. 오후 6시 전에 주문하면 보통 당일 배달되고, 저녁·밤·새벽 주문은 다음 날 오전에 배달돼요.</p>
-    <div class="btns"><button class="btn" type="button" id="rw-copy" data-full="${esc(info)}">빈소 정보 복사</button><a class="btn dark" href="${esc(url)}" target="_blank" rel="noopener">근조화환 주문하기</a></div>
+    <div class="btns">${place ? `<button class="btn" type="button" id="rw-copy" data-full="${esc(info)}">빈소 정보 복사</button>` : ''}<a class="btn dark" href="${esc(url)}" target="_blank" rel="noopener">근조화환 주문하기</a></div>
     <p class="tip">주문할 때 복사한 빈소 정보를 붙여 넣으세요. 주문·결제·배송은 협력사(플라체인 공감 추모원 꽃배달)가 맡고, 주문 정보는 그 사이트에 입력해요.</p></section>`;
 }
 function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
