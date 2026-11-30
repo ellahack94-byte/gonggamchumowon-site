@@ -47,7 +47,7 @@
         <div><a class="brand" href="/"><img src="/icon.png" alt="">공감 추모원</a><p class="foot-say">그리운 분을 언제든 찾아뵙는 곳</p></div>
         <nav aria-label="바닥 메뉴"><b>찾아뵙기</b><a href="/search/">추모관 찾기</a><a href="/hall/">온라인 분향소</a><a href="/pet/">무지개 정원</a><a href="/funeral/">장례 안내</a></nav>
         <nav aria-label="바닥 메뉴"><b>모시기</b><a href="/create/">추모관 만들기</a><a href="/bugo/">부고장 보내기</a><a href="/create/?target=pet">반려동물 추모관</a><a href="/my/">내 추모관</a></nav>
-        <nav aria-label="바닥 메뉴"><b>도움</b><a href="/guide/">이용안내</a><a href="/support/">고객센터</a><a href="/about/">회사소개</a></nav>
+        <nav aria-label="바닥 메뉴"><b>도움</b><a href="/guide/">이용안내</a><a href="/charge/">요금 안내·포인트 충전</a><a href="/support/">고객센터</a><a href="/about/">회사소개</a></nav>
       </div>
       <dl class="biz">
         <dt>상호</dt><dd>라 도그(Ra Dog)</dd><dt>대표자</dt><dd>최사무엘</dd>
