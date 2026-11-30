@@ -22,7 +22,6 @@
       <span class="util-say">조문과 부고장은 언제나 무료입니다</span>
       <button class="bigtext" type="button" aria-pressed="${big}">글씨 크게</button>
       <a href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener">카카오톡 상담</a>
-      <a class="tel" href="tel:01063872283">010-6387-2283</a>
     </div></div>
     <header class="top"><div class="wrap">
       <a class="brand" href="/"><img src="/icon.png" alt="">공감 추모원</a>
