@@ -107,6 +107,7 @@ footer { text-align: center; color: var(--sub); font-size: 13.5px; padding: 28px
 <main class="wrap" id="main"><div class="state"><p>부고를 여는 중이에요…</p></div></main>
 <footer>공감 추모원으로 보낸 부고 · <a href="../">공감 추모원</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/toss.js?v=2"></script>
 <script>
 const API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
 const $ = (s) => document.querySelector(s);
@@ -155,6 +156,16 @@ function wireReports(list, kind, parent) {
   });
 }
 
+function realWreath(b, place) {
+  const url = window.REAL_WREATH_URL;
+  if (!url || !place) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(b.leave || '');
+  if (m && new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 23, m[5] ? +m[5] : 59) < new Date()) return '';
+  const info = [`장례식장: ${place}`, b.addr ? `주소: ${b.addr}` : '', `고인: 故 ${b.name}`, (b.chief || [])[0] ? `상주: ${b.chief[0].name}` : ''].filter(Boolean).join('\n');
+  return `<section class="sec"><h2>근조화환 보내기</h2><p class="tip" style="margin-top:0">빈소로 근조화환을 보낼 수 있어요. 오후 6시 전에 주문하면 보통 당일 배달되고, 저녁·밤·새벽 주문은 다음 날 오전에 배달돼요.</p>
+    <div class="btns"><button class="btn" type="button" id="rw-copy" data-full="${esc(info)}">빈소 정보 복사</button><a class="btn dark" href="${esc(url)}" target="_blank" rel="noopener">근조화환 주문하기</a></div>
+    <p class="tip">주문할 때 복사한 빈소 정보를 붙여 넣으세요. 주문·결제·배송은 협력사(플라체인 공감 추모원 꽃배달)가 맡고, 주문 정보는 그 사이트에 입력해요.</p></section>`;
+}
 function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   const term = b.term || '별세';
   document.title = `[부고] 故 ${b.name}님 ${term} · 공감 추모원`;
@@ -174,6 +185,7 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
     ${place || b.addr ? `<section class="sec"><h2>빈소</h2><dl>${place ? `<dt>장례식장</dt><dd>${esc(place)}</dd>` : ''}${b.addr ? `<dt>주소</dt><dd>${esc(b.addr)}</dd>` : ''}${b.tel ? `<dt>전화</dt><dd>${esc(b.tel)}</dd>` : ''}</dl>
       ${q ? `<div class="btns"><a class="btn dark" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵 길찾기</a><a class="btn" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버 지도</a></div>` : ''}</section>` : ''}
     ${b.coffin || b.leave || b.burial ? `<section class="sec"><h2>장례 일정</h2><dl>${b.coffin ? `<dt>입관</dt><dd>${when(b.coffin, true)}</dd>` : ''}${b.leave ? `<dt>발인</dt><dd>${when(b.leave, true)}</dd>` : ''}${b.burial ? `<dt>장지</dt><dd>${esc(b.burial)}</dd>` : ''}</dl></section>` : ''}
+    ${realWreath(b, place)}
     ${b.msg ? `<section class="sec"><h2>전하는 말씀</h2><p class="msg">${esc(b.msg)}</p></section>` : ''}
     ${accts ? `<section class="sec"><h2>마음 전하실 곳</h2>${accts}<p class="tip">보내시기 전에 예금주가 위 상주분과 같은지 꼭 확인해 주세요. 의심스러우면 상주께 직접 전화로 여쭤 보세요.</p></section>`
       : accountsClosed ? `<section class="sec"><h2>마음 전하실 곳</h2><p class="tip">${accountsClosed === 'reported' ? '신고가 들어와 계좌 안내를 닫았어요. 상주께 직접 여쭤 주세요.' : '장례를 마쳐 계좌 안내를 닫았어요.'}</p></section>` : ''}
@@ -190,6 +202,7 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   <section class="safe" aria-label="안전 안내"><b>공감 추모원 공식 부고장</b><p>이 부고는 gonggamchumowon.co.kr 에서만 열려요. 공감 추모원은 부고장에서 앱 설치, 로그인, 인증번호, 개인정보 입력을 절대 요구하지 않아요. 그런 요청을 받으면 열지 마시고 신고해 주세요.</p><button type="button" id="rep-page">이 부고장 신고하기</button><div id="rep-page-f"></div></section>
   ${memorialOpen && b.code ? `<section class="memo"><h2>온라인 추모관</h2><p>빈소에 오시기 어려우면 온라인 추모관에서 헌화하고 추모글을 남길 수 있어요.</p><a class="btn" href="../m/?c=${esc(b.code)}">온라인으로 조문하기</a></section>` : ''}
   <aside class="make"><b>이 부고장은 공감 추모원으로 만들었어요</b>상을 당하셨을 때 부고장과 온라인 추모관을 무료로 만들 수 있어요. 지금 필요하지 않으시면 지나치셔도 괜찮아요. <a href="../?from=bugo">공감 추모원 알아보기</a></aside>`;
+  { const rw = $('#rw-copy'); if (rw) rw.onclick = async () => { try { await navigator.clipboard.writeText(rw.dataset.full); toast('빈소 정보를 복사했어요'); } catch (e) { toast('복사가 안 되면 위 빈소 정보를 보고 적어 주세요'); } }; }
   document.querySelectorAll('.acct button').forEach((btn) => { btn.onclick = () => copy(btn.dataset.full); });
   wireReports(document.querySelector('.msgs'), 'bugo', id);
   $('#rep-page').onclick = () => {
