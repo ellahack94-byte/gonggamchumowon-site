@@ -221,7 +221,7 @@ footer a { color: var(--sub); }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://js.tosspayments.com/v2/standard"></script>
-<script src="/js/toss.js?v=1"></script>
+<script src="/js/toss.js?v=2"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/figs.js?v=1"></script>
 
@@ -444,7 +444,7 @@ function render(v) {
     <div class="count"><h2 id="wr">근조화환</h2><span id="wr-n">${(v.wreaths || []).length}개</span></div>
     <ul class="wr-list" id="wr-list">${wreathItems(v.wreaths)}</ul>
     <button class="btn gold wide" id="b-wreath" type="button">근조화환 보내기</button>
-    ${window.REAL_WREATH_URL ? `<a class="btn line wide" id="b-real" href="${esc(window.REAL_WREATH_URL)}" target="_blank" rel="noopener" style="margin-top:10px">장례식장으로 실물 근조화환 보내기</a><p class="wf-note" style="text-align:center;margin-top:6px">전국 장례식장에 평균 2~3시간 안에 배달돼요. 주문·결제·배송은 협력사(플라체인)가 맡아요.</p>` : ''}
+    ${window.REAL_WREATH_URL ? `<a class="btn line wide" id="b-real" href="${esc(window.REAL_WREATH_URL)}" target="_blank" rel="noopener" style="margin-top:10px">장례식장으로 실물 근조화환 보내기</a><p class="wf-note" style="text-align:center;margin-top:6px">오후 6시 전에 주문하면 보통 당일 배달돼요. 저녁·밤·새벽 주문은 다음 날 오전에 배달돼요.<br>주문·결제·배송은 협력사(플라체인)가 맡아요.</p>` : ''}
     <form id="wf" class="wf" novalidate hidden>
       <h3>근조화환 보내기</h3>
       <div class="wk" role="radiogroup" aria-label="화환 종류" id="wk"></div>
