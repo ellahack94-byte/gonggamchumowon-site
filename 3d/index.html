@@ -4719,7 +4719,8 @@ function wreathPanel() {
     '<div class="group"><span>리본 문구 · 오른쪽 리본</span><div class="opts"><button class="opt" data-act="w-custom" aria-pressed="' + WF.custom + '">직접 쓰기</button></div>' +
     (WF.custom ? '<label class="wide phr-in">문구 (30자까지)<input id="w-phrase" value="' + escA(WF.phrase) + '" maxlength="30" placeholder="예: 삼가 故人의 冥福을 빕니다" autocomplete="off"></label>' : '') + '</div>' + groups +
     '<div class="group"><label class="wide phr-in">보내는 분 · 왼쪽 리본 (20자까지)<input id="w-from" value="' + escA(WF.from) + '" maxlength="20" placeholder="예: 홍길동 올림, (주)○○ 임직원 일동" autocomplete="off"></label></div>' +
-    '<div class="group"><div class="opts"><button class="opt buy" data-act="w-send"' + (WF.busy ? ' disabled' : '') + '>' + (WF.busy ? '보내는 중…' : '화환 보내기') + '</button></div></div>';
+    '<div class="group"><div class="opts"><button class="opt buy" data-act="w-send"' + (WF.busy ? ' disabled' : '') + '>' + (WF.busy ? '보내는 중…' : '화환 보내기') + '</button></div></div>' +
+    (APP ? '<div class="group"><span>장례식장으로 실물 화환</span><div class="opts"><button class="opt" data-act="w-real">실물 근조화환 주문하기</button></div><p class="note">오후 6시 전에 주문하면 보통 당일 배달되고, 저녁·밤·새벽 주문은 다음 날 오전에 배달돼요. 주문·결제·배송은 협력사(플라체인 공감 추모원 꽃배달)가 맡아요.</p></div>' : '');
 }
 function sendWreathFromPanel() {
   const fe = document.getElementById('w-from'), pe = document.getElementById('w-phrase');
@@ -5050,6 +5051,7 @@ $('#panel').addEventListener('click', (e) => {
   if (wp) { WF.phrase = wp.dataset.wphrase; WF.custom = false; renderPanel(); return; }
   if (act && act.dataset.act === 'w-custom') { WF.custom = true; renderPanel(); const el = document.getElementById('w-phrase'); if (el) el.focus(); return; }
   if (act && act.dataset.act === 'w-send') { sendWreathFromPanel(); return; }
+  if (act && act.dataset.act === 'w-real') { toApp({ type: 'realWreath' }); return; }
   const dc = e.target.closest('[data-deco]');
   if (dc) {
     const d = dc.dataset.deco, i = S.deco.indexOf(d);
@@ -5709,6 +5711,15 @@ if (HQ) {
   THREE.DefaultLoadingManager.onProgress = (u, l, t) => { ld.l = l; ld.t = t; };
   window.__loads = () => [ld.l, ld.t];
 }
+/* 홍보 영상용(hq=1에서만): 기본 시점에서 az만큼 돌리고 거리를 k배로 해서 한 장면을 그린다 */
+if (HQ) window.__orbitFrame = (az, k, dy, tx, tz) => {
+  if (!window.__recStop) { window.__recStop = 1; renderer.setAnimationLoop(null); }
+  const c = scenes.active.cam; const tg = c.target.clone(); tg.x += tx || 0; tg.z += tz || 0;
+  const v = c.pos.clone().sub(c.target); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), az); v.multiplyScalar(k); v.y += dy || 0;
+  camTweens.length = 0; camera.position.copy(tg).add(v); controls.target.copy(tg); camera.lookAt(tg); camera.updateMatrixWorld(true);
+  renderer.render(scenes.active.scene, camera);
+  return canvas.toDataURL('image/jpeg', 0.92);
+};
 if (HQ) window.__hqSnap = (stop) => {
   if (stop) renderer.setAnimationLoop(null);
   camTweens.length = 0; useCamera(scenes.active); controls.update(); camera.updateMatrixWorld(true);
@@ -5717,6 +5728,10 @@ if (HQ) window.__hqSnap = (stop) => {
   renderer.render(scenes.active.scene, camera);
   return canvas.toDataURL('image/png');
 };
+/* 홍보 영상 녹화(hq=1): 프레임을 직접 그릴 때 멈췄던 화면 갱신을 다시 켠다 */
+let loopFn = null;
+{ const sal = renderer.setAnimationLoop.bind(renderer); renderer.setAnimationLoop = (f) => { if (f) loopFn = f; return sal(f); }; }
+if (HQ) window.__recResume = () => { window.__recStop = 0; renderer.setAnimationLoop(loopFn); };
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
