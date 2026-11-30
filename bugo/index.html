@@ -186,7 +186,7 @@
       $('#link').textContent = link; $('#view').href = link;
       $('#done').hidden = false; $('#f').hidden = true;
       $('#cp').onclick = async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = '복사했어요'; } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } };
-      $('#share').onclick = async () => { const text = `[부고] 故 ${b.name} 님께서 ${b.term}하셨기에 삼가 알려 드립니다.`; if (navigator.share) { try { await navigator.share({ title: '부고', text, url: link }); } catch (er) {} } else { try { await navigator.clipboard.writeText(text + '\n' + link); toast('알림 글과 링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.'); } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } } };
+      $('#share').onclick = async () => { const text = `[부고] 故 ${b.name} 님께서 ${b.term}하셨기에 삼가 알려 드립니다.\n오시는 길·일정과 근조화환 보내기는 아래 링크에서 볼 수 있어요.`; if (navigator.share) { try { await navigator.share({ title: '부고', text, url: link }); } catch (er) {} } else { try { await navigator.clipboard.writeText(text + '\n' + link); toast('알림 글과 링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.'); } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } } };
       $('#again').onclick = () => { $('#f').hidden = false; $('#done').hidden = true; $('#go').disabled = false; $('#go').textContent = '고친 내용 저장하기'; $('#thanksf').hidden = false; history.replaceState(null, '', '/bugo/?id=' + id); };
       $('#done').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { msg(e.message, true); $('#go').disabled = false; }
