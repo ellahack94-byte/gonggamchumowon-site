@@ -50,7 +50,7 @@
         <nav aria-label="바닥 메뉴"><b>도움</b><a href="/guide/">이용안내</a><a href="/support/">고객센터</a><a href="/about/">회사소개</a></nav>
       </div>
       <dl class="biz">
-        <dt>상호</dt><dd>라도그 (Ra Dog)</dd><dt>대표자</dt><dd>최사무엘</dd>
+        <dt>상호</dt><dd>라 도그(Ra Dog)</dd><dt>대표자</dt><dd>최사무엘</dd>
         <dt>사업자등록번호</dt><dd>794-50-00416</dd><dt>통신판매업 신고</dt><dd>제2020-서울강서-3690호</dd>
         <dt>주소</dt><dd>서울특별시 강서구 화곡로53나길 25 (화곡동)</dd><dt>전화</dt><dd>010-6387-2283</dd>
         <dt>이메일</dt><dd>ellahack94@gmail.com</dd><dt>카카오톡</dt><dd><a href="https://pf.kakao.com/_kWpvX" target="_blank" rel="noopener">공감 추모원 채널</a></dd>
