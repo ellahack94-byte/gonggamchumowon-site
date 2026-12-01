@@ -16,35 +16,35 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=28">
+<link rel="stylesheet" href="/style.css?v=29">
 </head>
 <body>
 <div id="site-top"></div>
 
 <main>
-  <section class="altar-hero" aria-labelledby="hero-title">
-    <canvas class="smoke" aria-hidden="true"></canvas>
+  <section class="poster-hero" aria-labelledby="hero-title">
     <div class="wrap">
-      <h1 class="vline" id="hero-title"><span>그리운 분을</span> <span>언제든 찾아뵙는 곳</span></h1>
-      <div class="altar" aria-hidden="true">
-        <div class="candle"><i></i></div>
-        <svg class="censer" viewBox="0 0 120 92" role="presentation">
-          <g class="sticks"><line x1="52" y1="34" x2="48" y2="2"/><line x1="60" y1="34" x2="60" y2="0"/><line x1="68" y1="34" x2="72" y2="2"/></g>
-          <g class="tips"><circle cx="48" cy="2" r="1.6"/><circle cx="60" cy="0" r="1.6"/><circle cx="72" cy="2" r="1.6"/></g>
-          <path class="bowl" d="M18 36 H102 C100 58 84 70 60 70 C36 70 20 58 18 36 Z"/>
-          <path class="rim" d="M14 36 H106"/>
-          <path class="legs" d="M34 66 L28 86 M60 70 V88 M86 66 L92 86"/>
-        </svg>
-        <div class="candle"><i></i></div>
+      <div class="ph-copy">
+        <h1 id="hero-title">그리운 분을<br>언제든 찾아뵙는 곳</h1>
+        <p class="ph-lead">휴대폰 속 <b>3D 분향소와 장지</b>에 고인을 모시고, 가족이 함께 언제든 찾아뵈어요. 상을 당하셨다면 <b>모바일 부고장</b>을 무료로 만들어 카카오톡으로 보내세요.</p>
+        <ul class="ph-points" aria-label="할 수 있는 일">
+          <li>3D 분향소·장지</li><li>무료 모바일 부고장</li><li>기일·생신 알림</li><li>가족과 함께 꾸미기</li>
+        </ul>
+        <div class="ph-actions">
+          <a class="btn gold" href="/bugo/">부고장 무료로 보내기</a>
+          <a class="btn line" href="/create/">추모관 만들기</a>
+        </div>
+        <p class="ph-trust">가입비 없음 · 조문은 언제나 무료 · <a href="/hall/">공개 추모관 <span id="ph-n">215</span>분</a></p>
       </div>
-      <p class="lead">멀리 있어 자주 가지 못하는 산소, 바쁜 날에도 잊고 싶지 않은 기일. 휴대폰 안에 분향소와 장지를 모시고, 가족이 함께 언제든 찾아뵙습니다.</p>
-      <div class="actions">
-        <a class="btn gold" href="/bugo/">부고장 보내기</a>
-        <a class="btn line" href="/hall/">추모관 보기</a>
-        <a class="btn line" href="/pet/">반려동물 추모정원 보기</a>
+      <div class="ph-stage" aria-hidden="true">
+        <div class="ph-glow"></div>
+        <figure class="ph-phone ph-l"><img src="/img/bugo.jpg" alt=""></figure>
+        <figure class="ph-phone ph-c"><img src="/img/hall.jpg" alt=""></figure>
+        <figure class="ph-phone ph-r"><img src="/img/grave.jpg" alt=""></figure>
+        <p class="ph-cap">모바일 부고장 · 3D 분향소 · 3D 장지</p>
       </div>
-      <p class="status">가입비 없이 바로 시작해요. 카카오·네이버·구글 계정으로 1분이면 가입합니다.</p>
     </div>
+    <p class="ph-note">앱의 실제 화면이에요. 화면 속 인물과 숫자는 보여 드리기 위한 예시예요.</p>
   </section>
 
   <nav class="doors" aria-label="자주 찾는 메뉴">
@@ -285,7 +285,6 @@
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/site.js?v=27"></script>
 <script src="/js/figs.js?v=9"></script>
-<script src="/js/smoke.js?v=1"></script>
 <script>
 (function () {
   const tabs = [...document.querySelectorAll('.showcase [role=tab]')];
@@ -304,6 +303,7 @@ GG.call('listPets', {}).then(({ items }) => {
 
 <script>
 const FIGS = window.FIGS.map((f) => ({ ...f, title: f.honor }));
+document.getElementById('ph-n').textContent = FIGS.length;
 const box = document.querySelector('.figures');
 box.innerHTML = FIGS.slice(0, 6).map((f) => `
   <article class="fig" data-view="altar">
