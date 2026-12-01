@@ -114,3 +114,13 @@ window.figBrowser = (box, figs, card, opts) => {
   more.addEventListener('click', () => { shown += o.step; paint(); });
   paint();
 };
+
+// 부고장·추모관 아래 '무료로 만들기'로 들어온 방문을 한 번만 센다(숫자만, 개인 정보 없음)
+(() => {
+  try {
+    const f = new URLSearchParams(location.search).get('from');
+    if (!['bugo', 'memo'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
+    sessionStorage.setItem('ref-' + f, '1');
+    fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
+  } catch (e) {}
+})();

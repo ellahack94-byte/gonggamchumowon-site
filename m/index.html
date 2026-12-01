@@ -178,6 +178,11 @@ form .btns .btn { flex: 1; }
 .state { text-align: center; padding: 80px 0; }
 .state h1 { font-size: 28px; }
 .state p { color: var(--sub); margin-top: 10px; }
+.make { margin: 34px auto 0; border-top: 1px solid var(--line); padding-top: 22px; font-size: 14.5px; color: var(--sub); line-height: 1.65; }
+.make b { display: block; color: var(--mum); font-weight: 600; font-size: 15.5px; margin-bottom: 4px; }
+.make .make-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.make .make-a a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--mum); text-decoration: none; font-weight: 600; }
+.make .make-a a:first-child { border-color: var(--gold); color: var(--gold-soft); }
 footer { color: var(--faint); font-size: 13.5px; text-align: center; padding: 26px 0 calc(30px + env(safe-area-inset-bottom, 0px)); }
 footer a { color: var(--sub); }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--mum); color: var(--ink); padding: 12px 18px; border-radius: 12px; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; }
@@ -222,6 +227,7 @@ footer a { color: var(--sub); }
 <main class="wrap" id="main">
   <div class="state" id="loading"><p>추모관을 여는 중이에요…</p></div>
 </main>
+<aside class="make wrap" id="make" hidden><b>우리 가족 추모관도 무료로 만들 수 있어요</b>그리운 분을 위한 3D 분향소와 장지를 꾸미고, 가족을 초대해 함께 추모글을 나눠요. 부고장도 무료로 보낼 수 있어요.<div class="make-a"><a href="/create/?from=memo">추모관 만들기</a><a href="/bugo/?from=memo">부고장 만들기</a></div></aside>
 <footer><a href="../">공감 추모원</a> · <a href="../privacy.html">개인정보처리방침</a></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -426,6 +432,7 @@ function render(v) {
   const pray = !pet && ['christian', 'catholic'].includes(v.religion);
   const rite = pray ? '기도' : '분향';
   document.body.classList.toggle('pet', pet);
+  { const mk = $('#make'); if (mk) mk.hidden = false; }
   document.title = `${pet ? v.name : '故 ' + v.name + (FIG_TITLE[v.code] ? ' ' + FIG_TITLE[v.code] : '')} 추모관 · 공감 추모원`;
   const notes = v.notes.map((n) => `<li data-id="${esc(n.id || '')}"><div class="who">${esc(n.name)}${n.rel ? ` <em>${esc(n.rel)}</em>` : ''}${n.flower ? '<span class="fl">헌화</span>' : ''}${n.id ? `<button class="rep" type="button" aria-label="${esc(n.name)}님 글 신고">신고</button>` : ''}</div><p>${esc(n.text)}</p></li>`).join('');
   $('#main').innerHTML = `
@@ -489,7 +496,7 @@ function render(v) {
     <p>공감 추모원 앱에서는 가족이 함께 ${pet ? '무지개 정원' : '분향소와 장지'}를 꾸미고, 기일과 생신 알림을 받을 수 있어요. 앱에서 아래 추모원 번호를 넣어 주세요.</p>
     <div><span class="code">${esc(v.code)}</span><button class="copy" id="cp">번호 복사</button></div>
     <p style="margin:14px 0 0"><button class="btn line" id="cplink" type="button" style="width:100%">추모관 링크 복사 · 카카오톡에 붙여 넣기</button></p>
-    <p style="margin:14px 0 0"><a class="btn line" href="../#contact" style="width:100%">앱 출시 알림 받기</a></p>
+    <p style="margin:14px 0 0"><a class="btn line" href="https://play.google.com/store/apps/details?id=com.chumowon.app" target="_blank" rel="noopener" style="width:100%">앱 받기 (Google Play)</a></p>
   </section>`;
   const f = $('#f');
   const open = () => { f.classList.add('on'); $('#who').focus(); };
