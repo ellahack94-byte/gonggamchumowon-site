@@ -641,4 +641,19 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 .figmore { display: flex; margin: 26px auto 0; }
 @media (max-width: 760px) { .figbar { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r)); padding-inline: var(--gutter-l) var(--gutter-r); scrollbar-width: none; } .figbar button { flex: none; } }
 .today-grid:has(.pulse[hidden]) { grid-template-columns: minmax(0, 1fr); }
-.today-grid:has(.pulse[hidden]) .remember { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.today-grid:has(.pulse[hidden]) .remember { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+/* 요금 비교표: 휴대폰에서는 옆으로 밀지 않고 항목마다 무료·멤버십을 위아래로 보여 준다 */
+@media (max-width: 640px) {
+  .tablebox:has(table.plans) { overflow: visible; }
+  table.plans { min-width: 0; }
+  .plans thead { display: none; }
+  .plans tbody, .plans tr, .plans th, .plans td { display: block; width: auto; }
+  .plans tbody tr { padding: 14px 18px; border-bottom: 1px solid var(--ink-line); }
+  .plans tbody tr:last-child { border-bottom: 0; }
+  .plans tbody th { width: auto; padding: 0 0 8px; border: 0; color: var(--mum); }
+  .plans tbody td { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; padding: 4px 0; border: 0; }
+  .plans tbody td::before { content: attr(data-label); color: var(--mum-sub); font-size: 14px; }
+  .plans tbody td[data-label="멤버십"]::before { color: var(--gold-soft); }
+}
+.plans-note { display: none; }
+@media (max-width: 640px) { .plans-note { display: block; margin: 0 0 12px; color: var(--gold-soft); font-size: 15px; } }
