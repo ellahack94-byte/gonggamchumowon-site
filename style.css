@@ -323,8 +323,10 @@ table.plans { width: 100%; min-width: 720px; border-collapse: collapse; font-siz
   .steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .steps li, .steps li + li { padding: 0; border: 0; }
   .feature, .contact { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-  .feature.flip .text { order: 0; }
-  .feature + .feature { margin-top: 80px; }
+  .feature .text, .feature.flip .text { order: -1; } /* 휴대폰에서는 글을 먼저, 화면 그림은 뒤에 */
+  .feature { gap: 28px; }
+  .feature > .phone { max-width: 250px; }
+  .feature + .feature { margin-top: 72px; }
   .pair { gap: 12px; }
   .pair .phone.sm { max-width: 46%; }
   .pair .phone.sm:last-child { margin-top: 40px; }
@@ -659,3 +661,4 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 }
 .plans-note { display: none; }
 @media (max-width: 640px) { .plans-note { display: block; margin: 0 0 12px; color: var(--gold-soft); font-size: 15px; } }
+@media (max-width: 760px) { .figures .fig:nth-child(n+5) { display: none; } }

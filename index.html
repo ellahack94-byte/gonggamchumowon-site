@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=25">
+<link rel="stylesheet" href="/style.css?v=26">
 </head>
 <body>
 <div id="site-top"></div>
@@ -70,7 +70,7 @@
     <div class="wrap">
       <div class="urgent-head">
         <h2 id="urgent-title">갑자기 상을 당하셨나요</h2>
-        <p>경황이 없으실 때 무엇부터 해야 하는지 순서대로 정리했어요. 자세한 내용은 장례 안내에 있습니다.</p>
+        <p>경황이 없으실 때 무엇부터 해야 하는지 순서대로 정리했어요. 자세한 내용은 장례 안내에 있어요.</p>
         <div class="actions"><a class="btn ink" href="/funeral/">장례 안내 전체 보기</a><a class="btn paperline" href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener">카카오톡으로 묻기</a></div>
       </div>
       <ol class="todo">
@@ -237,7 +237,7 @@
         <p>독립운동가부터 배우, 작가, 체육인까지 우리 곁에 남은 분들을 공감 추모원이 직접 모신 공개 추모관입니다. 누구나 들어가 분향하고 국화를 올릴 수 있습니다. 장지는 기사로 확인된 실제 장례 방식과 모신 곳에 맞춰 꾸몄습니다.</p>
       </div>
       <div class="figures"></div>
-      <button class="btn line morefig" type="button" aria-expanded="false">모두 보기</button>
+      <a class="btn line morefig" href="/hall/">모신 분 모두 보기</a>
       <p class="note">공개 추모관에는 언론에 공개된 사실만 담습니다. 후손께서 원하지 않으시면 연락 주시는 즉시 내립니다. 새로 모실 분은 계속 더해 갑니다.</p>
     </div>
   </section>
@@ -305,7 +305,7 @@ GG.call('listPets', {}).then(({ items }) => {
 <script>
 const FIGS = window.FIGS.map((f) => ({ ...f, title: f.honor }));
 const box = document.querySelector('.figures');
-box.innerHTML = FIGS.map((f) => `
+box.innerHTML = FIGS.slice(0, 6).map((f) => `
   <article class="fig" data-view="altar">
     <div class="shot">
       <img class="altar" src="/img/fig/${f.code}-altar.jpg?v=11" alt="${f.name} 님 공개 분향소" loading="lazy" width="390" height="452" onerror="this.onerror=null;this.src='/img/fig/${f.code}-portrait.jpg'">
@@ -320,10 +320,7 @@ box.innerHTML = FIGS.map((f) => `
     <dl>${f.rest ? `<dt>모신 곳</dt><dd>${f.rest}</dd>` : ''}<dt>장지 꾸밈</dt><dd>${f.grave}</dd></dl>
     <a class="btn line sm" href="/m/?c=${f.code}">분향하러 가기</a>
   </article>`).join('');
-const more = document.querySelector('.morefig');
-const fold = () => box.querySelectorAll('.fig').forEach((el, i) => { el.hidden = more.getAttribute('aria-expanded') !== 'true' && i >= 6; });
-fold();
-more.addEventListener('click', () => { const o = more.getAttribute('aria-expanded') !== 'true'; more.setAttribute('aria-expanded', String(o)); more.textContent = o ? '접기' : '모두 보기'; fold(); if (!o) box.scrollIntoView({ block: 'start' }); });
+document.querySelector('.morefig').textContent = `모신 분 ${FIGS.length}분 모두 보기`;
 box.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (!b) return;
