@@ -32,13 +32,14 @@
     <div class="drawer" id="drawer" hidden><nav class="wrap" aria-label="전체 메뉴">${links}<a href="/guide/"${on('/guide/')}>이용안내 · 요금</a><a href="/about/"${on('/about/')}>회사소개</a><a class="dr-acct" id="acct2" href="/login/">로그인 · 회원가입</a></nav></div>
     </header>`;
     const btn = document.querySelector('.menu-btn'), dr = document.getElementById('drawer');
-    btn.addEventListener('click', () => { const open = dr.hidden; dr.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
+    const setDr = (open) => { dr.hidden = !open; btn.setAttribute('aria-expanded', String(open)); btn.querySelector('b').textContent = open ? '닫기' : '메뉴'; };
+    btn.addEventListener('click', () => setDr(dr.hidden));
     const bt = document.querySelector('.bigtext');
     bt.addEventListener('click', () => {
       big = !big; document.documentElement.classList.toggle('big', big); bt.setAttribute('aria-pressed', String(big));
       try { localStorage.setItem('gg_big', big ? '1' : '0'); } catch (e) {}
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dr.hidden) { dr.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dr.hidden) { setDr(false); btn.focus(); } });
   }
   const foot = document.getElementById('site-foot');
   if (foot) {
@@ -56,7 +57,7 @@
         <dt>이메일</dt><dd>ellahack94@gmail.com</dd><dt>카카오톡</dt><dd><a href="https://pf.kakao.com/_kWpvX" target="_blank" rel="noopener">공감 추모원 채널</a></dd>
       </dl>
       <div class="links"><a href="/privacy.html"><b>개인정보처리방침</b></a><a href="/terms.html">이용약관</a><a href="/delete.html">계정 삭제 안내</a><a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=7945000416" target="_blank" rel="noopener">사업자정보 확인</a></div>
-      <p>© 2026 라도그. 공감 추모원.</p>
+      <p>© 2026 라 도그. 공감 추모원.</p>
     </div></footer>`;
   }
   /* 로그인 상태에 따라 오른쪽 위 버튼을 바꾼다 */
