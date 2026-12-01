@@ -223,7 +223,7 @@ footer a { color: var(--sub); }
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="/js/toss.js?v=4"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/figs.js?v=4"></script>
+<script src="/js/figs.js?v=5"></script>
 
 <script>
 const API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
@@ -533,7 +533,7 @@ async function load() {
     if (!v.open) return v.exists
       ? state('가족만 들어갈 수 있는 추모관이에요', '이 추모관은 비공개예요. 가족에게 초대를 받으면 공감 추모원 앱에서 들어갈 수 있어요.')
       : state('추모관을 찾지 못했어요', '번호가 바뀌었거나 추모관이 정리되었을 수 있어요. 링크를 보내 주신 분께 한 번 더 확인해 주세요.');
-    try { FIGP = await (await fetch('/3d/figs.json?v=4')).json(); } catch (e) {}
+    try { FIGP = await (await fetch('/3d/figs.json?v=5')).json(); } catch (e) {}
     render(v);
     wreathReturn();
   } catch (e) {
