@@ -192,6 +192,10 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .sheet > *{flex-shrink:0}
 .sheet .panel{flex:1 1 auto;min-height:0;flex-shrink:1;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .sheet.open{max-height:62%}
+/* 글자 입력 중: 키보드에 가리지 않게 위쪽 버튼을 숨기고 입력칸을 보이게 */
+.sheet.typing{max-height:calc(100% - 128px)}
+.sheet.typing input,.sheet.typing textarea{scroll-margin-top:34px}
+.sheet.typing .head,.sheet.typing .bar,.sheet.typing .actions,.sheet.typing .count,.sheet.typing .cats{display:none}
 .sheet:not(.open) .cats,.sheet:not(.open) .panel{display:none}
 .bar{display:flex;align-items:center;gap:8px}
 .bar .place{flex:1;min-width:0}
@@ -5022,6 +5026,24 @@ function onNameInput() {
   $('#panel').addEventListener('wheel', (e) => { if (e.target.id !== 'p-prev') return; e.preventDefault(); S.pz = clamp((S.pz || 1) * (e.deltaY < 0 ? 1.06 : 0.94), 0.6, 4); sync(); }, { passive: false });
 }
 let photoRaf = 0;
+(function () {
+  const TXT = (el) => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(range|color|file|checkbox|radio|button|date|month|time)$/.test(el.type)));
+  let t = 0;
+  $('#sheet').addEventListener('focusin', (e) => {
+    if (!TXT(e.target)) return;
+    clearTimeout(t); $('#sheet').classList.add('typing');
+    const go = () => e.target.scrollIntoView({ block: 'start' });
+    setTimeout(go, 120); setTimeout(go, 450);
+  });
+  $('#sheet').addEventListener('focusout', () => { t = setTimeout(() => { if (!TXT(document.activeElement)) $('#sheet').classList.remove('typing'); }, 150); });
+  if (window.visualViewport) {
+    let base = visualViewport.height;
+    visualViewport.addEventListener('resize', () => {
+      const h = visualViewport.height;
+      if (h > base * 0.9) { base = Math.max(base, h); if (TXT(document.activeElement) && $('#sheet').contains(document.activeElement)) document.activeElement.blur(); }
+    });
+  }
+})();
 $('#panel').addEventListener('input', (e) => {
   const k = { 'p-z': 'pz', 'p-x': 'px', 'p-y': 'py' }[e.target.id];
   if (!k) return;
