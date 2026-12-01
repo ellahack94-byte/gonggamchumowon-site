@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>요금 안내 · 포인트 충전 · 공감 추모원</title>
-<meta name="description" content="추모관 꾸미기와 근조화환에 쓰는 포인트를 카드·간편결제로 충전해요.">
+<title>요금·환불 안내 · 공감 추모원</title>
+<meta name="description" content="공감 추모원 디지털 근조화환 가격과 결제·환불 안내예요.">
 <meta name="theme-color" content="#101216">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,154 +12,64 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v=21">
 <style>
-.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.pack { display: grid; gap: 6px; padding: 20px 18px; border-radius: 16px; background: var(--ink-2); box-shadow: 0 0 0 1px var(--ink-line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.pack:hover, .pack:focus-visible { box-shadow: 0 0 0 2px var(--gold); outline: none; }
-.pack[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold); background: rgba(194, 163, 106, .08); }
+.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.pack { display: grid; gap: 6px; padding: 20px 18px; border-radius: 16px; background: var(--ink-2); box-shadow: 0 0 0 1px var(--ink-line); }
 .pack b { font-size: 24px; font-weight: 600; }
 .pack span { color: var(--mum); font-size: 14px; }
-.pack em { font-style: normal; color: var(--gold); font-size: 13px; }
-.paybar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 18px; }
-.paybar p { margin: 0; color: var(--mum); }
 .fine { color: var(--mum); font-size: 14px; line-height: 1.7; }
 .fine li { margin: 2px 0; }
-#done { text-align: center; }
 </style>
 </head>
 <body>
 <div id="site-top"></div>
 <main>
   <section class="pagehead"><div class="wrap">
-    <h1>포인트 충전</h1>
-    <p id="who">로그인 정보를 확인하는 중이에요…</p>
+    <h1>요금·환불 안내</h1>
+    <p>조문, 부고장 보내기, 방명록은 언제나 무료예요. 홈페이지에서 결제하는 상품은 디지털 근조화환 하나예요.</p>
   </div></section>
   <section class="section"><div class="wrap" style="display:grid;gap:22px;max-width:760px">
-    <div class="panel" id="done" hidden></div>
-    <div class="panel" id="buy">
-      <h2>충전할 포인트를 골라 주세요</h2>
-      <p class="fine" style="margin:0">1P는 1원이에요. 앱과 홈페이지에서 같은 계정이면 포인트가 함께 쓰여요.</p>
-      <div class="packs" id="packs"></div>
-      <div class="paybar">
-        <p id="sel">상품을 골라 주세요.</p>
-        <button class="btn gold" id="pay" disabled>결제하기</button>
+    <div class="panel">
+      <h2>디지털 근조화환</h2>
+      <p class="fine" style="margin:0">추모관 분향소 화면에 세워지는 디지털 화환이에요. 리본에 보내는 분의 문구와 이름이 들어가요. 실물 화환을 배송하지 않아요.</p>
+      <div class="packs">
+        <div class="pack"><b>5,000원</b><span>근조바구니 · 1단 화환</span></div>
+        <div class="pack"><b>10,000원</b><span>2단 화환</span></div>
+        <div class="pack"><b>15,000원</b><span>3단 화환</span></div>
       </div>
     </div>
     <div class="panel">
-      <h3 style="font-size:18px">포인트로 할 수 있는 것</h3>
-      <ul class="fine">
-        <li>온라인 근조화환 보내기: 추모관 분향소에 화환을 세우고 문구를 남겨요.</li>
-        <li>추모관 꾸미기: 분향소 장식, 장지 석물·꽃 같은 꾸밈 아이템을 사요.</li>
-        <li>조문, 부고장 보내기, 방명록은 언제나 무료예요.</li>
-        <li>홈페이지에서 충전한 포인트는 화환과 꾸미기에만 쓸 수 있어요. 멤버십은 따로 앱에서 구독하며, 포인트 충전으로 멤버십이 생기지는 않아요.</li>
-      </ul>
-    </div>
-    <div class="panel">
-      <h3 style="font-size:18px">꼭 읽어 주세요</h3>
-      <ul class="fine">
-        <li>카드, 카카오페이·네이버페이·토스페이 같은 간편결제로 결제할 수 있어요. 결제는 토스페이먼츠가 처리해요.</li>
-        <li><b>충전된 포인트의 이용기간과 환불가능기간은 결제시점으로부터 1년 이내로 제한됩니다.</b> 1년이 지나면 남은 포인트는 사라져요.</li>
-        <li>충전한 포인트는 다른 사람에게 넘기거나 선물할 수 없고, 현금으로 바꿀 수 없어요.</li>
-        <li>1회 충전 한도는 10만 원이에요.</li>
-        <li>취소·환불 문의: <a href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener">카카오톡 상담</a> 또는 이메일 ellahack94@gmail.com</li>
-        <li>자세한 내용은 <a href="/terms.html">이용약관</a>을 봐 주세요.</li>
-      </ul>
+      <h3 style="font-size:18px">결제하는 방법</h3>
+      <ol class="fine">
+        <li>추모관 페이지에서 "근조화환 보내기"를 눌러요.</li>
+        <li>화환 종류를 고르고 리본 문구와 보내는 분 이름을 적어요.</li>
+        <li>"카드·간편결제로 보내기"를 눌러 결제해요. 카드와 카카오페이·네이버페이·페이코·토스페이를 쓸 수 있어요.</li>
+        <li>결제가 끝나면 화환이 바로 분향소에 세워지고, "내가 보낸 화환"에서 확인할 수 있어요.</li>
+      </ol>
     </div>
     <div class="panel">
       <h3 style="font-size:18px">환불 정책</h3>
       <ul class="fine">
-        <li><b>전액 취소</b>: 결제일로부터 7일 안에 포인트를 하나도 쓰지 않았다면 전액 취소할 수 있어요.</li>
-        <li><b>남은 포인트 환불</b>: 일부를 썼다면 결제일로부터 1년 안에 쓰지 않은 충전 포인트만큼 환불을 요청할 수 있어요. 보너스로 더 받은 포인트는 환불 금액에 들어가지 않아요.</li>
-        <li><b>환불 방법</b>: 환불은 반드시 결제했던 카드·간편결제의 결제 취소로 돌려드려요. 현금이나 계좌로는 돌려드리지 않아요.</li>
-        <li><b>처리 기간</b>: 요청 후 영업일 3일 안에 처리하고, 카드사에 따라 실제 환불까지 3~7영업일이 걸릴 수 있어요.</li>
-        <li><b>환불이 어려운 경우</b>: 결제일로부터 1년이 지난 포인트, 이미 산 꾸미기, 분향소에 세워진 근조화환은 환불되지 않아요.</li>
+        <li>디지털 근조화환은 결제하면 바로 분향소에 세워지는 디지털 콘텐츠라서, 세워진 뒤에는 단순 변심으로 취소할 수 없어요. 결제 전에 이 내용을 알려 드려요.</li>
+        <li>회사의 잘못으로 화환이 세워지지 않았거나 문구가 잘못 들어갔다면, 결제일로부터 7일 안에 전액 환불을 요청할 수 있어요.</li>
+        <li>환불은 반드시 결제했던 카드·간편결제의 결제 취소로 돌려드려요. 현금이나 계좌로는 돌려드리지 않아요.</li>
+        <li>요청 후 영업일 3일 안에 처리하고, 카드사에 따라 실제 환불까지 3~7영업일이 걸릴 수 있어요.</li>
+        <li>환불 문의: <a href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener">카카오톡 상담</a> 또는 <a href="/support/">고객센터</a>의 이메일</li>
+        <li>자세한 내용은 <a href="/terms.html">이용약관</a>을 봐 주세요.</li>
       </ul>
     </div>
     <div class="panel">
-      <h3 style="font-size:18px">충전한 포인트를 쓰는 방법</h3>
-      <ol class="fine">
-        <li>이 페이지에서 포인트를 충전해요.</li>
-        <li>추모관 페이지에서 "근조화환 보내기"를 누르고 화환과 문구를 고른 뒤 "포인트로 보내기"를 눌러요.</li>
-        <li>앱에서는 추모관의 "꾸미기"에서 분향소·장지 꾸미기를 포인트로 사요.</li>
-        <li>쓴 만큼 포인트가 빠지고, 남은 포인트는 이 페이지 위쪽에서 확인할 수 있어요.</li>
-      </ol>
+      <h3 style="font-size:18px">앱의 유료 서비스</h3>
+      <ul class="fine">
+        <li>멤버십(월·연 구독)과 포인트는 앱에서 구글 플레이 결제로만 판매해요. 홈페이지에서는 판매하지 않아요.</li>
+      </ul>
     </div>
   </div></section>
 </main>
 <div id="site-foot"></div>
-<div class="toast" id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="https://js.tosspayments.com/v2/standard"></script>
-<script src="/js/toss.js?v=2"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=24"></script>
-<script>
-const PACKS = [
-  { id: 'points_1000', price: 1000, points: 1000 },
-  { id: 'points_5000', price: 5000, points: 5500 },
-  { id: 'points_10000', price: 10000, points: 11500 },
-  { id: 'points_30000', price: 30000, points: 36000 },
-];
-const $ = (s) => document.querySelector(s);
-const won = (n) => n.toLocaleString('ko-KR');
-function toast(t) { const el = $('#toast'); if (!el) return alert(t); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3000); }
-let pick = null, user = null;
-
-function drawPacks() {
-  $('#packs').innerHTML = PACKS.map((p) => {
-    const bonus = p.points - p.price;
-    return `<button class="pack" data-id="${p.id}" aria-pressed="false"><b>${won(p.points)}P</b><span>${won(p.price)}원</span>${bonus ? `<em>${won(bonus)}P 더 드려요</em>` : '<em>&nbsp;</em>'}</button>`;
-  }).join('');
-  $('#packs').querySelectorAll('.pack').forEach((b) => b.addEventListener('click', () => {
-    pick = PACKS.find((p) => p.id === b.dataset.id);
-    $('#packs').querySelectorAll('.pack').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    $('#sel').textContent = `${won(pick.points)}P · ${won(pick.price)}원`;
-    $('#pay').disabled = false;
-  }));
-}
-
-async function pay() {
-  if (!pick) return;
-  if (!user) { location.href = '/login/?next=' + encodeURIComponent('/charge/'); return; }
-  $('#pay').disabled = true; $('#pay').textContent = '결제창을 여는 중…';
-  try {
-    const o = await GG.call('tossOrder', { productId: pick.id });
-    await GGPay.open(user, o, location.origin + '/charge/?ok=1', location.origin + '/charge/?fail=1');
-  } catch (e) {
-    if (e && e.code !== 'USER_CANCEL') toast(e.message || '결제창을 열지 못했어요.');
-    $('#pay').disabled = false; $('#pay').textContent = '결제하기';
-  }
-}
-
-function showDone(html) { $('#done').innerHTML = html; $('#done').hidden = false; $('#buy').hidden = true; }
-
-async function finish(q) {
-  showDone('<h2>결제를 확인하는 중이에요…</h2><p class="fine">창을 닫지 말고 잠시만 기다려 주세요.</p>');
-  try {
-    const r = await GG.call('tossConfirm', { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) });
-    showDone(`<h2>${won(r.points)}P를 충전했어요</h2><p class="fine">앱과 홈페이지 어디서든 바로 쓸 수 있어요.</p><p><a class="btn gold" href="/my/">내 추모관으로</a></p>`);
-  } catch (e) {
-    showDone(`<h2>결제를 마치지 못했어요</h2><p class="fine">${e.message || ''}<br>돈이 빠져나갔는데 포인트가 들어오지 않았다면 주문번호 ${q.get('orderId') || ''}를 알려 주세요.</p><p><a class="btn line" href="/charge/">다시 충전하기</a></p>`);
-  }
-  history.replaceState(null, '', '/charge/');
-}
-
-(async () => {
-  drawPacks();
-  const u = await GG.user().catch(() => null);
-  if (GG.isMember(u)) {
-    user = u;
-    $('#who').textContent = `${user.displayName || '회원'}님의 포인트를 충전해요.`;
-    try { const w = await GG.call('getWallet', {}); $('#who').textContent = `지금 ${won((w.free || 0) + (w.paid || 0))}P가 있어요.`; } catch (e) {}
-  } else {
-    $('#who').textContent = '추모관 꾸미기와 근조화환에 쓰는 포인트예요. 결제하려면 로그인이 필요해요.';
-  }
-  $('#pay').addEventListener('click', pay);
-  const q = new URLSearchParams(location.search);
-  if (q.get('ok') && q.get('paymentKey')) finish(q);
-  else if (q.get('fail')) { toast(q.get('message') || '결제를 취소했어요.'); history.replaceState(null, '', '/charge/'); }
-})();
-</script>
+<script src="/js/site.js?v=25"></script>
 </body>
 </html>
