@@ -13,13 +13,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=26">
+<link rel="stylesheet" href="/style.css?v=27">
 </head>
 <body>
 <div id="site-top"></div>
 <main>
   <section class="pagehead"><div class="wrap">
     <h1>로그인 · 회원가입</h1>
+    <p class="why" id="why" hidden></p>
     <p>카카오, 네이버, 구글 계정으로 바로 시작하세요. 처음이시면 가입되고, 이미 가입하셨으면 로그인돼요. 앱에서도 같은 계정으로 이어서 쓸 수 있어요.</p>
   </div></section>
   <section class="section"><div class="wrap">
@@ -73,6 +74,14 @@ const all = document.getElementById('all');
 const agreed = () => reqs.every((c) => c.checked);
 all.addEventListener('change', () => reqs.forEach((c) => { c.checked = all.checked; }));
 reqs.forEach((c) => c.addEventListener('change', () => { all.checked = agreed(); }));
+/* 다른 페이지에서 넘어왔으면 왜 로그인이 필요한지 먼저 알려 준다 */
+{
+  const n = qs.get('next') || '';
+  const why = n.startsWith('/bugo') ? '부고장을 보내려면 먼저 로그인해 주세요. 받은 조의 말씀을 모아 보고 고칠 수 있도록 계정에 담아 둬요.'
+    : n.startsWith('/create') ? '추모관을 모시려면 먼저 로그인해 주세요. 가족을 초대하고 앱에서도 이어서 꾸밀 수 있어요.'
+    : n.startsWith('/my') ? '내 추모관과 부고장을 보려면 로그인해 주세요.' : '';
+  if (why) { const el = document.getElementById('why'); el.textContent = why; el.hidden = false; }
+}
 const next = () => { const n = qs.get('next') || sessionStorage.getItem('gg_next') || '/my/'; return n.startsWith('/') && !n.startsWith('//') ? n : '/my/'; };
 const store = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
 const read = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
