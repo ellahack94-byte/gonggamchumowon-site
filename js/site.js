@@ -75,3 +75,41 @@ window.toast = (msg) => {
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200);
 };
+/* 공개 추모관 목록: 분야별로 골라 보고, 처음에는 12분만 보여 준 뒤 더 보기로 이어 본다 */
+window.FIG_GROUPS = [['all', '전체'], ['indep', '독립운동가'], ['art', '문화·예술'], ['sport', '체육'], ['faith', '종교'], ['scholar', '학술·기업'], ['other', '사회·기타']];
+window.figGroup = (f) => {
+  const r = (f.role || '') + ' ' + (f.honor || '');
+  if (/독립|임시정부|광복|의병|민족대표|열사|지사|장군|계몽/.test(r) || /의사$/.test(f.honor || '')) return 'indep';
+  if (/추기경|신부|주교|목사|스님|승려|선승|비구니/.test(r)) return 'faith';
+  if (/배우/.test(r)) return 'art';
+  if (/선수|체육|야구|축구|마라톤|배구|권투|레슬|하키|당구|바둑|태권|무술|유도|체육인|축구인|농구|합기도|레슬러|무술/.test(r)) return 'sport';
+  if (/배우|가수|작가|시인|소설|화가|음악|피아니스트|작곡|방송|디자이너|건축|사진|만화|드로잉|국악|판소리|명창|무용|영화|희극|코미디|아동문학|수필|평론|성악|지휘|바이올린|서예|조각|미술|아티스트|예술|수집가|문학/.test(r)) return 'art';
+  if (/학자|박사|교수|공학|과학|창업|회장|기업|천문|역사|언어|국어|고고|민속|미학|신학|의사|육종|농학|점자|교육/.test(r)) return 'scholar';
+  return 'other';
+};
+window.figBrowser = (box, figs, card, opts) => {
+  const o = Object.assign({ first: 12, step: 24 }, opts || {});
+  let group = 'all', shown = o.first;
+  const bar = document.createElement('div');
+  bar.className = 'figbar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '분야 고르기');
+  const counts = {}; figs.forEach((f) => { const g = figGroup(f); counts[g] = (counts[g] || 0) + 1; });
+  bar.innerHTML = FIG_GROUPS.filter(([k]) => k === 'all' || counts[k]).map(([k, t]) => `<button type="button" data-g="${k}" aria-pressed="${k === 'all'}">${t}<small>${k === 'all' ? figs.length : counts[k]}</small></button>`).join('');
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'btn line figmore';
+  box.before(bar); box.after(more);
+  const paint = () => {
+    const list = figs.filter((f) => group === 'all' || figGroup(f) === group);
+    box.innerHTML = list.slice(0, shown).map(card).join('');
+    const left = list.length - shown;
+    more.hidden = left <= 0;
+    more.textContent = `${Math.min(left, o.step)}분 더 보기 · 남은 ${left}분`;
+  };
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-g]'); if (!b) return;
+    group = b.dataset.g; shown = o.first;
+    bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    paint();
+  });
+  more.addEventListener('click', () => { shown += o.step; paint(); });
+  paint();
+};

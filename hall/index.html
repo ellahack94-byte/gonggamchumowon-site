@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=23">
+<link rel="stylesheet" href="/style.css?v=24">
 </head>
 <body>
 <div id="site-top"></div>
@@ -24,8 +24,8 @@
     <p>가족이 모두에게 열어 둔 분향소예요. 들어가서 분향하고 국화를 올리고, 위로의 말을 남겨 주세요. 가입하지 않아도 조문할 수 있어요.</p>
   </div></section>
   <section class="section"><div class="wrap">
-    <h2>공감 추모원이 모신 독립운동가</h2>
-    <p class="lead">나라를 위해 목숨을 바친 분들을 직접 모셨어요.</p>
+    <h2>공감 추모원이 모신 분들</h2>
+    <p class="lead">독립운동가부터 배우·작가·체육인까지, 우리 곁에 남은 분들을 직접 모셨어요. 분야를 골라 보세요.</p>
     <div class="cards" id="figs"></div>
   </div></section>
   <section class="section"><div class="wrap">
@@ -52,7 +52,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=25"></script>
+<script src="/js/site.js?v=26"></script>
 <script src="/js/figs.js?v=9"></script>
 <script>
 const FIGS = window.FIGS;
@@ -61,10 +61,10 @@ const memCard = (m) => {
   const yrs = [m.born, m.died].map((d) => (d ? d.slice(0, 4) : '')).filter(Boolean).join('–');
   const tr = m.tribute || {};
   const n = (tr.incense || 0) + (tr.flower || 0);
-  return `<a class="card" href="/m/?c=${encodeURIComponent(m.code)}"><div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy">` : `<span class="sil">${esc((m.name || '').slice(0, 1))}</span>`}</div><b>${m.pet ? '' : '故 '}${esc(m.title ? m.title + ' ' : '')}${esc(m.name)}</b><span>${yrs || ''}${n ? ` · 조문 ${n}` : ''}${m.notes ? ` · 추모글 ${m.notes}` : ''}</span></a>`;
+  return `<a class="card" href="/m/?c=${encodeURIComponent(m.code)}"><div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy">` : `<span class="sil">${esc((m.name || '').slice(0, 1))}</span>`}</div><b>${m.pet ? '' : '故 '}${esc(m.title ? m.title + ' ' : '')}${esc(m.name)}</b><span>${yrs || ''}${n >= 10 ? ` · 조문 ${n}` : ''}${m.notes >= 10 ? ` · 추모글 ${m.notes}` : ''}</span></a>`;
 };
 const $ = (s) => document.querySelector(s);
-$('#figs').innerHTML = FIGS.map(figCard).join('');
+figBrowser($('#figs'), FIGS, figCard);
 GG.get({ hall: 1 }).then(({ items }) => { $('#hall').innerHTML = items.length ? items.map(memCard).join('') : '<p class="empty">아직 목록에 올라온 분향소가 없어요.</p>'; }).catch((e) => { $('#hall').innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
 GG.call('listPets', {}).then(({ items }) => { $('#pets').innerHTML = items.length ? items.map((p) => memCard({ ...p, pet: true }).replace('class="card"', 'class="card pet"')).join('') : '<p class="empty">아직 모셔진 친구가 없어요.</p>'; }).catch((e) => { $('#pets').innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
 

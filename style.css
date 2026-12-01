@@ -630,3 +630,15 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 .pulse dd { margin: 0; font-family: var(--display); font-size: 32px; color: var(--mum); line-height: 1.2; }
 .pulse dd small { font-family: var(--body); font-size: 14px; color: var(--mum-sub); margin-left: 4px; }
 @media (max-width: 760px) { .today-grid { grid-template-columns: minmax(0, 1fr); } .pulse { border-left: 0; border-top: 1px solid var(--gold-line); padding: 18px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 공개 추모관 목록: 분야 고르기와 더 보기 */
+.figbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.figbar button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ink-line); background: transparent; color: var(--mum-sub); font: 500 15px var(--body); cursor: pointer; }
+.figbar button small { font-size: 12.5px; color: var(--mum-sub); opacity: .75; }
+.figbar button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--ink); font-weight: 600; }
+.figbar button[aria-pressed="true"] small { color: var(--ink); }
+.figbar button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.figmore { display: flex; margin: 26px auto 0; }
+@media (max-width: 760px) { .figbar { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r)); padding-inline: var(--gutter-l) var(--gutter-r); scrollbar-width: none; } .figbar button { flex: none; } }
+.today-grid:has(.pulse[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.today-grid:has(.pulse[hidden]) .remember { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }

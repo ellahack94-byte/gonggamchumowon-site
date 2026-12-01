@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=23">
+<link rel="stylesheet" href="/style.css?v=24">
 </head>
 <body>
 <div id="site-top"></div>
@@ -37,7 +37,7 @@
     </div>
   </div></section>
   <section class="section"><div class="wrap">
-    <h2>공감 추모원이 모신 독립운동가</h2>
+    <h2>공감 추모원이 모신 분들</h2>
     <div class="cards" id="figs"></div>
   </div></section>
 </main>
@@ -47,7 +47,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=25"></script>
+<script src="/js/site.js?v=26"></script>
 <script src="/js/figs.js?v=9"></script>
 <script>
 const FIGS = window.FIGS;
@@ -56,10 +56,10 @@ const memCard = (m) => {
   const yrs = [m.born, m.died].map((d) => (d ? d.slice(0, 4) : '')).filter(Boolean).join('–');
   const tr = m.tribute || {};
   const n = (tr.incense || 0) + (tr.flower || 0);
-  return `<a class="card" href="/m/?c=${encodeURIComponent(m.code)}"><div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy">` : `<span class="sil">${esc((m.name || '').slice(0, 1))}</span>`}</div><b>${m.pet ? '' : '故 '}${esc(m.title ? m.title + ' ' : '')}${esc(m.name)}</b><span>${yrs || ''}${n ? ` · 조문 ${n}` : ''}${m.notes ? ` · 추모글 ${m.notes}` : ''}</span></a>`;
+  return `<a class="card" href="/m/?c=${encodeURIComponent(m.code)}"><div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy">` : `<span class="sil">${esc((m.name || '').slice(0, 1))}</span>`}</div><b>${m.pet ? '' : '故 '}${esc(m.title ? m.title + ' ' : '')}${esc(m.name)}</b><span>${yrs || ''}${n >= 10 ? ` · 조문 ${n}` : ''}${m.notes >= 10 ? ` · 추모글 ${m.notes}` : ''}</span></a>`;
 };
 const $ = (s) => document.querySelector(s);
-$('#figs').innerHTML = FIGS.map(figCard).join('');
+figBrowser($('#figs'), FIGS, figCard);
 const run = async (q) => {
   q = q.replace(/\s+/g, '');
   if ([...q].length < 2) { $('#msg').textContent = '성함을 두 글자 이상 적어 주세요.'; return; }

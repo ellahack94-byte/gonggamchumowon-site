@@ -5091,7 +5091,11 @@ $('#panel').addEventListener('click', (e) => {
 function updateActions() {
   $('#act-incense').textContent = S.religion === 'ki' ? '기도하기' : '분향하기';
 }
+/* 누구나 보는 화면(공개 추모관·홈페이지)에서는 실제 수가 10이 넘을 때만 숫자를 보여 준다 */
+const SHOW_COUNT_MIN = 10;
+const OPEN_VIEW = !!(S.public || new URLSearchParams(location.search).get('web'));
 function updateCount() {
+  if (S.scene === 'altar' && OPEN_VIEW && (S.incense + S.flowers) < SHOW_COUNT_MIN) { $('#count').textContent = S.religion === 'ki' ? '기도하고 국화를 올려 마음을 전해 주세요' : '분향하고 국화를 올려 마음을 전해 주세요'; return; }
   $('#count').textContent = S.scene === 'altar'
     ? (S.religion === 'ki' ? '기도 ' : '분향 ') + S.incense.toLocaleString('ko-KR') + ' · 헌화 ' + S.flowers.toLocaleString('ko-KR') + (S.rites ? ' · ' + { yu: '제사', mu: '제사', bul: '공양', ki: '예배', cat: '기도' }[riteKey()] + ' ' + S.rites + '회' : '')
     : '놓인 꽃다발 ' + S.bouquets + '개 · 최대 6개';
