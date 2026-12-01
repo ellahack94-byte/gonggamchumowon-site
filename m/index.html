@@ -503,7 +503,7 @@ function render(v) {
   };
   $('#b-note').onclick = () => open();
   if ($('#b-wreath')) $('#b-wreath').onclick = () => wreathForm(v);
-  $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
+  if ($('#wr-list')) $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
   $('#cancel').onclick = () => f.classList.remove('on');
   $('#cp').onclick = () => copy(v.code);
