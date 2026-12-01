@@ -548,7 +548,8 @@ const PHRASES = {
 function phraseList() {
   const r = S.religion === 'ki' && S.catholic ? 'cat' : S.religion;
   if (S.pet) return PHRASES.pet;
-  return (S.public ? (S.pphrase ? [S.pphrase] : []).concat(PHRASES.pub) : (PHRASES[r] || [])).concat(S.public ? [] : PHRASES.common).filter((v, i, a) => a.indexOf(v) === i);
+  // 공개 추모관도 종교가 있으면 그 종교의 문구를 먼저 보여 준다
+  return (S.public ? (S.pphrase ? [S.pphrase] : []).concat(r !== 'mu' ? (PHRASES[r] || []).slice(0, 2) : [], PHRASES.pub) : (PHRASES[r] || [])).concat(S.public ? [] : PHRASES.common).filter((v, i, a) => a.indexOf(v) === i);
 }
 function fillPhrase(t) {
   return t.replace('{n}을(를)', josa(S.name, '을', '를')).replace('{n}와(과)', josa(S.name, '와', '과')).replace(/\{n\}/g, S.name);
@@ -1095,7 +1096,8 @@ function buildAltar() {
       c.fillStyle = '#101010'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#f4f1ea';
       for (const [x, ch] of [[150, '謹'], [w - 150, '弔']]) { c.beginPath(); c.arc(x, h / 2, 92, 0, Math.PI * 2); c.fill(); c.fillStyle = '#101010'; c.font = serif(118, 700); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ch, x, h / 2 + 6); c.fillStyle = '#f4f1ea'; }
-      const t = S.honor ? '故 ' + S.name + ' ' + S.honor + ' 분향소' : (S.public || S.pet ? S.name : '故 ' + S.name) + ' 님 ' + (S.pet ? '추모소' : '분향소');
+      const hallWord = S.religion === 'ki' ? '추모소' : '분향소';
+      const t = S.honor ? '故 ' + S.name + ' ' + S.honor + ' ' + hallWord : (S.public || S.pet ? S.name : '故 ' + S.name) + ' 님 ' + (S.pet ? '추모소' : hallWord);
       let fs = 138; c.font = serif(fs, 700); while (fs > 70 && c.measureText(t).width > w - 520) { fs -= 4; c.font = serif(fs, 700); }
       c.fillStyle = '#f4f1ea'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '6px'; c.fillText(t, w / 2, h / 2 + 6);
     });
@@ -1160,7 +1162,8 @@ function buildAltar() {
   Object.values(adeco).forEach((o) => { o.visible = false; scene.add(o); });
   function applyAdeco() {
     const on = Array.isArray(S.adeco) ? S.adeco : [];
-    Object.keys(adeco).forEach((k) => { adeco[k].visible = on.includes(k) && !(k === 'gunjo' && S.pet); });
+    // 기독교·천주교 분향소에는 제사 과일을 올리지 않는다
+    Object.keys(adeco).forEach((k) => { adeco[k].visible = on.includes(k) && !(k === 'gunjo' && S.pet) && !(k === 'fruit' && S.religion === 'ki'); });
     if (on.includes('banner')) paintBanner();
   }
 
