@@ -611,3 +611,22 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 .dawn .shots .img::after { border-color: rgba(255, 255, 255, .55); }
 .dawn .shots figcaption span { color: var(--dawn-sub); }
 .petshots { margin-bottom: 44px; }
+
+/* 홈: 오늘 기억할 분 · 실제 추모 숫자 */
+.today-band { padding-block: 64px; border-bottom: 1px solid var(--ink-line); }
+.today-h { font-family: var(--display); font-size: clamp(26px, 3.2vw, 34px); margin: 0 0 24px; text-wrap: balance; }
+.today-grid { display: grid; gap: 32px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.remember { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.remember a { display: flex; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--ink-line); border-radius: 6px; color: var(--mum); text-decoration: none; }
+.remember a:hover, .remember a:focus-visible { border-color: var(--gold-line); }
+.remember img { width: 54px; height: 72px; object-fit: cover; border-radius: 3px; flex: none; filter: grayscale(.25); }
+.remember span { display: grid; gap: 2px; min-width: 0; }
+.remember em { font-style: normal; color: var(--gold-soft); font-size: 13.5px; }
+.remember b { font-family: var(--display); font-weight: 400; font-size: 19px; }
+.remember small { color: var(--mum-sub); font-size: 13.5px; }
+.pulse { margin: 0; display: grid; gap: 18px; padding: 20px 22px; border-left: 1px solid var(--gold-line); }
+.pulse div { display: grid; gap: 2px; }
+.pulse dt { color: var(--mum-sub); font-size: 14px; }
+.pulse dd { margin: 0; font-family: var(--display); font-size: 32px; color: var(--mum); line-height: 1.2; }
+.pulse dd small { font-family: var(--body); font-size: 14px; color: var(--mum-sub); margin-left: 4px; }
+@media (max-width: 760px) { .today-grid { grid-template-columns: minmax(0, 1fr); } .pulse { border-left: 0; border-top: 1px solid var(--gold-line); padding: 18px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

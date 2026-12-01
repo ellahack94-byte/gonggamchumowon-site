@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=21">
+<link rel="stylesheet" href="/style.css?v=23">
 </head>
 <body>
 <div id="site-top"></div>
@@ -48,7 +48,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/site.js?v=25"></script>
-<script src="/js/figs.js?v=5"></script>
+<script src="/js/figs.js?v=6"></script>
 <script>
 const FIGS = window.FIGS;
 const figCard = (f) => `<a class="card" href="/m/?c=${f.code}"><div class="pic"><img src="/img/fig/${f.code}-portrait.jpg" alt="" loading="lazy"></div><b>${esc(f.name)} ${esc(f.honor || "")}</b><span>${esc(f.role)} · ${esc(f.years)}</span></a>`;

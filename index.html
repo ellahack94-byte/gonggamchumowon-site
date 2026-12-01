@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/style.css?v=22">
+<link rel="stylesheet" href="/style.css?v=23">
 </head>
 <body>
 <div id="site-top"></div>
@@ -55,6 +55,16 @@
       <a href="/hall/"><b>온라인 분향소</b><span>누구나 들어가 향을 피우고 국화 한 송이를 올릴 수 있어요.</span></a>
     </div>
   </nav>
+
+  <section class="band today-band" id="today" aria-labelledby="today-title" hidden>
+    <div class="wrap">
+      <h2 id="today-title" class="today-h">오늘 기억할 분</h2>
+      <div class="today-grid">
+        <ul class="remember" id="remember"></ul>
+        <dl class="pulse" id="pulse" hidden></dl>
+      </div>
+    </div>
+  </section>
 
   <section class="band paper urgent" aria-labelledby="urgent-title">
     <div class="wrap">
@@ -223,8 +233,8 @@
   <section class="band" id="public" aria-labelledby="public-title">
     <div class="wrap">
       <div class="head">
-        <h2 id="public-title">우리가 함께 기리는 독립운동가</h2>
-        <p>나라를 위해 목숨을 바친 분들을 공감 추모원이 직접 모신 공개 추모관입니다. 누구나 들어가 분향하고 국화를 올릴 수 있습니다. 장지는 기사로 확인된 실제 장례 방식과 모신 곳에 맞춰 꾸몄습니다.</p>
+        <h2 id="public-title">우리가 함께 기리는 분들</h2>
+        <p>독립운동가부터 배우, 작가, 체육인까지 우리 곁에 남은 분들을 공감 추모원이 직접 모신 공개 추모관입니다. 누구나 들어가 분향하고 국화를 올릴 수 있습니다. 장지는 기사로 확인된 실제 장례 방식과 모신 곳에 맞춰 꾸몄습니다.</p>
       </div>
       <div class="figures"></div>
       <button class="btn line morefig" type="button" aria-expanded="false">모두 보기</button>
@@ -274,7 +284,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/site.js?v=25"></script>
-<script src="/js/figs.js?v=5"></script>
+<script src="/js/figs.js?v=6"></script>
 <script src="/js/smoke.js?v=1"></script>
 <script>
 (function () {
@@ -322,6 +332,43 @@ box.addEventListener('click', (e) => {
   card.querySelectorAll('button[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
 });
 
+</script>
+<script>
+/* 오늘 기억할 분(기일·탄신일)과 사이트 전체의 실제 추모 숫자 */
+(function () {
+  const sec = document.getElementById('today');
+  const kst = new Date(Date.now() + 9 * 3600e3);
+  const md = (d) => d.toISOString().slice(5, 10);
+  const year = kst.getUTCFullYear();
+  const items = [];
+  for (let k = 0; k < 15 && items.length < 4; k++) {
+    const d = new Date(kst.getTime() + k * 86400e3), key = md(d);
+    window.FIGS.forEach((f) => {
+      [['died', '기일'], ['born', '탄신일']].forEach(([field, label]) => {
+        if (f[field] && f[field].slice(5, 10) === key && items.length < 4) items.push({ f, label, k, n: year - Number(f[field].slice(0, 4)), m: d.getUTCMonth() + 1, day: d.getUTCDate() });
+      });
+    });
+  }
+  if (items.length) {
+    const t = items.some((x) => x.k === 0);
+    document.getElementById('today-title').textContent = t ? '오늘 기억할 분' : '곧 다가오는 기일과 탄신일';
+    document.getElementById('remember').innerHTML = items.map((x) => `<li><a href="/m/?c=${x.f.code}"><img src="/img/fig/${x.f.code}-portrait.jpg" alt="" loading="lazy" width="72" height="96"><span><em>${x.k === 0 ? '오늘' : `${x.m}월 ${x.day}일`} · ${x.label === '기일' ? `떠나신 지 ${x.n}년` : `탄생 ${x.n}주년`}</em><b>故 ${esc(x.f.name)} ${esc(x.f.honor)}</b><small>${esc(x.f.role)}</small></span></a></li>`).join('');
+    sec.hidden = false;
+  }
+  const MIN = 10;
+  fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?stats=1').then((r) => r.json()).then(({ today, total }) => {
+    const rows = [
+      [today.visits, '오늘 추모관 방문', '회'],
+      [today.incense + today.flower, '오늘 올린 분향·헌화', '번'],
+      [total.flower, '지금까지 올린 국화', '송이'],
+      [total.notes, '지금까지 남긴 추모글', '개'],
+    ].filter((r) => r[0] >= MIN);
+    if (!rows.length) return;
+    const dl = document.getElementById('pulse');
+    dl.innerHTML = rows.map(([n, t, u]) => `<div><dt>${t}</dt><dd>${n.toLocaleString()}<small>${u}</small></dd></div>`).join('');
+    dl.hidden = false; sec.hidden = false;
+  }).catch(() => {});
+})();
 </script>
 </body>
 </html>
