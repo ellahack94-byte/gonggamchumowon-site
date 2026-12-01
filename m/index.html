@@ -322,15 +322,15 @@ async function wreathForm(v) {
   $('#wp').onchange = () => { $('#wpc-l').hidden = $('#wp').value !== '__custom'; if (!$('#wpc-l').hidden) $('#wpc').focus(); };
   f.hidden = false; f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   const u = await GG.user();
-  if (!GG.isMember(u)) { $('#wbal').innerHTML = '화환은 로그인한 뒤 보낼 수 있어요. <a href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">로그인 · 회원가입</a>'; }
+  if (!GG.isMember(u)) { $('#wbal').innerHTML = '회원가입 없이 카드·간편결제로 바로 보낼 수 있어요. 포인트로 보내려면 <a href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">로그인</a>해 주세요.'; }
   else {
     try { const w = await GG.call('getWallet', {}); const n = (w.free || 0) + (w.paid || 0); $('#wbal').innerHTML = `내 포인트 ${n.toLocaleString('ko-KR')}P · 1P = 1원으로 보내요. 포인트는 앱에서 충전할 수 있어요.`; } catch (e) {}
   }
   $('#wcancel').onclick = () => { f.hidden = true; };
-  const read = async () => {
+  const read = async (card) => {
     err.textContent = '';
     const uu = await GG.user();
-    if (!GG.isMember(uu)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); return null; }
+    if (!card && !GG.isMember(uu)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); return null; }
     const phrase = $('#wp').value === '__custom' ? $('#wpc').value.trim() : $('#wp').value;
     const from = $('#wfrom').value.trim();
     if (!phrase) { err.textContent = '리본 문구를 적어 주세요.'; return null; }
@@ -350,12 +350,12 @@ async function wreathForm(v) {
   };
   /* 포인트 없이 카드·간편결제로 바로 보내기: 결제가 끝나면 이 페이지로 돌아와 화환을 세운다 */
   $('#wcard').onclick = async () => {
-    const r0 = await read(); if (!r0) return;
+    const r0 = await read(true); if (!r0) return;
     $('#wcard').disabled = true; $('#wcard').textContent = '결제창을 여는 중…';
     try {
       const o = await GG.call('tossOrder', { productId: 'wreath', code: v.code, kind, phrase: r0.phrase, from: r0.from });
       const back = location.origin + '/m/?c=' + encodeURIComponent(v.code);
-      await GGPay.open(r0.uu, o, back + '&wok=1', back + '&wfail=1');
+      await GGPay.open((await GG.user()) || r0.uu, o, back + '&wok=1', back + '&wfail=1');
     } catch (x) { if (!x || x.code !== 'USER_CANCEL') err.textContent = (x && x.message) || '결제창을 열지 못했어요.'; }
     $('#wcard').disabled = false; $('#wcard').textContent = '카드·간편결제로 보내기';
   };
@@ -374,7 +374,7 @@ async function wreathReturn() {
   history.replaceState(null, '', '/m/?c=' + code);
   toast('결제를 확인하는 중이에요…');
   try {
-    await GG.requireMember();
+    await GG.user();
     const r = await GG.call('tossConfirm', { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) });
     toast('근조화환을 보냈어요. 분향소에 세워진 화환을 보여 드릴게요.');
     if (r.wreaths) setTimeout(() => showWreaths(r.wreaths, r.id), 1500);
