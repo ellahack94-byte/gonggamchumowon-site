@@ -4983,7 +4983,7 @@ function onPhoto(e) {
 let nameTimer = null;
 function onNameInput() {
   const n = ($('#f-name') || {}).value, b = ($('#f-born') || {}).value, d = ($('#f-died') || {}).value;
-  if (typeof n === 'string') S.name = n.trim() || '김정호';
+  if (typeof n === 'string') S.name = n.trim() || S.name;
   if (typeof b === 'string') S.born = b.trim() || S.born;
   if (typeof d === 'string') S.died = d.trim() || S.died;
   $('#who-name').textContent = dn();
