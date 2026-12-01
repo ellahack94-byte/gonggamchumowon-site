@@ -223,7 +223,7 @@ footer a { color: var(--sub); }
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="/js/toss.js?v=4"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/figs.js?v=1"></script>
+<script src="/js/figs.js?v=2"></script>
 
 <script>
 const API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
@@ -293,6 +293,16 @@ function v3dUrl(v) {
     Object.entries(f.preset || {}).forEach(([k, x]) => q.set('g' + k, Array.isArray(x) ? x.join(',') : String(x)));
   }
   return '/3d/index.html?' + q.toString();
+}
+/* 최근에 돌아가신 유명인 공개추모관: 화환·결제를 받지 않고, 사진 출처와 유족 요청 안내를 보여 준다 */
+function figX(code) { return (window.FIGS || []).find((f) => f.code === code) || null; }
+function figNotice(v) {
+  const f = figX(v.code) || {}; const ph = f.photo;
+  return `<section class="wreaths fig-note" aria-labelledby="fn"><h2 id="fn">추모관 안내</h2>
+    <p class="lt-note">이 공개추모관은 공감 추모원이 고인을 기리기 위해 언론 보도와 공개된 자료로 마련했어요. 분향·헌화·추모글은 누구나 무료로 남길 수 있고, 이 추모관에서는 화환이나 결제를 받지 않아요.</p>
+    ${ph ? `<p class="lt-note">영정 사진: ${esc(ph.by)} · ${esc(ph.license)} · <a href="${esc(ph.url)}" target="_blank" rel="noopener">출처 보기</a></p>` : ''}
+    <p class="lt-note">유가족이나 소속사에서 요청하시면 언제든지 이 공개추모관을 바로 비공개로 전환합니다. <a href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener">카카오톡 상담</a> 또는 <a href="/support/">고객센터</a>로 알려 주세요.</p>
+  </section>`;
 }
 const WK_NAME = { basket: '근조바구니', t1: '근조화환 1단', t2: '근조화환 2단', t3: '근조화환 3단' };
 /* 이 휴대폰에서 보낸 화환 번호를 기억해 두고 목록에 '내가 보낸 화환'으로 표시한다 */
@@ -440,6 +450,7 @@ function render(v) {
     <p class="lt-note">${pet ? esc(v.name) + '에게' : '고인께'} 하고 싶은 말을 편지로 남겨요. 가족도 볼 수 없고, 나만 다시 읽을 수 있어요. 앱과 같은 계정이면 앱에서도 이어서 봐요.</p>
     <div id="lt-box"><button class="btn line wide" id="b-letter" type="button">편지 쓰기</button></div>
   </section>
+  ${figX(v.code) && figX(v.code).noPaid ? figNotice(v) : `
   <section class="wreaths" aria-labelledby="wr">
     <div class="count"><h2 id="wr">근조화환</h2><span id="wr-n">${(v.wreaths || []).length}개</span></div>
     <ul class="wr-list" id="wr-list">${wreathItems(v.wreaths)}</ul>
@@ -457,6 +468,7 @@ function render(v) {
       <div class="btns"><button type="button" class="btn line" id="wcancel">닫기</button><button type="button" class="btn line" id="wcard">카드·간편결제로 보내기</button><button type="submit" class="btn gold" id="wsend">포인트로 보내기</button></div>
     </form>
   </section>
+  `}
   ${(v.story && (v.story.bio || v.story.life.length)) || FIG_VIDEO[v.code] ? `<section class="story" aria-labelledby="st"><h2 id="st">생애 이야기</h2>${v.story && v.story.bio ? `<p class="bio">${esc(v.story.bio)}</p>` : ''}${FIG_VIDEO[v.code] ? `<figure class="yt"><div class="yt-box"><iframe src="https://www.youtube-nocookie.com/embed/${FIG_VIDEO[v.code][0]}?rel=0" title="${esc(FIG_VIDEO[v.code][1])}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><figcaption>생애를 담은 영상 · ${esc(FIG_VIDEO[v.code][1])}</figcaption></figure>` : ''}${v.story && v.story.life.length ? `<ul class="life">${v.story.life.map((l) => `<li><span class="y">${esc(l.y)}</span><span class="dot"></span><span class="t">${esc(l.t)}</span></li>`).join('')}</ul>` : ''}</section>` : ''}
   <section aria-labelledby="gb">
     <div class="count"><h2 id="gb">추모글</h2><span>${v.noteCount}개</span></div>
@@ -490,7 +502,7 @@ function render(v) {
     } catch (err) { toast(err.message); btn.disabled = false; }
   };
   $('#b-note').onclick = () => open();
-  $('#b-wreath').onclick = () => wreathForm(v);
+  if ($('#b-wreath')) $('#b-wreath').onclick = () => wreathForm(v);
   $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
   $('#cancel').onclick = () => f.classList.remove('on');
