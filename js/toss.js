@@ -1,5 +1,5 @@
 /* 토스페이먼츠 결제창 공용. 클라이언트 키는 공개용이에요. 라이브 계약 뒤 live_ck_ 키로 바꿔요. */
-window.TOSS_CLIENT_KEY = 'live_ck_c19BljRVIw9ZVUQL0Nv8Tjv1d0oTPNY4BS';
+window.TOSS_CLIENT_KEY = 'live_ck_c19BXtn53pwR37VpBuQUz1CwSlYyZyCuKM';
 window.GGPay = {
   /* 서버가 만든 주문(order)으로 카드·간편결제 창을 연다 */
   async open(user, order, successUrl, failUrl) {
