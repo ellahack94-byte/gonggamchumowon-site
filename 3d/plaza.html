@@ -487,24 +487,34 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-/* 공간마다 테마곡(잔잔한 피아노): 광장 · 분향소 거리 · 장지 동산 · 무지개 정원. 걸어가면 곡이 천천히 바뀐다 */
-const THEME = { plaza: ['jamjam', '잔잔함'], street: ['girim', '기림'], hill: ['pyeongan', '평안'], garden: ['chueok', '추억'] };
-const players = [new Audio(), new Audio()].map((a) => { a.loop = true; a.volume = 0; a.preload = 'none'; return a; });
+/* 공간마다 테마곡(잔잔한 피아노, Pixabay 콘텐츠 라이선스): 공간마다 여러 곡을 차례로 틀고, 걸어가면 천천히 바뀐다 */
+const THEME = {
+  plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 4 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '무지개 정원', n: 3 }
+};
+const next = {}; // 공간마다 다음에 틀 곡 번호(처음엔 무작위)
+const players = [new Audio(), new Audio()].map((a) => { a.volume = 0; a.preload = 'none'; return a; });
 let cur = 0, area = '', musicOn = false;
 try { musicOn = localStorage.getItem('plaza_music') !== 'off'; } catch (e) { musicOn = true; }
 const areaOf = (p) => (p.x > 22 ? 'hill' : p.x < -20 ? 'garden' : p.z < -15 ? 'street' : 'plaza');
-function setMusicUi(on) { $('#music').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#music-t').textContent = on ? `♪ ${THEME[area || 'plaza'][1]}` : '음악 켜기'; }
+function setMusicUi(on) { $('#music').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#music-t').textContent = on ? `♪ ${THEME[area || 'plaza'].name}` : '음악 켜기'; }
+function trackOf(a) {
+  if (next[a] === undefined) next[a] = Math.floor(Math.random() * THEME[a].n);
+  const i = next[a]; next[a] = (i + 1) % THEME[a].n;
+  return `assets/music/plaza/${a}${i + 1}.ogg`;
+}
 function playArea(a, force) {
   if (a === area && !force) return;
   area = a;
   if (!musicOn) return setMusicUi(false);
-  const next = players[1 - cur], prev = players[cur];
-  next.src = 'assets/music/' + THEME[a][0] + '.ogg'; next.currentTime = 0; next.volume = 0;
-  next.play().then(() => { cur = 1 - cur; setMusicUi(true); }).catch(() => setMusicUi(false));
+  const nx = players[1 - cur], prev = players[cur];
+  nx.src = trackOf(a); nx.currentTime = 0; nx.volume = 0;
+  nx.play().then(() => { cur = players.indexOf(nx); setMusicUi(true); }).catch(() => setMusicUi(false));
   const t0 = performance.now();
-  const fade = () => { const k = Math.min(1, (performance.now() - t0) / 2500); next.volume = 0.5 * k; prev.volume = Math.max(0, prev.volume * (1 - k)); if (k < 1) requestAnimationFrame(fade); else prev.pause(); };
+  const fade = () => { const k = Math.min(1, (performance.now() - t0) / 2500); nx.volume = 0.55 * k; prev.volume = Math.max(0, prev.volume * (1 - k)); if (k < 1) requestAnimationFrame(fade); else prev.pause(); };
   fade();
 }
+// 한 곡이 끝나면 같은 공간의 다음 곡
+players.forEach((pl) => pl.addEventListener('ended', () => { if (musicOn && pl === players[cur]) playArea(area, true); }));
 $('#music').addEventListener('click', () => {
   musicOn = !musicOn;
   try { localStorage.setItem('plaza_music', musicOn ? 'on' : 'off'); } catch (e) {}
