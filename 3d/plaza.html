@@ -39,6 +39,10 @@ canvas{display:block;touch-action:none}
 .menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .back:focus-visible,.menu a:focus-visible,.card button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tag{position:fixed;left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:11px;color:var(--sub);opacity:.8}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.music{color:var(--ink);font:600 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
+.music[aria-pressed="true"]{color:var(--gold)}
+.music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <script src="/js/figs.js"></script>
 <script type="importmap">
@@ -48,7 +52,7 @@ canvas{display:block;touch-action:none}
 <body>
 <div class="top">
   <div class="lead"><a class="back" href="/" aria-label="광장에서 나가기(홈으로)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>나가기</a><div class="brand"><b>추모 광장</b><span>공감 추모원</span></div></div>
-  <div class="pill"><i></i><span id="count">광장에 들어가는 중</span></div>
+  <div class="right"><div class="pill"><i></i><span id="count">광장에 들어가는 중</span></div><button class="pill music" id="music" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span id="music-t">음악 켜기</span></button></div>
 </div>
 <div class="hint" id="hint">바닥을 누르면 그쪽으로 걸어가요</div>
 <div class="card">
@@ -483,6 +487,33 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+/* 공간마다 테마곡(잔잔한 피아노): 광장 · 분향소 거리 · 장지 동산 · 무지개 정원. 걸어가면 곡이 천천히 바뀐다 */
+const THEME = { plaza: ['jamjam', '잔잔함'], street: ['girim', '기림'], hill: ['pyeongan', '평안'], garden: ['chueok', '추억'] };
+const players = [new Audio(), new Audio()].map((a) => { a.loop = true; a.volume = 0; a.preload = 'none'; return a; });
+let cur = 0, area = '', musicOn = false;
+try { musicOn = localStorage.getItem('plaza_music') !== 'off'; } catch (e) { musicOn = true; }
+const areaOf = (p) => (p.x > 22 ? 'hill' : p.x < -20 ? 'garden' : p.z < -15 ? 'street' : 'plaza');
+function setMusicUi(on) { $('#music').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#music-t').textContent = on ? `♪ ${THEME[area || 'plaza'][1]}` : '음악 켜기'; }
+function playArea(a, force) {
+  if (a === area && !force) return;
+  area = a;
+  if (!musicOn) return setMusicUi(false);
+  const next = players[1 - cur], prev = players[cur];
+  next.src = 'assets/music/' + THEME[a][0] + '.ogg'; next.currentTime = 0; next.volume = 0;
+  next.play().then(() => { cur = 1 - cur; setMusicUi(true); }).catch(() => setMusicUi(false));
+  const t0 = performance.now();
+  const fade = () => { const k = Math.min(1, (performance.now() - t0) / 2500); next.volume = 0.5 * k; prev.volume = Math.max(0, prev.volume * (1 - k)); if (k < 1) requestAnimationFrame(fade); else prev.pause(); };
+  fade();
+}
+$('#music').addEventListener('click', () => {
+  musicOn = !musicOn;
+  try { localStorage.setItem('plaza_music', musicOn ? 'on' : 'off'); } catch (e) {}
+  if (musicOn) playArea(areaOf(me.root.position), true); else { players.forEach((a) => a.pause()); setMusicUi(false); }
+});
+// 브라우저는 사람이 한 번 누른 뒤에만 소리를 낸다: 첫 터치에 시작
+addEventListener('pointerdown', () => { if (musicOn && players[cur].paused) playArea(areaOf(me.root.position), true); }, { once: true });
+setInterval(() => { const a = areaOf(me.root.position); if (a !== area) playArea(a); }, 1000);
+setMusicUi(false);
 window.__ready = true;
 </script>
 </body>
