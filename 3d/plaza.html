@@ -21,7 +21,7 @@ canvas{display:block;touch-action:none}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b;animation:p 2s ease-in-out infinite}
 @keyframes p{50%{opacity:.35}}
-.card{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));padding:14px 14px 14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;gap:12px}
+.card{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));padding:14px 14px 14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;gap:12px}
 .card div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .card small{font-size:12px;color:var(--sub)}
 .card strong{font-family:'Song Myung',serif;font-weight:400;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -29,8 +29,15 @@ canvas{display:block;touch-action:none}
 .card button{flex:none;height:46px;padding:0 18px;border:0;border-radius:13px;background:var(--gold);color:#16140f;font:600 15px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .hint{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;pointer-events:none;transition:opacity .8s}
 .hint.gone{opacity:0}
-.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(10,11,13,.85);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(10,11,13,.85);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1}
+.lead{display:flex;align-items:flex-start;gap:12px}
+.back{pointer-events:auto;display:flex;align-items:center;gap:4px;height:40px;padding:0 13px 0 9px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.menu{position:fixed;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:rgba(12,13,16,.86);border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.menu a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#b9b7b1;text-decoration:none;font-size:12px}
+.menu a[aria-current]{color:var(--gold);font-weight:600}
+.menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.back:focus-visible,.menu a:focus-visible,.card button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tag{position:fixed;left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:11px;color:var(--sub);opacity:.8}
 </style>
 <script src="/js/figs.js"></script>
@@ -40,7 +47,7 @@ canvas{display:block;touch-action:none}
 </head>
 <body>
 <div class="top">
-  <div class="brand"><b>추모 광장</b><span>공감 추모원</span></div>
+  <div class="lead"><a class="back" href="/" aria-label="광장에서 나가기(홈으로)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>나가기</a><div class="brand"><b>추모 광장</b><span>공감 추모원</span></div></div>
   <div class="pill"><i></i><span id="count">광장에 들어가는 중</span></div>
 </div>
 <div class="hint" id="hint">바닥을 누르면 그쪽으로 걸어가요</div>
@@ -48,6 +55,12 @@ canvas{display:block;touch-action:none}
   <div><small id="near-label">가까운 곳</small><strong id="near">추모의 불</strong><em id="near-sub">광장 한가운데 · 함께 묵념해요</em></div>
   <button id="go">묵념하기</button>
 </div>
+<nav class="menu" aria-label="메뉴">
+  <a href="/3d/plaza.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>광장</a>
+  <a href="/my/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/></svg>내 추모관</a>
+  <a href="/search/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>찾기</a>
+  <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 10h14"/></svg>홈</a>
+</nav>
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -239,11 +252,17 @@ function pine(x, z, s = 1, y = 0) {
 }
 const hillY = (x, z) => { const dx = x - 40, dz = z - 4, d2 = dx * dx + dz * dz; return d2 < 289 ? Math.sqrt(289 - d2) - 13.2 : 0; };
 [[33, -2], [37, 9], [44, -1], [46, 9], [40, 14], [34, 12], [49, 3], [42, -7]].forEach(([x, z], i) => pine(x, z, 0.9 + (i % 3) * 0.15, hillY(x, z) - 0.1));
-// 봉분과 비석
-[[36, 3], [39.5, 5.5], [43, 2.5], [38.5, -1]].forEach(([x, z]) => {
+// 봉분과 비석: 한 분 한 분의 장지. 다가가서 '들어가기'를 누르면 그분의 3D 장지로 간다
+const graveSpots = [];
+const gravePicks = FIGS.map((f) => ({ ...f, days: daysToAnniv(f.died) })).sort((x, y) => x.days - y.days).slice(0, 6);
+[[35.2, 2.5], [38.8, 6.8], [43, 3.2], [38.6, -1.8], [44.5, 8.8], [33.4, 8.2]].forEach(([x, z], i) => {
+  const f = gravePicks[i]; if (!f) return;
   const y = hillY(x, z);
   const m = add(new THREE.SphereGeometry(1.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, x, y - 0.05, z); m.scale.y = 0.45;
-  add(new THREE.BoxGeometry(0.5, 0.75, 0.14), M('#3a3a3c', { roughness: 0.4 }), x - 1.25, y + 0.35, z + 0.2).rotation.y = -0.9;
+  const st = add(new THREE.BoxGeometry(0.55, 0.8, 0.14), M('#2f3033', { roughness: 0.35 }), x - 1.1, y + 0.38, z + 0.75); st.rotation.y = -0.6;
+  label(`${f.name} ${f.honor || ''}`.trim(), null, x, y + 2.3, z, 0.36);
+  const front = new THREE.Vector3(x - 2.0, 0, z + 1.2);
+  graveSpots.push({ name: `${f.name} ${f.honor || ''} 장지`.trim(), sub: f.rest || '장지 동산', pos: front, code: f.code });
 });
 label('장지 동산', '수목장 · 봉분 · 봉안당', 37, 9.5, 4, 0.66);
 
@@ -404,7 +423,8 @@ function walk(p, dt, t) {
 const SPOTS = [
   { name: '추모의 불', sub: '광장 한가운데 · 함께 묵념해요', pos: new THREE.Vector3(0, 0, 3.8), act: 'bow', btn: '묵념하기' },
   ...hallSpots.map((h) => ({ ...h, act: 'hall', btn: '들어가기' })),
-  { name: '장지 동산', sub: '수목장 · 봉분 · 봉안당', pos: new THREE.Vector3(28, 0, 2), act: 'soon', btn: '둘러보기' },
+  { name: '장지 동산', sub: '언덕 위 봉분마다 한 분씩 모셨어요', pos: new THREE.Vector3(27, 0, 2), act: 'walk', btn: '올라가기' },
+  ...graveSpots.map((g) => ({ ...g, act: 'grave', btn: '들어가기' })),
   { name: '무지개 정원', sub: '반려동물 추모 정원', pos: new THREE.Vector3(-25, 0, 1), act: 'pet', btn: '들어가기' }
 ];
 let near = SPOTS[0];
@@ -413,7 +433,8 @@ $('#go').addEventListener('click', () => {
   if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
   else if (near.act === 'pet') location.href = '/pet/';
-  else toast('장지 동산은 곧 열려요');
+  else if (near.act === 'grave') location.href = '/m/?c=' + encodeURIComponent(near.code) + '&scene=grave';
+  else if (near.act === 'walk') { me.target = new THREE.Vector3(33.5, 0, 4.5); send(); }
 });
 
 const clock = new THREE.Clock();

@@ -306,6 +306,8 @@ function v3dUrl(v) {
     if (FIG_TITLE[v.code]) q.set('honor', FIG_TITLE[v.code]);
     Object.entries(f.preset || {}).forEach(([k, x]) => q.set('g' + k, Array.isArray(x) ? x.join(',') : String(x)));
   }
+  // 추모 광장의 장지 동산에서 들어오면 장지부터 보여 준다
+  if (new URLSearchParams(location.search).get('scene') === 'grave') q.set('gscene', 'grave');
   return '/3d/index.html?' + q.toString();
 }
 /* 최근에 돌아가신 유명인 공개추모관: 화환·결제를 받지 않고, 사진 출처와 유족 요청 안내를 보여 준다 */
