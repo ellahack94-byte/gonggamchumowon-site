@@ -511,7 +511,7 @@ $('#music').addEventListener('click', () => {
   if (musicOn) playArea(areaOf(me.root.position), true); else { players.forEach((a) => a.pause()); setMusicUi(false); }
 });
 // 브라우저는 사람이 한 번 누른 뒤에만 소리를 낸다: 첫 터치에 시작
-addEventListener('pointerdown', () => { if (musicOn && players[cur].paused) playArea(areaOf(me.root.position), true); }, { once: true });
+addEventListener('pointerdown', (e) => { if (e.target.closest('#music')) return; if (musicOn && players[cur].paused) playArea(areaOf(me.root.position), true); });
 setInterval(() => { const a = areaOf(me.root.position); if (a !== area) playArea(a); }, 1000);
 setMusicUi(false);
 window.__ready = true;
