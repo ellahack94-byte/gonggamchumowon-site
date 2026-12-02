@@ -4799,7 +4799,10 @@ window.chumowonPlan = function (p) {
   }
   try { renderPanel(); } catch (_) {}
 };
-window.addEventListener('load', () => setTimeout(() => window.chumowonPlan(PLAN), 300));
+/* 처음 열 때 '보는 사람의 등급'으로 꾸밈을 되돌리지 않는다:
+   - 앱의 가족 추모관은 앱이 서버에서 받은 '만든 분의 등급'을 곧 알려 준다(무료 가족도 만든 분이 꾸민 그대로 본다)
+   - 홈페이지(?web=)는 보기만 하는 화면이라, 만든 분이 저장한 꾸밈을 그대로 보여 준다 */
+window.addEventListener('load', () => setTimeout(() => { if (S.web || (APP && S.code)) { try { renderPanel(); } catch (_) {} return; } window.chumowonPlan(PLAN); }, 300));
 window.chumowonOwned = function (keys) { (keys || []).forEach((k) => { if (!S.owned.includes(k)) S.owned.push(k); }); renderPanel(); };
 function nameFields() {
   return '<div class="fields">' +
