@@ -377,7 +377,7 @@ async function wreathForm(v) {
   /* 포인트 없이 카드·간편결제로 바로 보내기: 결제가 끝나면 이 페이지로 돌아와 화환을 세운다 */
   $('#wcard').onclick = async () => {
     const r0 = await read(true); if (!r0) return;
-    $('#wcard').disabled = true; $('#wcard').textContent = '결제창을 여는 중…';
+    $('#wcard').disabled = true; $('#wcard').textContent = '결제창을 여는 중… 잠시만 기다려 주세요';
     try {
       const o = await GG.call('tossOrder', { productId: 'wreath', code: v.code, kind, phrase: r0.phrase, from: r0.from });
       const back = location.origin + '/m/?c=' + encodeURIComponent(v.code);
@@ -529,7 +529,11 @@ function render(v) {
     } catch (err) { toast(err.message); btn.disabled = false; }
   };
   $('#b-note').onclick = () => open();
-  if ($('#b-wreath')) $('#b-wreath').onclick = () => wreathForm(v);
+  if ($('#b-wreath')) $('#b-wreath').onclick = () => {
+    // 결제 서버를 미리 깨우고 손님 로그인을 미리 해 둔다: '카드·간편결제' 누른 뒤 결제창이 바로 뜨게
+    try { GG.user().catch(() => {}); fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/tossOrder', { method: 'OPTIONS' }).catch(() => {}); } catch (e) {}
+    wreathForm(v);
+  };
   if ($('#wr-list')) $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
   $('#cancel').onclick = () => f.classList.remove('on');
