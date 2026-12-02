@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>추모 광장 · 공감 추모원</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101216">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#f4f1ea;--sub:#c9c6bf;--gold:#e8d3a2;--glass:rgba(16,18,22,.62);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#101216;color:var(--ink);font-family:'IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;-webkit-tap-highlight-color:transparent}
+canvas{display:block;touch-action:none}
+.top{position:fixed;left:0;right:0;top:0;padding:max(14px,env(safe-area-inset-top)) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.brand{display:flex;flex-direction:column;gap:2px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.brand b{font-family:'Song Myung',serif;font-weight:400;font-size:26px;color:var(--gold);letter-spacing:.02em}
+.brand span{font-size:12.5px;color:var(--sub)}
+.pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600}
+.pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b;animation:p 2s ease-in-out infinite}
+@keyframes p{50%{opacity:.35}}
+.card{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));padding:14px 14px 14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;gap:12px}
+.card div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.card small{font-size:12px;color:var(--sub)}
+.card strong{font-family:'Song Myung',serif;font-weight:400;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card em{font-style:normal;font-size:12.5px;color:var(--gold)}
+.card button{flex:none;height:46px;padding:0 18px;border:0;border-radius:13px;background:var(--gold);color:#16140f;font:600 15px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
+.hint{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;pointer-events:none;transition:opacity .8s}
+.hint.gone{opacity:0}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(10,11,13,.85);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.tag{position:fixed;left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:11px;color:var(--sub);opacity:.8}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
+</script>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><b>추모 광장</b><span>공감 추모원</span></div>
+  <div class="pill"><i></i><span id="count">함께 계신 분</span></div>
+</div>
+<div class="tag">시안 화면 · 사람들은 예시로 움직여요</div>
+<div class="hint" id="hint">바닥을 누르면 그쪽으로 걸어가요</div>
+<div class="card">
+  <div><small id="near-label">가까운 곳</small><strong id="near">추모의 불</strong><em id="near-sub">광장 한가운데</em></div>
+  <button id="go">들어가기</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = (s) => document.querySelector(s);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#8a7c7a', 38, 125);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 400);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const tl = new THREE.TextureLoader();
+function tex(url, rep) {
+  const t = tl.load(url);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8;
+  return t;
+}
+tl.load('assets/sky_dusk.jpg', (t) => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; scene.environment = pmrem.fromEquirectangular(t).texture;
+  scene.environmentIntensity = 0.7;
+});
+
+/* 빛: 해 질 녘 낮은 해 + 하늘빛 */
+scene.add(new THREE.HemisphereLight('#ffd9b5', '#2a2530', 0.55));
+const sun = new THREE.DirectionalLight('#ffb27c', 2.4);
+sun.position.set(36, 14, 44);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun);
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+
+/* 땅과 광장 */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), M('#7f8f5c', { map: tex('assets/leafy_grass_diff.jpg', 70), roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const tiles = tex('assets/tex/large_floor_tiles_02_diff.jpg', 9);
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(15, 96), M('#d8cfc2', { map: tiles, roughness: 0.7 }));
+plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.03; plaza.receiveShadow = true; scene.add(plaza);
+const rim = new THREE.Mesh(new THREE.RingGeometry(15, 15.8, 96), M('#6e6a66', { map: tex('assets/tex/granite_grey.webp', 6) }));
+rim.rotation.x = -Math.PI / 2; rim.position.y = 0.05; rim.receiveShadow = true; scene.add(rim);
+function path(x1, z1, x2, z2, w) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const t = tex('assets/tex/large_floor_tiles_02_diff.jpg', 1); t.repeat.set(w / 2.5, len / 2.5);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, len), M('#cfc5b7', { map: t, roughness: 0.75 }));
+  p.rotation.x = -Math.PI / 2; p.rotation.z = Math.atan2(x2 - x1, z2 - z1);
+  p.position.set((x1 + x2) / 2, 0.025, (z1 + z2) / 2); p.receiveShadow = true; scene.add(p);
+}
+path(0, -14, 0, -27, 4.2); path(14, 0, 27, 2, 3.2); path(-14, 0, -26, 1, 3.2); path(0, 14, 0, 40, 3.6);
+path(-20, -27, 20, -27, 5);
+
+/* 글자판(떠 있는 이름표) */
+function label(text, sub, x, y, z, scale = 1) {
+  const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+  c.width = 640; c.height = sub ? 200 : 140;
+  ctx.font = '600 64px "Song Myung", serif';
+  const w = Math.max(ctx.measureText(text).width, sub ? 380 : 0) + 90;
+  const x0 = (640 - w) / 2;
+  ctx.fillStyle = 'rgba(14,15,18,0.72)';
+  ctx.beginPath(); ctx.roundRect(x0, 10, w, c.height - 20, 46); ctx.fill();
+  ctx.strokeStyle = 'rgba(232,211,162,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#f2e6c8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 320, sub ? 78 : 72);
+  if (sub) { ctx.font = '500 34px "IBM Plex Sans KR", sans-serif'; ctx.fillStyle = '#d7cdb7'; ctx.fillText(sub, 320, 142); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false }));
+  s.scale.set(6.4 * scale, (c.height / 100) * scale, 1); s.position.set(x, y, z); s.renderOrder = 10;
+  scene.add(s); return s;
+}
+/* 빛 번짐(가짜 광원) */
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,150,1)'); r.addColorStop(0.25, 'rgba(255,180,100,.45)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+function glow(x, y, z, s) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); scene.add(sp); return sp; }
+
+/* 가운데: 추모의 불 */
+const granite = M('#8a8580', { map: tex('assets/tex/granite_grey.webp', 1.5), roughness: 0.55 });
+add(new THREE.CylinderGeometry(3.2, 3.4, 0.35, 8), granite, 0, 0.18, 0);
+add(new THREE.CylinderGeometry(2.4, 2.6, 0.35, 8), granite, 0, 0.52, 0);
+add(new THREE.CylinderGeometry(0.55, 0.75, 1.5, 8), granite, 0, 1.45, 0);
+const bowl = add(new THREE.CylinderGeometry(0.95, 0.45, 0.45, 24, 1, true), M('#8a6a3a', { metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }), 0, 2.4, 0);
+const flameTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 92, 2, 32, 80, 60); r.addColorStop(0, 'rgba(255,250,225,1)'); r.addColorStop(0.3, 'rgba(255,196,96,.9)'); r.addColorStop(0.7, 'rgba(255,120,40,.35)'); r.addColorStop(1, 'rgba(255,90,20,0)');
+  g.fillStyle = r; g.beginPath(); g.moveTo(32, 4); g.bezierCurveTo(58, 52, 60, 96, 32, 124); g.bezierCurveTo(4, 96, 6, 52, 32, 4); g.fill(); return new THREE.CanvasTexture(c); })();
+const flames = [0, 1, 2].map((i) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set((i - 1) * 0.22, 3.15, 0); sp.scale.set(0.9 - Math.abs(i - 1) * 0.25, 1.8 - Math.abs(i - 1) * 0.5, 1); scene.add(sp); return sp; });
+const fireGlow = glow(0, 3.1, 0, 5.5);
+const fireLight = new THREE.PointLight('#ffad5c', 40, 22, 1.6); fireLight.position.set(0, 3.2, 0); scene.add(fireLight);
+label('추모의 불', null, 0, 4.7, 0, 0.45);
+
+/* 공개 분향소 거리: 한옥 지붕 분향소들 */
+const roofMat = M('#30353b', { roughness: 0.62 });
+const pillarMat = M('#7a3a22', { roughness: 0.6 });
+const beamMat = M('#2f6b66', { roughness: 0.6 });
+const wallMat = M('#efe0c2', { emissive: '#ffc77a', emissiveIntensity: 0.28, map: tex('assets/tex/clay_plaster_diff.jpg', 2) });
+const floorMat = M('#8a5a36', { map: tex('assets/tex/japanese_cedar_planks_diff.jpg', 2) });
+function roofGeo(w, d) {
+  const h = d * 0.36, s = new THREE.Shape();
+  s.moveTo(-d / 2 - 0.5, 0.42);
+  s.quadraticCurveTo(-d * 0.18, 0.32, 0, h);
+  s.quadraticCurveTo(d * 0.18, 0.32, d / 2 + 0.5, 0.42);
+  s.lineTo(d / 2 + 0.35, 0.18);
+  s.quadraticCurveTo(d * 0.16, 0.08, 0, h - 0.28);
+  s.quadraticCurveTo(-d * 0.16, 0.08, -d / 2 - 0.35, 0.18);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: w + 1.0, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 18 });
+  g.translate(0, 0, -(w + 1.0) / 2); g.rotateY(Math.PI / 2);
+  return g;
+}
+const HALLS = [
+  { name: '김구 선생', sub: '백범 · 1876–1949', x: -16 },
+  { name: '유관순 열사', sub: '1902–1920', x: -8 },
+  { name: '김규식 선생', sub: '12월 10일 기일', x: 0, today: true },
+  { name: '윤봉길 의사', sub: '12월 19일 기일', x: 8 },
+  { name: '안중근 의사', sub: '1879–1910', x: 16 }
+];
+const hallSpots = [];
+HALLS.forEach((h) => {
+  const g = new THREE.Group(); g.position.set(h.x, 0, -31); scene.add(g);
+  add(new THREE.BoxGeometry(6.2, 0.6, 5.2), granite, 0, 0.3, 0, g);
+  add(new THREE.BoxGeometry(5.6, 0.12, 4.6), floorMat, 0, 0.66, 0, g);
+  for (const [px, pz] of [[-2.5, 1.9], [-0.85, 1.9], [0.85, 1.9], [2.5, 1.9], [-2.5, -1.9], [2.5, -1.9]]) add(new THREE.CylinderGeometry(0.14, 0.16, 2.7, 12), pillarMat, px, 2.05, pz, g);
+  add(new THREE.BoxGeometry(5.3, 2.5, 0.15), wallMat, 0, 2.0, -1.85, g);
+  add(new THREE.BoxGeometry(0.15, 2.5, 3.6), wallMat, -2.5, 2.0, 0, g);
+  add(new THREE.BoxGeometry(0.15, 2.5, 3.6), wallMat, 2.5, 2.0, 0, g);
+  add(new THREE.BoxGeometry(5.6, 0.3, 0.3), pillarMat, 0, 3.35, 1.9, g);
+  add(new THREE.BoxGeometry(5.6, 0.12, 0.32), beamMat, 0, 3.12, 1.9, g);
+  add(roofGeo(5.6, 4.6), roofMat, 0, 3.35, 0, g);
+  add(new THREE.BoxGeometry(6.9, 0.22, 0.32), M('#e9e4da'), 0, 3.35 + 4.6 * 0.36 + 0.06, 0, g);
+  // 안쪽 제단: 국화와 영정 자리
+  add(new THREE.BoxGeometry(2.6, 0.7, 0.8), M('#f4efe6'), 0, 1.07, -1.25, g);
+  add(new THREE.BoxGeometry(0.75, 1.0, 0.06), M('#1a1612', { emissive: '#3a2a18', emissiveIntensity: 0.4 }), 0, 2.0, -1.72, g);
+  for (let i = 0; i < 18; i++) add(new THREE.SphereGeometry(0.11, 8, 6), M(i % 4 ? '#f6f1e6' : '#e9c95a', { emissive: '#fff4d8', emissiveIntensity: 0.15 }), -1.1 + (i % 9) * 0.27, 1.5 + Math.floor(i / 9) * 0.2, -1.55, g);
+  glow(h.x, 2.2, -30.2, h.today ? 4.2 : 2.8);
+  label(h.name, h.sub, h.x, 6.6, -31, h.today ? 0.62 : 0.52);
+  hallSpots.push({ ...h, pos: new THREE.Vector3(h.x, 0, -26.5) });
+});
+const hallLight = new THREE.PointLight('#ffc07a', 18, 24, 1.6); hallLight.position.set(0, 3, -27); scene.add(hallLight);
+label('공개 분향소 거리', '독립운동가·문학인·예술인 215분', 0, 9.2, -33, 0.72);
+
+/* 석등: 길을 따라 */
+const lampSpots = [[-3, -18], [3, -18], [-3, -23], [3, -23], [16.5, 3.5], [-16.5, 3.5], [-11, 11], [11, 11], [-11, -11], [11, -11]];
+lampSpots.forEach(([x, z]) => {
+  add(new THREE.CylinderGeometry(0.28, 0.36, 0.9, 8), granite, x, 0.45, z);
+  add(new THREE.BoxGeometry(0.55, 0.5, 0.55), M('#fff0cf', { emissive: '#ffc06a', emissiveIntensity: 1.4 }), x, 1.15, z);
+  add(new THREE.ConeGeometry(0.55, 0.38, 4), granite, x, 1.6, z).rotation.y = Math.PI / 4;
+  glow(x, 1.2, z, 2.1);
+});
+
+/* 장지 동산(오른쪽) */
+const hillMat = M('#6f8450', { map: tex('assets/leafy_grass_diff.jpg', 10), roughness: 0.95 });
+const hill = add(new THREE.SphereGeometry(17, 64, 24, 0, Math.PI * 2, 0, 0.55), hillMat, 40, -13.2, 4);
+hill.scale.y = 1;
+const pineGeo = [new THREE.ConeGeometry(1.5, 2.6, 9), new THREE.ConeGeometry(1.15, 2.2, 9), new THREE.ConeGeometry(0.75, 1.8, 9)];
+const pineMat = M('#2f4a30', { roughness: 0.9 }), barkMat = M('#5b4130', { map: tex('assets/pine_bark_diff.jpg', 1) });
+function pine(x, z, s = 1, y = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = x * 1.7; scene.add(g);
+  add(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 8), barkMat, 0, 1.1, 0, g);
+  pineGeo.forEach((geo, i) => add(geo, pineMat, 0, 2.3 + i * 1.05, 0, g));
+}
+const hillY = (x, z) => { const dx = x - 40, dz = z - 4, d2 = dx * dx + dz * dz; return d2 < 289 ? Math.sqrt(289 - d2) - 13.2 : 0; };
+[[33, -2], [37, 9], [44, -1], [46, 9], [40, 14], [34, 12], [49, 3], [42, -7]].forEach(([x, z], i) => pine(x, z, 0.9 + (i % 3) * 0.15, hillY(x, z) - 0.1));
+// 봉분과 비석
+[[36, 3], [39.5, 5.5], [43, 2.5], [38.5, -1]].forEach(([x, z]) => {
+  const y = hillY(x, z);
+  const m = add(new THREE.SphereGeometry(1.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, x, y - 0.05, z); m.scale.y = 0.45;
+  add(new THREE.BoxGeometry(0.5, 0.75, 0.14), M('#3a3a3c', { roughness: 0.4 }), x - 1.25, y + 0.35, z + 0.2).rotation.y = -0.9;
+});
+label('장지 동산', '수목장 · 봉분 · 봉안당', 37, 9.5, 4, 0.66);
+
+/* 무지개 정원(왼쪽) */
+const RAIN = ['#e48a8a', '#ecb470', '#e9d877', '#9ccd8a', '#86b6dd', '#a796d6'];
+RAIN.forEach((c, i) => {
+  const a = add(new THREE.TorusGeometry(3.6 - i * 0.22, 0.1, 10, 48, Math.PI), M(c, { emissive: c, emissiveIntensity: 0.35, roughness: 0.5 }), -27, 0, 1);
+  a.rotation.y = Math.PI / 2;
+});
+const flowerGeo = new THREE.SphereGeometry(0.13, 8, 6);
+const flowers = new THREE.InstancedMesh(flowerGeo, M('#ffffff', { roughness: 0.7 }), 260);
+const mtx = new THREE.Matrix4(), col = new THREE.Color();
+for (let i = 0; i < 260; i++) {
+  const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 9;
+  mtx.makeTranslation(-36 + Math.cos(a) * r, 0.14, 1 + Math.sin(a) * r * 0.9);
+  flowers.setMatrixAt(i, mtx); flowers.setColorAt(i, col.set(RAIN[i % 6]).lerp(new THREE.Color('#ffffff'), 0.25));
+}
+flowers.castShadow = true; scene.add(flowers);
+[[-41, -6], [-43, 7], [-33, 10], [-34, -8]].forEach(([x, z]) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  add(new THREE.CylinderGeometry(0.2, 0.28, 2.4, 8), barkMat, 0, 1.2, 0, g);
+  add(new THREE.SphereGeometry(1.7, 16, 12), M('#6f9a52', { roughness: 0.9 }), 0, 3.3, 0, g);
+});
+label('무지개 정원', '반려동물 추모 정원', -27, 6.2, 1, 0.66);
+
+/* 둘레 숲 */
+for (let i = 0; i < 46; i++) {
+  const a = (i / 46) * Math.PI * 2 + Math.random() * 0.05, r = 58 + Math.random() * 18;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  pine(x, z, 1.4 + Math.random() * 0.8);
+}
+
+/* 사람: 모두 같은 모습 */
+const P = {
+  skin: M('#e5c6a8', { roughness: 0.7 }), hair: M('#2b231e', { roughness: 0.6 }),
+  top: M('#e9e3d6', { roughness: 0.8 }), pants: M('#3a3d45', { roughness: 0.8 }), shoe: M('#1d1e22')
+};
+const G = {
+  leg: new THREE.CapsuleGeometry(0.085, 0.42, 4, 10), arm: new THREE.CapsuleGeometry(0.06, 0.4, 4, 10),
+  torso: new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), head: new THREE.SphereGeometry(0.17, 20, 16),
+  hair: new THREE.SphereGeometry(0.178, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), shoe: new THREE.BoxGeometry(0.15, 0.08, 0.26)
+};
+function person() {
+  const root = new THREE.Group();
+  const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const legs = [-0.11, 0.11].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.66, 0); root.add(p); mk(G.leg, P.pants, 0, -0.3, 0, p); mk(G.shoe, P.shoe, 0, -0.6, 0.04, p); return p; });
+  const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper);
+  mk(G.torso, P.top, 0, 0.3, 0, upper);
+  const arms = [-0.27, 0.27].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.52, 0); upper.add(p); mk(G.arm, P.top, 0, -0.24, 0, p); mk(new THREE.SphereGeometry(0.06, 10, 8), P.skin, 0, -0.5, 0, p); return p; });
+  mk(G.head, P.skin, 0, 0.84, 0, upper);
+  const hr = mk(G.hair, P.hair, 0, 0.865, -0.015, upper); hr.rotation.x = -0.25;
+  scene.add(root);
+  return { root, legs, arms, upper, phase: Math.random() * 6, target: null, speed: 1.05 + Math.random() * 0.3, wait: Math.random() * 3, bow: -1 };
+}
+const plazaSpot = () => { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 9.5; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); };
+const people = [];
+for (let i = 0; i < 16; i++) { const p = person(); p.root.position.copy(plazaSpot()); people.push(p); }
+// 분향소 앞에 서서 참배하는 분들
+[[-0.9, -26.6], [0.9, -26.3], [7.5, -26.8], [-15.6, -26.7]].forEach(([x, z]) => { const p = person(); p.root.position.set(x, 0, z); p.stay = true; p.root.rotation.y = Math.PI; people.push(p); });
+// 장지 동산과 무지개 정원에도
+[[35.5, 6], [-31, 4], [-33, -2]].forEach(([x, z]) => { const p = person(); p.root.position.set(x, x > 0 ? hillY(x, z) : 0, z); p.stay = true; p.root.rotation.y = x > 0 ? -2.2 : 1.4; people.push(p); });
+
+/* 나 */
+const me = person();
+me.root.position.set(0, 0, 9.5); me.root.rotation.y = Math.PI;
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#e8d3a2', transparent: true, opacity: 0.85 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; me.root.add(ring);
+$('#count').textContent = '함께 계신 분 ' + (people.length + 1);
+
+/* 카메라: 나를 따라간다 */
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 7; controls.maxDistance = 36;
+controls.minPolarAngle = 0.55; controls.maxPolarAngle = 1.32;
+controls.enablePan = false;
+camera.position.set(1.5, 11.5, 24.5);
+controls.target.set(0, 1.2, 1.5);
+
+/* 바닥을 누르면 걸어간다 */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8 || performance.now() - downAt[2] > 400) return;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects([ground, plaza, hill], false)[0];
+  if (hit) { me.target = hit.point.clone(); me.target.y = 0; $('#hint').classList.add('gone'); }
+});
+setTimeout(() => $('#hint').classList.add('gone'), 5000);
+
+function walk(p, dt, t) {
+  let moving = false;
+  if (p.target) {
+    const d = p.target.clone().sub(p.root.position); d.y = 0;
+    const len = d.length();
+    if (len < 0.15) p.target = null;
+    else {
+      moving = true;
+      const step = Math.min(len, p.speed * dt);
+      p.root.position.addScaledVector(d.normalize(), step);
+      const want = Math.atan2(d.x, d.z);
+      let diff = want - p.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      p.root.rotation.y += diff * Math.min(1, dt * 8);
+    }
+  }
+  p.root.position.y = p.root.position.x > 24 ? Math.max(0, hillY(p.root.position.x, p.root.position.z)) : 0;
+  const sw = moving && !reduceMotion ? Math.sin(t * 7.5 + p.phase) * 0.5 : 0;
+  p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
+  p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
+  p.upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(t * 7.5 + p.phase)) * 0.03 : Math.sin(t * 1.4 + p.phase) * 0.006);
+  if (p.bow >= 0) { p.bow += dt / 2.4; const k = Math.min(1, p.bow); p.upper.rotation.x = 0.65 * Math.sin(Math.PI * k); if (k >= 1) p.bow = -1; }
+  return moving;
+}
+
+const clock = new THREE.Clock();
+let nearKey = '';
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  people.forEach((p) => {
+    if (p.stay) { if (p.bow < 0 && Math.random() < dt * 0.08) p.bow = 0; walk(p, dt, t); return; }
+    if (!p.target) { p.wait -= dt; if (p.wait <= 0) { p.target = Math.random() < 0.18 ? hallSpots[Math.floor(Math.random() * hallSpots.length)].pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0, Math.random() * 2)) : plazaSpot(); p.wait = 2 + Math.random() * 6; } }
+    walk(p, dt, t);
+  });
+  const before = me.root.position.clone();
+  walk(me, dt, t);
+  const moved = me.root.position.clone().sub(before);
+  camera.position.add(moved); controls.target.add(moved);
+  // 불꽃
+  const f = reduceMotion ? 1 : 1 + Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.04;
+  flames.forEach((sp, i) => { const k = reduceMotion ? 1 : 1 + Math.sin(t * (8 + i * 3.1) + i) * 0.09; sp.scale.y = (1.8 - Math.abs(i - 1) * 0.5) * k; sp.position.y = 3.05 + (sp.scale.y) * 0.32; }); fireLight.intensity = 36 + (f - 1) * 120; fireGlow.scale.setScalar(5.4 * f);
+  ring.material.opacity = 0.55 + Math.sin(t * 2.4) * 0.25;
+  // 가까운 곳
+  const mp = me.root.position;
+  const spots = [{ name: '추모의 불', sub: '광장 한가운데', pos: new THREE.Vector3(0, 0, 0) }, ...hallSpots.map((h) => ({ name: h.name + ' 분향소', sub: h.sub, pos: h.pos })), { name: '장지 동산', sub: '수목장 · 봉분 · 봉안당', pos: new THREE.Vector3(28, 0, 2) }, { name: '무지개 정원', sub: '반려동물 추모 정원', pos: new THREE.Vector3(-25, 0, 1) }];
+  let best = spots[0], bd = Infinity;
+  spots.forEach((s) => { const d = s.pos.distanceTo(mp); if (d < bd) { bd = d; best = s; } });
+  if (best.name !== nearKey) { nearKey = best.name; $('#near').textContent = best.name; $('#near-sub').textContent = best.sub; }
+  controls.update();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+$('#go').addEventListener('click', () => { const el = $('#toast'); el.textContent = '시안에서는 아직 들어갈 수 없어요'; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1800); });
+window.__ready = true;
+</script>
+</body>
+</html>
