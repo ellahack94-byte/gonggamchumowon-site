@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>가족 초대 · 공감 추모원</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="가족이 함께 꾸미고 추억을 나누는 추모관에 초대받으셨어요.">
+<meta property="og:title" content="추모관 가족 초대 · 공감 추모원">
+<meta property="og:description" content="링크를 눌러 가족 신청을 해 주세요. 승인되면 추모관을 함께 꾸미고 추억을 나눌 수 있어요.">
+<meta property="og:image" content="https://gonggamchumowon.co.kr/img/og.jpg?v=2">
+<meta name="theme-color" content="#101216">
+<link rel="icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#101216;--card:#181b20;--ink:#f1efe9;--sub:#a9aab0;--gold:#e3d0a2;--line:#2a2e35}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+main{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:28px;max-width:440px;margin:0 auto;padding:40px max(22px,env(safe-area-inset-right)) 40px max(22px,env(safe-area-inset-left))}
+.brand{display:flex;align-items:center;gap:10px;color:var(--gold);font-family:'Song Myung',serif;font-size:20px}
+.brand img{width:32px;height:32px;border-radius:8px}
+h1{margin:0;font-family:'Song Myung',serif;font-weight:400;font-size:30px;line-height:1.35;text-wrap:balance}
+p{margin:0;font-size:16.5px;line-height:1.7;color:var(--sub)}
+.steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:16px;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;font-size:15.5px;line-height:1.6}
+.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#101216;font-weight:600;font-size:13px;display:grid;place-items:center;margin-top:1px}
+.btn{display:block;text-align:center;text-decoration:none;font-weight:600;font-size:18px;padding:17px;border-radius:14px;background:var(--gold);color:#101216}
+.btn:focus-visible,.alt:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.alt{display:block;text-align:center;color:var(--gold);font-size:15px;padding:8px}
+.note{font-size:14px;color:var(--sub);text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="/icon.png" alt="">공감 추모원</div>
+  <div>
+    <h1 id="title">가족 추모관에 초대받으셨어요</h1>
+    <p id="lead" style="margin-top:12px">가족으로 함께하면 추모관을 같이 꾸미고, 사진과 추억을 나눌 수 있어요.</p>
+  </div>
+  <ol class="steps" id="steps">
+    <li>아래 버튼을 누르면 공감 추모원 앱이 열려요. 앱이 없으면 설치 화면으로 가요.</li>
+    <li>이름과 고인과의 관계를 적고 "가족 신청하기"를 눌러요.</li>
+    <li>추모관을 만든 가족이 승인하면 알림이 오고, 홈 화면에 추모관이 생겨요.</li>
+  </ol>
+  <div id="act">
+    <a class="btn" id="open" href="#">앱에서 가족 신청하기</a>
+    <a class="alt" id="store" href="#">앱 설치하기 (Google Play)</a>
+  </div>
+  <p class="note" id="other" hidden>공감 추모원 앱은 지금 안드로이드 휴대폰에서 쓸 수 있어요. 안드로이드 휴대폰에서 이 링크를 열어 주세요.</p>
+  <p class="note" id="bad" hidden></p>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var c = (q.get('c') || '').toUpperCase(), t = (q.get('t') || '').toUpperCase();
+  var bad = document.getElementById('bad');
+  function stop(msg) { bad.textContent = msg; bad.hidden = false; document.getElementById('act').hidden = true; document.getElementById('steps').hidden = true; }
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c) || !/^[A-Z0-9]{6,12}$/.test(t)) { stop('초대 링크가 잘렸어요. 받은 링크 전체를 다시 눌러 주세요.'); return; }
+  var play = 'https://play.google.com/store/apps/details?id=com.chumowon.app&referrer=' + encodeURIComponent('join=' + c + '~' + t);
+  var android = /Android/i.test(navigator.userAgent);
+  document.getElementById('store').href = play;
+  if (android) {
+    document.getElementById('open').href = 'intent://join?c=' + c + '&t=' + t + '#Intent;scheme=chumowon;package=com.chumowon.app;S.browser_fallback_url=' + encodeURIComponent(play) + ';end';
+  } else {
+    document.getElementById('open').href = play;
+    document.getElementById('other').hidden = false;
+  }
+  fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?join=' + c + '&t=' + t)
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j && j.name) {
+        var who = j.pet ? j.name : '故 ' + j.name + (j.title ? ' ' + j.title : '');
+        document.getElementById('title').textContent = who + ' 추모관에 가족으로 초대받으셨어요';
+        document.title = who + ' 추모관 가족 초대 · 공감 추모원';
+      }
+      if (j && j.ok === false) stop('초대 링크가 만료되었어요. 초대해 준 가족에게 새 링크를 부탁해 주세요.');
+      if (j && j.error) stop(j.error);
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>
