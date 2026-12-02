@@ -489,7 +489,7 @@ renderer.setAnimationLoop(() => {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 /* 공간마다 테마곡(잔잔한 피아노, Pixabay 콘텐츠 라이선스): 공간마다 여러 곡을 차례로 틀고, 걸어가면 천천히 바뀐다 */
 const THEME = {
-  plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 4 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '무지개 정원', n: 3 }
+  plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 5 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '무지개 정원', n: 2 }
 };
 const next = {}; // 공간마다 다음에 틀 곡 번호(처음엔 무작위)
 const players = [new Audio(), new Audio()].map((a) => { a.volume = 0; a.preload = 'none'; return a; });
