@@ -63,6 +63,10 @@ body{background:var(--ground);color:var(--ink);font-family:var(--sans);overflow:
 .act.primary{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .act[aria-pressed="false"]{background:var(--raise);border-color:var(--line);color:var(--sub)}
 .count{font-size:12.5px;color:var(--sub);text-align:center;font-variant-numeric:tabular-nums}
+.together{margin-top:-4px;font-size:13px;font-weight:600;color:var(--gold);text-align:center;font-variant-numeric:tabular-nums}
+.together::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-right:7px;vertical-align:1px;animation:live 2.4s ease-in-out infinite}
+@keyframes live{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.together::before{animation:none}}
 .cats{display:flex;flex-wrap:wrap;gap:6px 4px;padding-bottom:2px;margin:0 -2px} /* 모든 항목이 한눈에 보이게 줄바꿈 */
 .cats::-webkit-scrollbar{display:none}
 .cat{flex-shrink:0;height:34px;padding:0 13px;border-radius:17px;border:0;background:transparent;color:var(--sub);font:500 13.5px var(--sans);cursor:pointer}
@@ -195,7 +199,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 /* 글자 입력 중: 키보드에 가리지 않게 위쪽 버튼을 숨기고 입력칸을 보이게 */
 .sheet.typing{max-height:calc(100% - 128px)}
 .sheet.typing input,.sheet.typing textarea{scroll-margin-top:34px}
-.sheet.typing .head,.sheet.typing .bar,.sheet.typing .actions,.sheet.typing .count,.sheet.typing .cats{display:none}
+.sheet.typing .head,.sheet.typing .bar,.sheet.typing .actions,.sheet.typing .count,.sheet.typing .together,.sheet.typing .cats{display:none}
 .sheet:not(.open) .cats,.sheet:not(.open) .panel{display:none}
 .bar{display:flex;align-items:center;gap:8px}
 .bar .place{flex:1;min-width:0}
@@ -286,6 +290,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
       <button class="act" id="act-reset">처음 시점</button>
     </div>
     <div class="count" id="count">분향 212 · 헌화 128</div>
+    <div class="together" id="together" role="status" hidden></div>
 
     <nav class="cats" role="tablist" aria-label="꾸미기 항목" id="cats"></nav>
     <div class="panel" id="panel" role="tabpanel"></div>
@@ -4799,8 +4804,8 @@ window.chumowonOwned = function (keys) { (keys || []).forEach((k) => { if (!S.ow
 function nameFields() {
   return '<div class="fields">' +
     '<label class="wide">고인 성함<input id="f-name" value="' + S.name + '" maxlength="12" autocomplete="off"></label>' +
-    '<label>태어나신 날<input id="f-born" value="' + S.born + '" maxlength="14" autocomplete="off"></label>' +
-    '<label>돌아가신 날<input id="f-died" value="' + S.died + '" maxlength="14" autocomplete="off"></label>' +
+    '<label>태어나신 날<input id="f-born" type="date" min="1850-01-01" max="' + isoToday() + '" value="' + isoOf(S.born) + '"></label>' +
+    '<label>돌아가신 날<input id="f-died" type="date" min="1850-01-01" max="' + isoToday() + '" value="' + isoOf(S.died) + '"></label>' +
     '</div><p class="note">성함과 날짜는 분향소 휘장, 위패, 비석과 명패에 바로 새겨집니다.</p>' +
     '<div class="group"><span>제단 추모 문구</span><div class="opts phr">' +
     phraseList().map((t, i) => '<button class="opt" data-phrase="' + i + '" aria-pressed="' + (S.phrase === i || (!S.phrase && S.phrase !== 'custom' && i === 0)) + '">' + escH(fillPhrase(t)) + '</button>').join('') +
@@ -4950,7 +4955,7 @@ function renderPanel() {
   if (photo) { photo.addEventListener('change', onPhoto); photo.addEventListener('click', () => toApp({ type: 'pick', purpose: 'portrait' })); }
   const mp3 = $('#f-mp3');
   if (mp3) { mp3.addEventListener('change', onMp3); mp3.addEventListener('click', () => toApp({ type: 'pick', purpose: 'music' })); }
-  ['f-name', 'f-born', 'f-died'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', onNameInput); });
+  ['f-name', 'f-born', 'f-died'].forEach((id) => { const el = document.getElementById(id); if (el) { el.addEventListener('input', onNameInput); el.addEventListener('change', onNameInput); } });
   const fp = document.getElementById('f-phrase'); if (fp) fp.addEventListener('input', () => { S.phraseText = fp.value.slice(0, 30); clearTimeout(nameTimer); nameTimer = setTimeout(() => scenes.altar.paintTexts(), 180); });
 }
 function renderCats() {
@@ -4980,12 +4985,28 @@ function onPhoto(e) {
   };
   reader.readAsDataURL(file);
 }
+/* 날짜 칸은 달력으로 고른다: 화면 표시는 '1948. 3. 12', 달력 칸은 '1948-03-12' */
+function isoOf(t) { const m = String(t || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : ''; }
+function dotOf(iso) { const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) : iso; }
+function isoToday() { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); }
+/* 홈 화면 카드에 쓸 작은 그림: 지금 보이는 분향소·장지 모습(앱이 나갈 때 가져간다) */
+window.chumowonThumb = function () {
+  try {
+    renderer.render(scenes.active.scene, camera);
+    const cw = canvas.width, ch = canvas.height, W = 300, H = 360;
+    let sh = ch * 0.56, sw = sh * W / H;
+    if (sw > cw) { sw = cw; sh = sw * H / W; }
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(canvas, (cw - sw) / 2, ch * 0.03, sw, sh, 0, 0, W, H);
+    return c.toDataURL('image/jpeg', 0.75);
+  } catch (e) { return ''; }
+};
 let nameTimer = null;
 function onNameInput() {
   const n = ($('#f-name') || {}).value, b = ($('#f-born') || {}).value, d = ($('#f-died') || {}).value;
   if (typeof n === 'string') S.name = n.trim() || S.name;
-  if (typeof b === 'string') S.born = b.trim() || S.born;
-  if (typeof d === 'string') S.died = d.trim() || S.died;
+  if (typeof b === 'string' && b) S.born = dotOf(b);
+  if (typeof d === 'string' && d) S.died = dotOf(d);
   $('#who-name').textContent = dn();
   $('#g-title').textContent = S.public ? S.name + ' 추모갤러리' : '故 ' + S.name + ' 님 추모갤러리';
   $('#who-dates').textContent = S.born + ' – ' + S.died;
@@ -5132,14 +5153,70 @@ window.chumowonTribute = function (t) {
   // 예전에 이 휴대폰에서 센 수가 더 크면 그대로 둔다(숫자가 줄어 보이지 않게)
   S.incense = Math.max(S.incense | 0, t.incense | 0); S.flowers = Math.max(S.flowers | 0, t.flower | 0); updateCount();
 };
+/* ---------- 실시간 함께하기 ----------
+   같은 추모관에 지금 들어와 있는 사람 수를 보여 주고, 누가 향·꽃을 올리면 다른 사람 화면에도 바로 올라간다.
+   숫자는 실제로 접속해 있는 사람만 센다(혼자면 아무것도 보이지 않는다). Firebase Realtime Database를 쓴다. */
+const LIVE = (() => {
+  const room = S.web || S.code;
+  const none = { act() {} };
+  if (!room || new URLSearchParams(location.search).get('ex') === '1') return none;
+  const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+  let d = null, db = null, offset = 0, lastAct = 0, lastToast = 0;
+  const el = $('#together');
+  function remote(k) {
+    if (S.scene === 'altar') {
+      if (k === 'incense' && S.religion !== 'ki') scenes.altar.burn();
+      if (k === 'flower') scenes.altar.offer();
+    }
+    const now = Date.now();
+    if (now - lastToast < 2500) return;
+    lastToast = now;
+    toast('함께 계신 분이 ' + (k === 'flower' ? (S.pet ? '꽃을' : '국화를') + ' 올렸어요' : (S.religion === 'ki' ? '기도를 올렸어요' : '향을 올렸어요')));
+  }
+  (async () => {
+    try {
+      const V = '10.12.2';
+      const [app, dbm] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`)]);
+      d = dbm;
+      db = d.getDatabase(app.initializeApp({ projectId: 'gonggam-chumowon', databaseURL: 'https://gonggam-chumowon-default-rtdb.asia-southeast1.firebasedatabase.app' }, 'live'));
+      d.onValue(d.ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
+      const me = d.ref(db, `presence/${room}/${sid}`);
+      d.onValue(d.ref(db, '.info/connected'), (s) => {
+        if (s.val() !== true) return;
+        d.onDisconnect(me).remove().then(() => d.set(me, { t: d.serverTimestamp() })).catch(() => {});
+      });
+      d.onValue(d.ref(db, `presence/${room}`), (s) => {
+        // 연결이 끊긴 채 남은 기록(12시간 넘은 것)은 세지 않는다
+        const cut = Date.now() + offset - 12 * 3600e3;
+        let n = 0;
+        s.forEach((c) => { if ((c.val() || {}).t > cut) n++; });
+        el.hidden = n < 2;
+        if (n >= 2) el.textContent = '지금 ' + n.toLocaleString('ko-KR') + '분이 함께 계세요';
+      });
+      const since = Date.now() + offset - 5000;
+      d.onChildAdded(d.query(d.ref(db, `acts/${room}`), d.orderByChild('t'), d.startAt(since)), (s) => {
+        const v = s.val();
+        if (v && v.s !== sid && (v.k === 'incense' || v.k === 'flower')) remote(v.k);
+      });
+    } catch (e) { /* 인터넷이 없거나 막혀 있으면 혼자 보는 화면 그대로 */ }
+  })();
+  return {
+    act(k) {
+      const now = Date.now();
+      if (!d || !db || now - lastAct < 3000) return;
+      lastAct = now;
+      d.push(d.ref(db, `acts/${room}`), { k, t: d.serverTimestamp(), s: sid }).catch(() => {});
+    }
+  };
+})();
 $('#act-incense').addEventListener('click', () => {
   const ok = scenes.altar.burn();
-  S.incense++; tributeTap('incense');
+  S.incense++; tributeTap('incense'); LIVE.act('incense');
   updateCount();
   if (ok) toast('향을 올렸습니다. 삼가 고인의 명복을 빕니다.');
 });
 $('#act-flower').addEventListener('click', () => {
-  if (scenes.altar.offer()) { S.flowers++; tributeTap('flower'); updateCount(); toast('꽃 한 송이를 올렸습니다.'); }
+  if (scenes.altar.offer()) { S.flowers++; tributeTap('flower'); LIVE.act('flower'); updateCount(); toast('꽃 한 송이를 올렸습니다.'); }
   else toast('제단에 꽃이 가득 찼습니다.');
 });
 $('#act-candle').addEventListener('click', (e) => {
