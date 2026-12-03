@@ -69,7 +69,8 @@
   const u = await GG.requireMember();
   const claims = (await u.getIdTokenResult()).claims || {};
   const via = [claims.kakao && '카카오', claims.naver && '네이버', u.providerData.some((p) => p.providerId === 'google.com') && '구글'].filter(Boolean).join('·') || '계정';
-  document.getElementById('who').textContent = `${via} 계정으로 로그인했어요.${u.email ? ' (' + u.email + ')' : ''}`;
+  // 계정 번호: 앱 '내 정보'에도 같은 번호가 보인다. 둘이 같으면 같은 계정이다.
+  document.getElementById('who').textContent = `${via}로 로그인했어요.${u.email ? ' (' + u.email + ')' : ''} · 계정 번호 ${u.uid.slice(0, 6)}`;
   try { if (sessionStorage.getItem('gg_welcome') === '1') { document.getElementById('welcome').hidden = false; sessionStorage.removeItem('gg_welcome'); } } catch (e) {}
 
   GG.call('myMemorials', {}).then(({ items }) => {
