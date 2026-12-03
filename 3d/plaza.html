@@ -361,6 +361,9 @@ const WALK = 2.7; // 걷는 속도(m/s)
 /* 나: 광장 남쪽 입구 근처에서 시작 */
 const me = person();
 me.root.position.set((Math.random() - 0.5) * 6, 0, 9 + Math.random() * 3); me.root.rotation.y = Math.PI;
+/* ?at=street|hill|garden: 그곳에서 시작(안내 링크·소개 이미지용) */
+{ const AT = { street: [0, -20, Math.PI], hill: [31, 13, Math.PI], garden: [-26, 11, Math.PI] }[new URLSearchParams(location.search).get('at')];
+  if (AT) { me.root.position.set(AT[0], 0, AT[1]); me.root.rotation.y = AT[2]; } }
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#e8d3a2', transparent: true, opacity: 0.85 }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; me.root.add(ring);
 
