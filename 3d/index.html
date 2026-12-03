@@ -395,6 +395,8 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
   <div class="zoom" id="zoom" role="group" aria-label="확대와 축소">
     <button id="zoom-in" aria-label="확대">+</button>
     <button id="zoom-out" aria-label="축소">−</button>
+    <button id="rot-l" aria-label="왼쪽으로 돌려 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+    <button id="rot-r" aria-label="오른쪽으로 돌려 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
     <button id="zoom-fit" aria-label="전체 보기">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     </button>
@@ -2282,7 +2284,7 @@ function buildAltar() {
   const api = {
     scene: scene,
     get exposure() { return exposure; },
-    cam: { pos: new THREE.Vector3(1.0, 1.45, 5.6), target: new THREE.Vector3(0, 1.2, -0.35), limits: { minAz: -1.25, maxAz: 1.25, minPol: 0.55, maxPol: 1.72, minD: 0.9, maxD: 10.5 }, pan: { x: 1.6, yMin: 0.5, yMax: 2.6, zMin: -1.2, zMax: 1.5 }, floor: 0.25, auto: false },
+    cam: { pos: new THREE.Vector3(1.0, 1.45, 5.6), target: new THREE.Vector3(0, 1.2, -0.35), limits: { minAz: -1.5, maxAz: 1.5, minPol: 0.55, maxPol: 1.72, minD: 0.9, maxD: 10.5 }, pan: { x: 2.3, yMin: 0.5, yMax: 2.6, zMin: -1.2, zMax: 1.5 }, floor: 0.25, auto: false },
     paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
@@ -5324,6 +5326,14 @@ function zoomBy(f) {
 $('#zoom-in').addEventListener('click', () => zoomBy(0.78));
 $('#zoom-out').addEventListener('click', () => zoomBy(1.28));
 $('#zoom-fit').addEventListener('click', () => useCamera(scenes.active));
+// 좌우로 돌려 보기(분향소는 정면 기준 좌우 약 85도까지, 장지는 한 바퀴)
+function rotateBy(rad) {
+  controls.autoRotate = false;
+  const o = camera.position.clone().sub(controls.target); o.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad);
+  camera.position.copy(controls.target).add(o); controls.update();
+}
+$('#rot-l').addEventListener('click', () => rotateBy(-Math.PI / 8));
+$('#rot-r').addEventListener('click', () => rotateBy(Math.PI / 8));
 document.querySelectorAll('#place button').forEach((b) => b.addEventListener('click', () => setScene(b.dataset.scene)));
 
 /* ---------- views: 추모관 and 추모갤러리 ---------- */
