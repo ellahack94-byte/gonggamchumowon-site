@@ -5004,6 +5004,14 @@ window.chumowonThumb = function () {
     return c.toDataURL('image/jpeg', 0.75);
   } catch (e) { return ''; }
 };
+/* 앱의 '고인 정보 고치기'에서 성함을 바꾸면 3D 위패·제목도 같이 바꾼다 */
+window.chumowonSetName = function (n) {
+  if (typeof n !== 'string' || !n.trim()) return;
+  S.name = n.trim().slice(0, 12);
+  const f = $('#f-name'); if (f) f.value = S.name;
+  try { onNameInput(); } catch (e) {}
+  try { saveNow(); } catch (e) {}
+};
 let nameTimer = null;
 function onNameInput() {
   const n = ($('#f-name') || {}).value, b = ($('#f-born') || {}).value, d = ($('#f-died') || {}).value;
@@ -5159,6 +5167,75 @@ window.chumowonTribute = function (t) {
 /* ---------- 실시간 함께하기 ----------
    같은 추모관에 지금 들어와 있는 사람 수를 보여 주고, 누가 향·꽃을 올리면 다른 사람 화면에도 바로 올라간다.
    숫자는 실제로 접속해 있는 사람만 센다(혼자면 아무것도 보이지 않는다). Firebase Realtime Database를 쓴다. */
+/* 함께 계신 분들을 분향소 안에 조문객 모습으로 세운다(산사처럼 '말은 못 걸지만 같이 있는' 느낌).
+   카메라에서 보면 등을 보이고 제단을 향해 서 있다. 영정을 가리지 않게 양옆에 서고, 향·꽃을 올리면 그분이 절을 한다. */
+const FIG = (() => {
+  const group = new THREE.Group();
+  scenes.altar.scene.add(group);
+  const people = new Map(); // sid → { g, upper, born, bow }
+  // 영정 쪽 시선을 막지 않는 자리(양옆, 앞줄부터)
+  const SLOTS = [[-0.78, 1.75], [0.78, 1.75], [-1.2, 2.05], [1.2, 2.05], [-0.62, 2.35], [0.62, 2.35], [-1.5, 2.5], [1.5, 2.5]];
+  const lowerGeo = new THREE.LatheGeometry([[0.0, 0], [0.17, 0], [0.205, 0.06], [0.19, 0.45], [0.17, 0.86], [0.0, 0.86]].map((p) => new THREE.Vector2(p[0], p[1])), 20);
+  const upperGeo = new THREE.LatheGeometry([[0.0, 0], [0.17, 0], [0.19, 0.3], [0.215, 0.46], [0.17, 0.53], [0.07, 0.57], [0.0, 0.58]].map((p) => new THREE.Vector2(p[0], p[1])), 20);
+  const headGeo = new THREE.SphereGeometry(0.1, 20, 14);
+  const hairGeo = new THREE.SphereGeometry(0.104, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const neckGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.08, 12);
+  const CLOTHES = ['#1b1c21', '#24252b', '#191a1e', '#e8e2d4', '#2a2a2e']; // 검은 상복, 흰 소복
+  const mat = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const skin = mat('#d2b195', 0.7), hair = mat('#17130f', 0.6);
+  function make(sid) {
+    let h = 0; for (const ch of sid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const cloth = mat(CLOTHES[h % CLOTHES.length]);
+    const g = new THREE.Group();
+    const lower = new THREE.Mesh(lowerGeo, cloth);
+    const upper = new THREE.Group(); upper.position.y = 0.84; // 허리에서 굽힌다
+    const torso = new THREE.Mesh(upperGeo, cloth);
+    const sk = skin.clone();
+    const neck = new THREE.Mesh(neckGeo, sk); neck.position.y = 0.6;
+    const head = new THREE.Mesh(headGeo, sk); head.position.y = 0.72;
+    const hr = new THREE.Mesh(hairGeo, hair.clone()); hr.position.set(0, 0.735, 0.012); hr.rotation.x = 0.25;
+    upper.add(torso, neck, head, hr);
+    g.add(lower, upper);
+    const sc = 0.94 + ((h >> 4) % 10) / 100; // 키가 조금씩 다르다
+    g.userData.size = sc;
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    return { g, upper, born: 0, bow: -1 };
+  }
+  function place() {
+    let i = 0;
+    for (const p of people.values()) {
+      const s = SLOTS[i++];
+      p.g.visible = !!s;
+      if (!s) continue;
+      p.g.position.set(s[0], 0, s[1]);
+      p.g.rotation.y = Math.atan2(s[0], s[1] + 0.35); // 제단(영정)을 바라본다
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+  return {
+    /* 지금 함께 있는 다른 분들(들어온 순서) */
+    sync(sids) {
+      for (const [sid, p] of people) if (!sids.includes(sid)) { group.remove(p.g); people.delete(sid); }
+      for (const sid of sids) if (!people.has(sid)) { const p = make(sid); people.set(sid, p); group.add(p.g); }
+      place();
+    },
+    bow(sid, kind) { const p = people.get(sid); if (p && p.g.visible) { p.bow = 0; p.deep = S.religion === 'ki' ? 0.28 : (kind === 'flower' ? 0.45 : 0.7); } },
+    update(dt) {
+      for (const p of people.values()) {
+        if (p.born < 1) { p.born = Math.min(1, p.born + dt / 0.8); const k = reduceMotion ? 1 : p.born; p.g.scale.setScalar(p.g.userData.size * (0.6 + 0.4 * k)); p.g.traverse((o) => { if (o.isMesh) { o.material.transparent = k < 1; o.material.opacity = k; } }); }
+        if (p.bow >= 0) {
+          p.bow += dt / 2.2;
+          const k = Math.min(1, p.bow);
+          p.upper.rotation.x = -p.deep * Math.sin(Math.PI * k); // 천천히 숙였다가 일어난다
+          if (k >= 1) { p.bow = -1; p.upper.rotation.x = 0; }
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
+    }
+  };
+})();
+{ const u = scenes.altar.update; scenes.altar.update = (t, dt) => { u(t, dt); FIG.update(dt); }; }
+
 const LIVE = (() => {
   const room = S.web || S.code;
   const none = { act() {} };
@@ -5192,14 +5269,16 @@ const LIVE = (() => {
         // 연결이 끊긴 채 남은 기록(12시간 넘은 것)은 세지 않는다
         const cut = Date.now() + offset - 12 * 3600e3;
         let n = 0;
-        s.forEach((c) => { if ((c.val() || {}).t > cut) n++; });
+        const others = [];
+        s.forEach((c) => { const t = (c.val() || {}).t; if (t > cut) { n++; if (c.key !== sid) others.push([t, c.key]); } });
+        FIG.sync(others.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
         el.hidden = n < 2;
         if (n >= 2) el.textContent = '지금 ' + n.toLocaleString('ko-KR') + '분이 함께 계세요';
       });
       const since = Date.now() + offset - 5000;
       d.onChildAdded(d.query(d.ref(db, `acts/${room}`), d.orderByChild('t'), d.startAt(since)), (s) => {
         const v = s.val();
-        if (v && v.s !== sid && (v.k === 'incense' || v.k === 'flower')) remote(v.k);
+        if (v && v.s !== sid && (v.k === 'incense' || v.k === 'flower')) { FIG.bow(v.s, v.k); remote(v.k); }
       });
     } catch (e) { /* 인터넷이 없거나 막혀 있으면 혼자 보는 화면 그대로 */ }
   })();
