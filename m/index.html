@@ -559,11 +559,14 @@ async function load() {
   load.n = load.n || 0;
   if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return state('추모원 번호를 확인해 주세요', '받으신 링크가 끝까지 복사되었는지 확인해 주세요. 추모원 번호는 "ABCD-1234"처럼 생겼어요.');
   try {
-    const r = await fetch(API + '?c=' + encodeURIComponent(code) + (load.n++ ? '' : '&visit=1'), { cache: 'no-store' });
+    // 로그인한 가족이면 비공개(가족만) 추모관도 열리게 로그인 정보를 함께 보낸다
+    const headers = {};
+    try { const u = await GG.user(); if (u && !u.isAnonymous) headers.authorization = 'Bearer ' + (await u.getIdToken()); } catch (e) {}
+    const r = await fetch(API + '?c=' + encodeURIComponent(code) + (load.n++ ? '' : '&visit=1'), { cache: 'no-store', headers });
     const v = await r.json();
     if (v.error) return state('추모원 번호를 확인해 주세요', esc(v.error));
     if (!v.open) return v.exists
-      ? state('가족만 들어갈 수 있는 추모관이에요', '이 추모관은 비공개예요. 가족에게 초대를 받으면 공감 추모원 앱에서 들어갈 수 있어요.')
+      ? state('가족만 들어갈 수 있는 추모관이에요', '이 추모관은 비공개예요. 가족이시면 <a href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">로그인</a>해 주세요. 초대를 받으면 공감 추모원 앱에서도 들어갈 수 있어요.')
       : state('추모관을 찾지 못했어요', '번호가 바뀌었거나 추모관이 정리되었을 수 있어요. 링크를 보내 주신 분께 한 번 더 확인해 주세요.');
     try { FIGP = await (await fetch('/3d/figs.json?v=7')).json(); } catch (e) {}
     render(v);

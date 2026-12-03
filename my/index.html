@@ -133,8 +133,10 @@ button.way:focus-visible{outline:2px solid #8a6a33;outline-offset:2px}
       document.getElementById('relog2').onclick = async () => { await GG.auth.signOut(); location.href = '/login/?next=/my/'; };
       return;
     }
-    box.innerHTML = items.map((m) => `<div class="item"><div class="t"><b>${esc(m.title ? m.title + ' ' : '')}${esc(m.name)} 님</b><span>${[ymd(m.born), ymd(m.died)].filter(Boolean).join(' – ') || '날짜 미입력'} · 추모원 번호 ${esc(m.code)} · ${m.owner ? '만든 추모관' : '가족으로 함께하는 추모관'} · ${m.open ? '공개' : '가족만'}</span></div>
-      <div class="go">${m.open ? `<a class="btn line sm" href="/m/?c=${encodeURIComponent(m.code)}">웹 추모관</a>` : ''}${m.owner ? `<a class="btn line sm" href="/bugo/?code=${encodeURIComponent(m.code)}&name=${encodeURIComponent(m.name)}">부고장 만들기</a>` : ''}</div></div>`).join('');
+    // 부고장은 장례 중일 때만 쓴다: 돌아가신 지 14일 안이면 버튼을 보여 준다
+    const recent = (d) => { const t = Date.parse(String(d || '').slice(0, 10)); return Number.isFinite(t) && Date.now() - t < 14 * 86400e3; };
+    box.innerHTML = items.map((m) => `<div class="item"><div class="t"><b>${esc(m.name)}${m.title ? ' ' + esc(m.title) : ''} 님</b><span>${[ymd(m.born), ymd(m.died)].filter(Boolean).join(' – ') || '날짜 미입력'} · 추모원 번호 ${esc(m.code)} · ${m.owner ? '만든 추모관' : '가족으로 함께하는 추모관'} · ${m.open ? '공개' : '가족만'}</span></div>
+      <div class="go"><a class="btn line sm" href="/m/?c=${encodeURIComponent(m.code)}">추모관 보기</a>${m.owner && recent(m.died) ? `<a class="btn line sm" href="/bugo/?code=${encodeURIComponent(m.code)}&name=${encodeURIComponent(m.name)}">부고장 보내기</a>` : ''}</div></div>`).join('');
   }).catch((e) => { document.getElementById('mems').innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
 
   GG.call('myBugos', {}).then(({ items }) => {
