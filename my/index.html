@@ -14,6 +14,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v=30">
+<style>
+.ways{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.way{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line,#d7d2c4);font-weight:600;font-size:15px}
+.way.on{background:#eff5ee;border-color:#b9d3bc;color:#2f5f39}
+button.way{background:none;cursor:pointer;font:inherit;font-weight:600;color:inherit}
+button.way:focus-visible{outline:2px solid #8a6a33;outline-offset:2px}
+</style>
 </head>
 <body>
 <div id="site-top"></div>
@@ -24,6 +31,13 @@
   </div></section>
   <section class="section"><div class="wrap">
     <div class="warn" id="welcome" hidden>가입을 환영해요. 아래에서 추모관을 만들거나 부고장을 보내 보세요. 앱에서도 같은 계정으로 로그인하면 그대로 이어져요.</div>
+    <div class="warn" id="newacct" hidden></div>
+    <div class="panel" id="ways" style="margin-top:16px" hidden>
+      <div class="row-head"><h2>로그인 방법</h2></div>
+      <p class="hint">여러 방법을 이 계정에 연결해 두면, 카카오·네이버·구글 중 어느 것으로 들어와도 같은 추모관이 보여요.</p>
+      <div class="ways" id="way-list"></div>
+      <p class="msg" id="way-msg" role="status"></p>
+    </div>
     <div class="split" style="margin-top:20px">
       <div style="display:grid;gap:28px;min-width:0">
         <div class="panel">
@@ -68,14 +82,57 @@
 (async () => {
   const u = await GG.requireMember();
   const claims = (await u.getIdTokenResult()).claims || {};
-  const via = [claims.kakao && '카카오', claims.naver && '네이버', u.providerData.some((p) => p.providerId === 'google.com') && '구글'].filter(Boolean).join('·') || '계정';
+  const has = { kakao: !!claims.kakao, naver: !!claims.naver, google: u.providerData.some((p) => p.providerId === 'google.com') };
+  const NAME = { kakao: '카카오', naver: '네이버', google: '구글' };
+  const via = Object.keys(NAME).filter((k) => has[k]).map((k) => NAME[k]).join('·') || '계정';
   // 계정 번호: 앱 '내 정보'에도 같은 번호가 보인다. 둘이 같으면 같은 계정이다.
   document.getElementById('who').textContent = `${via}로 로그인했어요.${u.email ? ' (' + u.email + ')' : ''} · 계정 번호 ${u.uid.slice(0, 6)}`;
+  const lastVia = (() => { try { return localStorage.getItem('gg_last_via'); } catch (e) { return null; } })();
+  try { const first = Object.keys(NAME).find((k) => has[k]); if (first && !has[lastVia]) localStorage.setItem('gg_last_via', first); } catch (e) {}
+  // 실수로 다른 방법으로 로그인해 새 계정이 생겼으면 바로 알린다
+  try {
+    const prev = sessionStorage.getItem('gg_newacct');
+    if (prev && NAME[prev]) {
+      sessionStorage.removeItem('gg_newacct');
+      const w = document.getElementById('newacct');
+      w.innerHTML = `<b>새 계정이 만들어졌어요.</b> 이 브라우저에서 지난번에는 <b>${NAME[prev]}</b>로 로그인하셨어요. 예전 추모관이 안 보이면 로그아웃하고 ${NAME[prev]}로 다시 로그인해 주세요.<br><button class="btn line sm" type="button" id="relog" style="margin-top:10px">로그아웃하고 ${NAME[prev]}로 로그인</button>`;
+      w.hidden = false;
+      document.getElementById('relog').onclick = async () => { await GG.auth.signOut(); location.href = '/login/?next=/my/'; };
+    }
+  } catch (e) {}
+  // 로그인 방법: 연결된 것은 표시, 없는 것은 '연결하기'
+  const wayMsg = (t) => { document.getElementById('way-msg').textContent = t; };
+  try { const l = sessionStorage.getItem('gg_linked'); if (l && NAME[l]) { sessionStorage.removeItem('gg_linked'); wayMsg(`${NAME[l]}도 이 계정에 연결했어요. 이제 ${NAME[l]}로 들어와도 같은 추모관이 보여요.`); } } catch (e) {}
+  document.getElementById('way-list').innerHTML = Object.keys(NAME).map((k) => has[k]
+    ? `<span class="way on">✓ ${NAME[k]} 연결됨</span>`
+    : `<button class="way" type="button" data-link="${k}">${NAME[k]} 연결하기</button>`).join('');
+  document.getElementById('ways').hidden = false;
+  document.querySelectorAll('[data-link]').forEach((b) => b.addEventListener('click', async () => {
+    const k = b.dataset.link;
+    if (k === 'google') {
+      try { await GG.auth.currentUser.linkWithPopup(new firebase.auth.GoogleAuthProvider()); location.reload(); }
+      catch (e) {
+        if (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') wayMsg('이 구글은 이미 다른 계정에 연결되어 있어요. 그 계정에 추모관이 있다면 로그아웃하고 구글로 로그인해서 쓰시면 돼요.');
+        else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') wayMsg('구글을 연결하지 못했어요. (' + (e.code || e.message) + ')');
+      }
+      return;
+    }
+    const state = k + '.link.' + Math.random().toString(36).slice(2, 12);
+    try { sessionStorage.setItem('gg_state', state); sessionStorage.setItem('gg_next', '/my/'); } catch (e) {}
+    const R = location.origin + '/login/';
+    location.href = k === 'kakao'
+      ? 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ client_id: 'da05f894f15dbf6a903864793e45e1d1', redirect_uri: R, response_type: 'code', state })
+      : 'https://nid.naver.com/oauth2.0/authorize?' + new URLSearchParams({ response_type: 'code', client_id: 'VIy2LZCft2LmtzylDAcB', redirect_uri: R, state });
+  }));
   try { if (sessionStorage.getItem('gg_welcome') === '1') { document.getElementById('welcome').hidden = false; sessionStorage.removeItem('gg_welcome'); } } catch (e) {}
 
   GG.call('myMemorials', {}).then(({ items }) => {
     const box = document.getElementById('mems');
-    if (!items || !items.length) { box.innerHTML = '<p class="empty">아직 모신 추모관이 없어요. 오른쪽 위 "추모관 만들기"로 시작해 보세요.</p>'; return; }
+    if (!items || !items.length) {
+      box.innerHTML = `<p class="empty">이 계정(번호 ${u.uid.slice(0, 6)})에는 아직 추모관이 없어요.<br>앱에서 만든 추모관이 있다면, 앱 '내 정보'에 보이는 로그인 방법과 계정 번호를 확인해 주세요. 번호가 다르면 다른 계정이에요.</p><button class="btn line sm" type="button" id="relog2">다른 방법으로 다시 로그인</button>`;
+      document.getElementById('relog2').onclick = async () => { await GG.auth.signOut(); location.href = '/login/?next=/my/'; };
+      return;
+    }
     box.innerHTML = items.map((m) => `<div class="item"><div class="t"><b>${esc(m.title ? m.title + ' ' : '')}${esc(m.name)} 님</b><span>${[ymd(m.born), ymd(m.died)].filter(Boolean).join(' – ') || '날짜 미입력'} · 추모원 번호 ${esc(m.code)} · ${m.owner ? '만든 추모관' : '가족으로 함께하는 추모관'} · ${m.open ? '공개' : '가족만'}</span></div>
       <div class="go">${m.open ? `<a class="btn line sm" href="/m/?c=${encodeURIComponent(m.code)}">웹 추모관</a>` : ''}${m.owner ? `<a class="btn line sm" href="/bugo/?code=${encodeURIComponent(m.code)}&name=${encodeURIComponent(m.name)}">부고장 만들기</a>` : ''}</div></div>`).join('');
   }).catch((e) => { document.getElementById('mems').innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
