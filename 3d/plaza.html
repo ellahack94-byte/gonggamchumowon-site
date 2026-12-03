@@ -29,6 +29,10 @@ canvas{display:block;touch-action:none}
 .card button{flex:none;height:46px;padding:0 18px;border:0;border-radius:13px;background:var(--gold);color:#16140f;font:600 15px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .hint{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;pointer-events:none;transition:opacity .8s}
 .hint.gone{opacity:0}
+.cam{position:fixed;right:12px;bottom:calc(160px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,44px);gap:8px;z-index:5}
+.cam button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:#f2e6c8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;cursor:pointer;padding:0}
+.cam button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.cam .wide{grid-column:span 2;width:auto;font:600 12.5px 'IBM Plex Sans KR',sans-serif}
 .toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(10,11,13,.85);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1}
 .lead{display:flex;align-items:flex-start;gap:12px}
@@ -55,6 +59,7 @@ canvas{display:block;touch-action:none}
   <div class="right"><div class="pill"><i></i><span id="count">광장에 들어가는 중</span></div><button class="pill music" id="music" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span id="music-t">음악 켜기</span></button></div>
 </div>
 <div class="hint" id="hint">바닥을 누르면 그쪽으로 걸어가요</div>
+<div class="cam" role="group" aria-label="보는 방향"><button id="cam-l" aria-label="왼쪽으로 돌려 보기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button id="cam-r" aria-label="오른쪽으로 돌려 보기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button><button id="cam-in" aria-label="가까이 보기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="cam-out" aria-label="멀리 보기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><button id="cam-me" class="wide" aria-label="내 자리로 시점 되돌리기">내 자리로</button></div>
 <div class="card">
   <div><small id="near-label">가까운 곳</small><strong id="near">추모의 불</strong><em id="near-sub">광장 한가운데 · 함께 묵념해요</em></div>
   <button id="go">묵념하기</button>
@@ -277,10 +282,21 @@ lampSpots.forEach(([x, z]) => {
   glow(x, 1.2, z, 2.1);
 });
 
-/* 장지 동산(오른쪽) */
-const hillMat = M('#6f8450', { map: tex('assets/leafy_grass_diff.jpg', 10), roughness: 0.95 });
-const hill = add(new THREE.SphereGeometry(17, 64, 24, 0, Math.PI * 2, 0, 0.55), hillMat, 40, -13.2, 4);
-hill.scale.y = 1;
+/* 장지 동산(오른쪽): 땅에서 부드럽게 솟은 낮은 언덕. 봉분은 언덕 위, 수목장은 언덕 동쪽 나무숲, 봉안당은 언덕 입구 평지 */
+const HILL = { x: 42, z: 4, r: 15, h: 2.4 };
+const hillY = (x, z) => { const d = Math.hypot(x - HILL.x, z - HILL.z); return d < HILL.r ? HILL.h * (0.5 + 0.5 * Math.cos(Math.PI * d / HILL.r)) : 0; };
+const hillMat = M('#8fa968', { map: tex('assets/leafy_grass_diff.jpg', 2), roughness: 0.95 }); // 봉분용
+const hill = (() => {
+  const g = new THREE.PlaneGeometry(HILL.r * 2 + 2, HILL.r * 2 + 2, 72, 72); g.rotateX(-Math.PI / 2); g.translate(HILL.x, 0, HILL.z);
+  const pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, hillY(x, z) + 0.012);
+    uv.setXY(i, (x + 160) / 320, (160 - z) / 320); // 바닥과 같은 무늬가 이어지게
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, ground.material); m.receiveShadow = true; scene.add(m); return m;
+})();
 const pineGeo = [new THREE.ConeGeometry(1.5, 2.6, 9), new THREE.ConeGeometry(1.15, 2.2, 9), new THREE.ConeGeometry(0.75, 1.8, 9)];
 const pineMat = M('#2f4a30', { roughness: 0.9 }), barkMat = M('#5b4130', { map: tex('assets/pine_bark_diff.jpg', 1) });
 function pine(x, z, s = 1, y = 0) {
@@ -288,74 +304,86 @@ function pine(x, z, s = 1, y = 0) {
   add(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 8), barkMat, 0, 1.1, 0, g);
   pineGeo.forEach((geo, i) => add(geo, pineMat, 0, 2.3 + i * 1.05, 0, g));
 }
-const hillY = (x, z) => { const dx = x - 40, dz = z - 4, d2 = dx * dx + dz * dz; return d2 < 289 ? Math.sqrt(289 - d2) - 13.2 : 0; };
-[[33, -2], [37, 9], [44, -1], [46, 9], [40, 14], [34, 12], [49, 3], [42, -7]].forEach(([x, z], i) => pine(x, z, 0.9 + (i % 3) * 0.15, hillY(x, z) - 0.1));
-// 장지 동산에 모신 12분(분향소 거리에 계신 11분 다음으로 기일이 가까운 분): 봉분 4 · 수목장 4 · 봉안당 4
-// 다가가서 '들어가기'를 누르면 그분의 3D 장지로 간다
+// 언덕 가장자리의 소나무 몇 그루(길과 장지를 가리지 않게 바깥쪽에만)
+[[29, 14], [35, 19], [47, 19], [57, 10], [56, -5], [45, -12]].forEach(([x, z], i) => { pine(x, z, 1 + (i % 3) * 0.15, hillY(x, z) - 0.1); OBST.push({ x, z, r: 0.5 }); });
+const hillLight = new THREE.PointLight('#fff1d6', 22, 40, 1.4); hillLight.position.set(42, 12, 4); scene.add(hillLight);
+
+// 장지 동산에 모신 12분(분향소 거리 11분 다음으로 기일이 가까운 분): 봉분 4 · 수목장 4 · 봉안당 4
 const graveSpots = [];
 const gravePicks = FIGS.map((f) => ({ ...f, days: daysToAnniv(f.died) })).sort((x, y) => x.days - y.days).slice(11, 23);
 const fullName = (f) => `${f.name} ${f.honor || ''}`.trim();
-// 언덕을 밝게: 은은한 빛 하나와 밝은 잔디
-hillMat.color.set('#9bb571');
-const hillLight = new THREE.PointLight('#fff1d6', 26, 34, 1.4); hillLight.position.set(39, 11, 6); scene.add(hillLight);
-// 봉분(앞쪽 줄)
-[[35.2, 2.5], [38.6, -1.8], [38.8, 6.8], [43, 3.2]].forEach(([x, z], i) => {
-  const f = gravePicks[i]; if (!f) return;
-  const y = hillY(x, z);
-  const m = add(new THREE.SphereGeometry(1.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, x, y - 0.05, z); m.scale.y = 0.45;
-  OBST.push({ x, z, r: 1.05 }, { x: x - 1.1, z: z + 0.75, r: 0.35 });
-  const st = add(new THREE.BoxGeometry(0.55, 0.8, 0.14), M('#2f3033', { roughness: 0.35 }), x - 1.1, y + 0.38, z + 0.75); st.rotation.y = -0.6;
-  label(fullName(f), '봉분', x, y + 2.3, z, 0.34);
-  graveSpots.push({ name: `${fullName(f)} 장지`, sub: '장지 동산 · 봉분', pos: new THREE.Vector3(x - 2.0, 0, z + 1.2), code: f.code });
-});
-// 수목장: 소나무 아래 낮은 이름패와 흰 국화
-const plaqueMat = M('#d9d2c3', { roughness: 0.5 }), mumMat = M('#f4f1ea', { roughness: 0.7 }), mumGeo = new THREE.SphereGeometry(0.09, 8, 6);
-[[34, 12], [46, 9], [42, -7], [33, -2]].forEach(([x, z], i) => {
-  const f = gravePicks[4 + i]; if (!f) return;
-  const fx = x - 1.3, fz = z + 0.6, y = hillY(fx, fz); // 나무 앞(광장 쪽)
-  const pl = add(new THREE.BoxGeometry(0.7, 0.08, 0.45), plaqueMat, fx, y + 0.06, fz); pl.rotation.set(-0.35, -0.5, 0);
-  for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; add(mumGeo, mumMat, x + Math.cos(a) * 0.7, hillY(x, z) + 0.08, z + Math.sin(a) * 0.7); }
-  OBST.push({ x, z, r: 0.5 });
-  label(fullName(f), '수목장', fx, y + 2.1, fz, 0.34);
-  graveSpots.push({ name: `${fullName(f)} 장지`, sub: '장지 동산 · 수목장', pos: new THREE.Vector3(fx - 1.0, 0, fz + 0.3), code: f.code });
-});
-// 봉안당: 언덕 뒤편의 작은 한옥. 앞에서 네 분을 차례로 뵙는다
+
+// 오솔길: 광장 동쪽 길 끝 → 언덕 꼭대기 → 수목장 숲. 장지는 모두 길에서 4m 넘게 떨어져 있다
+const trail = (s) => ({ x: 27 + s * 26, z: 2 + Math.sin(s * Math.PI) * 2 });
 {
-  const bx = 48.2, bz = 2.6, by = hillY(bx, bz) - 0.2;
-  const g = new THREE.Group(); g.position.set(bx, by, bz); g.rotation.y = -Math.PI / 2; scene.add(g); // 앞이 광장(-x) 쪽
-  add(new THREE.BoxGeometry(5.4, 0.35, 3.6), M('#b9b2a6', { map: tex('assets/tex/granite_grey.webp', 2) }), 0, 0.17, 0, g);
-  add(new THREE.BoxGeometry(4.6, 2.3, 2.8), wallMat, 0, 1.5, 0, g);
-  [-2.15, 2.15].forEach((px) => [-1.25, 1.25].forEach((pz) => add(new THREE.CylinderGeometry(0.11, 0.13, 2.4, 10), pillarMat, px, 1.5, pz, g)));
-  add(new THREE.BoxGeometry(4.9, 0.16, 3.1), beamMat, 0, 2.72, 0, g);
-  const roof = add(roofGeo(4.6, 3.6), M('#3b3f46', { roughness: 0.6 }), 0, 2.74, 0, g);
-  // 앞면 안치단(작은 칸 네 개)
-  for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.85, 0.85, 0.06), M('#6b4a32', { roughness: 0.5 }), -1.35 + k * 0.9, 1.5, 1.42, g);
-  glow(bx - 2.0, by + 1.6, bz, 3.2);
-  OBST.push({ x: bx, z: bz, hw: 1.9, hd: 2.9, rot: 0 });
-  label('봉안당', '네 분을 모셨어요', bx, by + 4.4, bz, 0.42);
-  [-1.35, -0.45, 0.45, 1.35].forEach((off, i) => {
-    const f = gravePicks[8 + i]; if (!f) return;
-    graveSpots.push({ name: `${fullName(f)} 봉안함`, sub: '장지 동산 · 봉안당', pos: new THREE.Vector3(bx - 3.0, 0, bz - off * 1.2), code: f.code });
+  const stoneMat = M('#d6cdbd', { map: tex('assets/tex/granite_grey.webp', 1), roughness: 0.8 }), stoneGeo = new THREE.CylinderGeometry(0.5, 0.55, 0.08, 16);
+  for (let k = 0; k <= 30; k++) { const { x, z } = trail(k / 30); const st = add(stoneGeo, stoneMat, x, hillY(x, z) + 0.05, z); st.rotation.y = k; }
+}
+
+// 봉분: 언덕 위, 길 양쪽으로 넉넉히 떨어져 두 기씩
+[[37.5, -3.5], [45.5, -3.5], [37.5, 10.5], [45.5, 10.5]].forEach(([x, z], i) => {
+  const f = gravePicks[i]; if (!f) return;
+  const y = hillY(x, z), side = z < 4 ? 1 : -1; // 길 쪽
+  const m = add(new THREE.SphereGeometry(1.1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, x, y - 0.05, z); m.scale.y = 0.45;
+  const st = add(new THREE.BoxGeometry(0.6, 0.85, 0.15), M('#2f3033', { roughness: 0.35 }), x, y + 0.4, z + side * 1.35);
+  OBST.push({ x, z, r: 1.15 }, { x, z: z + side * 1.35, r: 0.35 });
+  label(fullName(f), '봉분', x, y + 2.4, z, 0.36);
+  graveSpots.push({ name: `${fullName(f)} 장지`, sub: '장지 동산 · 봉분', pos: new THREE.Vector3(x, 0, z + side * 2.6), code: f.code });
+});
+
+// 수목장: 언덕 동쪽의 둥근 나무 아래 작은 비석과 흰 국화
+{
+  const leafMat = M('#7fa35a', { roughness: 0.9 }), plaqueMat = M('#cfc8b8', { roughness: 0.45 });
+  const mumMat = M('#f4f1ea', { roughness: 0.7 }), mumGeo = new THREE.SphereGeometry(0.1, 8, 6);
+  [[52.5, -3], [55, 4], [52.5, 11], [49, -8.5]].forEach(([x, z], i) => {
+    const f = gravePicks[4 + i]; if (!f) return;
+    const y = hillY(x, z), g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    add(new THREE.CylinderGeometry(0.22, 0.3, 2.6, 9), barkMat, 0, 1.3, 0, g);
+    add(new THREE.SphereGeometry(1.9, 18, 14), leafMat, 0, 3.6, 0, g);
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; add(mumGeo, mumMat, Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85, g); }
+    // 비석은 나무 앞, 언덕 꼭대기 쪽을 본다
+    const dx = HILL.x - x, dz = HILL.z - z, dl = Math.hypot(dx, dz), fx = x + dx / dl * 1.4, fz = z + dz / dl * 1.4;
+    const pl = add(new THREE.BoxGeometry(0.55, 0.55, 0.12), plaqueMat, fx, hillY(fx, fz) + 0.27, fz); pl.rotation.y = Math.atan2(dx, dz);
+    OBST.push({ x, z, r: 0.6 }, { x: fx, z: fz, r: 0.3 });
+    label(fullName(f), '수목장', x, y + 5.8, z, 0.36);
+    graveSpots.push({ name: `${fullName(f)} 장지`, sub: '장지 동산 · 수목장', pos: new THREE.Vector3(x + dx / dl * 2.8, 0, z + dz / dl * 2.8), code: f.code });
   });
 }
-// 오솔길(디딤돌)과 언덕의 꽃
+
+// 봉안당: 언덕 입구(광장 동쪽 길 북쪽) 평지. 앞면이 길을 향해 멀리서도 보인다
 {
-  const stoneMat = M('#cfc6b6', { map: tex('assets/tex/granite_grey.webp', 1), roughness: 0.8 }), stoneGeo = new THREE.CylinderGeometry(0.42, 0.46, 0.08, 14);
-  for (let k = 0; k <= 18; k++) {
-    const s = k / 18, x = 27 + s * 18, z = 2 + Math.sin(s * Math.PI) * 2.6;
-    const st = add(stoneGeo, stoneMat, x, Math.max(0, hillY(x, z)) + 0.04, z); st.rotation.y = k;
-  }
-  const hf = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff', { roughness: 0.7 }), 220);
+  const bx = 31, bz = -7.5;
+  const g = new THREE.Group(); g.position.set(bx, 0, bz); scene.add(g);
+  add(new THREE.BoxGeometry(6.2, 0.4, 4.2), M('#bdb6aa', { map: tex('assets/tex/granite_grey.webp', 2) }), 0, 0.2, 0, g);
+  add(new THREE.BoxGeometry(5.2, 2.5, 3.0), wallMat, 0, 1.65, -0.2, g);
+  [-2.5, 2.5].forEach((px) => [-1.6, 1.2].forEach((pz) => add(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 10), pillarMat, px, 1.7, pz, g)));
+  add(new THREE.BoxGeometry(5.6, 0.18, 3.4), beamMat, 0, 3.0, -0.2, g);
+  add(roofGeo(5.2, 3.8), M('#3b3f46', { roughness: 0.6 }), 0, 3.05, -0.2, g);
+  for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.95, 0.95, 0.06), M('#6b4a32', { roughness: 0.5 }), -1.5 + k * 1.0, 1.7, 1.33, g);
+  glow(bx, 1.9, bz + 2.2, 3.6);
+  OBST.push({ x: bx, z: bz, hw: 3.1, hd: 2.1, rot: 0 });
+  label('봉안당', '네 분을 모셨어요', bx, 5.6, bz, 0.5);
+  [-1.5, -0.5, 0.5, 1.5].forEach((off, i) => {
+    const f = gravePicks[8 + i]; if (!f) return;
+    graveSpots.push({ name: `${fullName(f)} 봉안함`, sub: '장지 동산 · 봉안당', pos: new THREE.Vector3(bx + off, 0, bz + 3.6), code: f.code });
+  });
+  path(27, 2, bx, bz + 2.2, 2.0); // 큰길에서 봉안당 앞까지
+}
+
+// 언덕의 들꽃(길과 장지는 피해서)
+{
+  const hf = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff', { roughness: 0.7 }), 180);
   const HC = ['#f6f0e2', '#f3d77a', '#e7a9b3', '#c7b6e6', '#ffffff'];
   let n = 0;
-  for (let k = 0; k < 900 && n < 220; k++) {
-    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 12.5, x = 40 + Math.cos(a) * r, z = 4 + Math.sin(a) * r;
-    if (blocked(x, z) || Math.abs(z - (2 + Math.sin(((x - 27) / 18) * Math.PI) * 2.6)) < 1.0) continue;
-    const m4 = new THREE.Matrix4().makeTranslation(x, Math.max(0, hillY(x, z)) + 0.1, z); hf.setMatrixAt(n, m4); hf.setColorAt(n, new THREE.Color(HC[n % HC.length])); n++;
+  for (let k = 0; k < 1200 && n < 180; k++) {
+    const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 13, x = HILL.x + Math.cos(a) * r, z = HILL.z + Math.sin(a) * r;
+    if (blocked(x, z) || Math.abs(z - trail(Math.min(1, Math.max(0, (x - 27) / 26))).z) < 1.4) continue;
+    if (graveSpots.some((s) => Math.hypot(s.pos.x - x, s.pos.z - z) < 1.6)) continue;
+    hf.setMatrixAt(n, new THREE.Matrix4().makeTranslation(x, hillY(x, z) + 0.1, z)); hf.setColorAt(n, new THREE.Color(HC[n % HC.length])); n++;
   }
   hf.count = n; scene.add(hf);
 }
-label('장지 동산', '수목장 · 봉분 · 봉안당', 37, 9.5, 4, 0.66);
+label('장지 동산', '봉분 · 수목장 · 봉안당', HILL.x, HILL.h + 5.2, HILL.z, 0.7);
 
 /* 무지개 정원(왼쪽) */
 const RAIN = ['#e48a8a', '#ecb470', '#e9d877', '#9ccd8a', '#86b6dd', '#a796d6'];
@@ -479,7 +507,7 @@ const WALK = 2.7; // 걷는 속도(m/s)
 const me = person();
 me.root.position.set((Math.random() - 0.5) * 6, 0, 9 + Math.random() * 3); me.root.rotation.y = Math.PI;
 /* ?at=street|hill|garden: 그곳에서 시작(안내 링크·소개 이미지용) */
-{ const AT = { street: [0, -20, Math.PI], hill: [31, 13, Math.PI], garden: [-26, 11, Math.PI], pets: [-28.5, 1, Math.PI / 2] }[new URLSearchParams(location.search).get('at')];
+{ const AT = { street: [0, -20, Math.PI], hill: [28, 2, -Math.PI / 2], garden: [-26, 11, Math.PI], pets: [-28.5, 1, Math.PI / 2] }[new URLSearchParams(location.search).get('at')];
   if (AT) { me.root.position.set(AT[0], 0, AT[1]); me.root.rotation.y = AT[2]; } }
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#e8d3a2', transparent: true, opacity: 0.85 }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; me.root.add(ring);
@@ -488,8 +516,10 @@ ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; me.root.add(ring);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 7; controls.maxDistance = 36;
-controls.minPolarAngle = 0.55; controls.maxPolarAngle = 1.32;
-controls.enablePan = false;
+controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.38;
+// 한 손가락(마우스 왼쪽)으로 끌면 둘레를 돌아보고, 두 손가락(오른쪽)으로 끌면 옆으로 옮겨 본다. 내 자리에서 14m 안에서만
+controls.enablePan = true; controls.screenSpacePanning = false; controls.panSpeed = 0.8;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(me.root.position.x, 1.2, me.root.position.z - 8);
 camera.position.set(me.root.position.x + 1.5, 11.5, me.root.position.z + 15);
 
@@ -575,7 +605,7 @@ function walk(p, dt, t) {
       p.root.rotation.y += diff * Math.min(1, dt * 10);
     }
   }
-  p.root.position.y = p.root.position.x > 24 ? Math.max(0, hillY(p.root.position.x, p.root.position.z)) : 0;
+  p.root.position.y = hillY(p.root.position.x, p.root.position.z);
   const sw = moving && !reduceMotion ? Math.sin(t * 10 + p.phase) * 0.55 : 0;
   p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
   p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
@@ -602,8 +632,17 @@ $('#go').addEventListener('click', () => {
   else if (near.act === 'pet') location.href = '/pet/';
   else if (near.act === 'my') location.href = '/my/';
   else if (near.act === 'grave') location.href = '/m/?c=' + encodeURIComponent(near.code) + '&scene=grave';
-  else if (near.act === 'walk') { me.target = new THREE.Vector3(33.5, 0, 4.5); send(); }
+  else if (near.act === 'walk') { me.target = new THREE.Vector3(HILL.x - 3, 0, HILL.z + 0.5); send(); }
 });
+
+/* 보는 방향 단추: 돌려 보기 · 가까이/멀리 · 내 자리로 */
+function orbitBy(rad) { const o = camera.position.clone().sub(controls.target); o.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad); camera.position.copy(controls.target).add(o); }
+function zoomBy(k) { const o = camera.position.clone().sub(controls.target); const L = Math.max(controls.minDistance, Math.min(controls.maxDistance, o.length() * k)); camera.position.copy(controls.target).add(o.setLength(L)); }
+$('#cam-l').addEventListener('click', () => orbitBy(-Math.PI / 6));
+$('#cam-r').addEventListener('click', () => orbitBy(Math.PI / 6));
+$('#cam-in').addEventListener('click', () => zoomBy(0.75));
+$('#cam-out').addEventListener('click', () => zoomBy(1.33));
+$('#cam-me').addEventListener('click', () => { const o = camera.position.clone().sub(controls.target); controls.target.set(me.root.position.x, me.root.position.y + 1.2, me.root.position.z); camera.position.copy(controls.target).add(o); });
 
 const clock = new THREE.Clock();
 let nearKey = '';
@@ -617,6 +656,10 @@ renderer.setAnimationLoop(() => {
   walk(me, dt, t);
   const moved = me.root.position.clone().sub(before);
   camera.position.add(moved); controls.target.add(moved);
+  // 시선 높이는 내 키를 따라가고(언덕 위에서도), 옆으로 옮긴 시선은 내 자리에서 너무 멀어지지 않게
+  { const want = me.root.position.y + 1.2, dy = want - controls.target.y; controls.target.y += dy * Math.min(1, dt * 6); camera.position.y += dy * Math.min(1, dt * 6);
+    const off = new THREE.Vector3(controls.target.x - me.root.position.x, 0, controls.target.z - me.root.position.z), L = off.length();
+    if (L > 14) { const back = off.multiplyScalar(1 - 14 / L); controls.target.sub(back); camera.position.sub(back); } }
   const f = reduceMotion ? 1 : 1 + Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.04;
   flames.forEach((sp, i) => { const k = reduceMotion ? 1 : 1 + Math.sin(t * (8 + i * 3.1) + i) * 0.09; sp.scale.y = (1.8 - Math.abs(i - 1) * 0.5) * k; sp.position.y = 3.05 + sp.scale.y * 0.32; });
   fireLight.intensity = 36 + (f - 1) * 120; fireGlow.scale.setScalar(5.4 * f);
@@ -626,6 +669,8 @@ renderer.setAnimationLoop(() => {
   SPOTS.forEach((s) => { const d = s.pos.distanceTo(mp); if (d < bd) { bd = d; near = s; } });
   if (near.name !== nearKey) { nearKey = near.name; $('#near').textContent = near.name; $('#near-sub').textContent = near.sub; $('#go').textContent = near.btn; }
   controls.update();
+  // 카메라가 언덕이나 땅 속으로 들어가 화면이 하얗게 되지 않게
+  { const floor = hillY(camera.position.x, camera.position.z) + 1.0; if (camera.position.y < floor) camera.position.y = floor; }
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
