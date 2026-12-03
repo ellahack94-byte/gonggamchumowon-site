@@ -75,6 +75,8 @@ canvas{display:block;touch-action:none}
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -434,20 +436,64 @@ const PETS = [];
     const tail = new THREE.Group(); tail.position.set(0, 0.05, -0.27); body.add(tail);
     const tl = add(new THREE.CapsuleGeometry(cat ? 0.025 : 0.03, cat ? 0.32 : 0.16, 4, 8), fm, 0, cat ? 0.17 : 0.09, 0, tail); tl.rotation.x = cat ? -0.4 : -0.5;
     const p = { kind, root, body, head, legs, tail, mode, home: new THREE.Vector3(x, 0, z), target: null, wait: 1 + Math.random() * 4, phase: Math.random() * 6 };
-    if (mode === 'lie') { body.position.y = 0.17; legs.forEach((l) => { l.rotation.x = Math.PI / 2 * (l.position.z > 0 ? -1 : 1); }); head.rotation.x = 0.25; }
+    if (mode === 'lie') { body.position.y = 0.12; legs.forEach((l) => { l.visible = false; }); head.rotation.x = 0.2; head.position.y = 0.12; }
     if (mode === 'sit') { body.rotation.x = -0.5; body.position.y = 0.38; legs[2].rotation.x = 1.2; legs[3].rotation.x = 1.2; }
     PETS.push(p);
   }
   // 정원 가운데 (-36, 1) 둘레. 나무 그늘에서 쉬는 아이들과 꽃 사이를 거니는 아이들
-  pet('smalldog', 'cream', -31.5, -0.5, 'walk');
-  pet('smalldog', 'brown', -38.5, 4.5, 'sit');
-  pet('smalldog', 'white', -40.2, -4.8, 'lie');
-  pet('bigdog', 'black', -36.5, -2.5, 'lie');
-  pet('bigdog', 'gold', -34, 5, 'walk');
   pet('cat', 'orange', -33.8, 8.8, 'lie');
   pet('cat', 'gray', -32.5, 3.2, 'walk');
   pet('cat', 'black', -32.6, -7, 'sit');
   pet('cat', 'white', -41.5, 0.5, 'sit');
+}
+/* 강아지: 전문 3D 모델(Quaternius, CC0)과 실제 움직임(걷기·두리번·냄새 맡기·풀 뜯기) */
+const DOGS = [];
+{
+  const loader = new GLTFLoader();
+  const want = [
+    // [모델, 몸높이(m), x, z, 성격]
+    ['ShibaInu', 0.55, -31.5, -0.5, 'walk'], ['ShibaInu', 0.48, -33.5, 3.5, 'rest'], ['ShibaInu', 0.52, -40.2, -4.8, 'rest'],
+    ['Husky', 0.9, -35.5, -2.5, 'rest'], ['Husky', 0.85, -34, 6, 'walk']
+  ];
+  const cache = {};
+  const load = (n) => cache[n] || (cache[n] = new Promise((ok, no) => loader.load(`assets/models/pets/${n}.glb`, ok, undefined, no)));
+  want.forEach(([n, h, x, z, mode]) => load(n).then((g) => {
+    const obj = SkeletonUtils.clone(g.scene);
+    obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    const root = new THREE.Group(); root.add(obj); root.position.set(x, 0, z); scene.add(root);
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3());
+    obj.scale.setScalar(h / Math.max(0.01, size.y)); obj.position.y = -(box.min.y) * obj.scale.y;
+    root.rotation.y = Math.random() * Math.PI * 2;
+    const mixer = new THREE.AnimationMixer(obj), clips = Object.fromEntries(g.animations.map((c) => [c.name, mixer.clipAction(c)]));
+    const d = { root, mixer, clips, mode, home: new THREE.Vector3(x, 0, z), target: null, wait: 1 + Math.random() * 3, cur: null, speed: h * 1.6, next: 0 };
+    play(d, "Idle"); mixer.update(Math.random() * 3); DOGS.push(d);
+  }).catch(() => {}));
+}
+function play(d, name) {
+  const a = d.clips[name]; if (!a || d.cur === name) return;
+  a.reset().fadeIn(0.4).play(); if (d.cur && d.clips[d.cur]) d.clips[d.cur].fadeOut(0.4); d.cur = name;
+}
+function dogStep(d, dt) {
+  d.mixer.update(reduceMotion ? 0 : dt);
+  if (reduceMotion) return;
+  if (d.mode === 'rest' || !d.target) {
+    d.wait -= dt;
+    if (d.wait <= 0) {
+      if (d.mode === 'walk' && Math.random() < 0.6) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3.5;
+        d.target = new THREE.Vector3(Math.max(-45, Math.min(-29, d.home.x + Math.cos(a) * r)), 0, Math.max(-9, Math.min(10, d.home.z + Math.sin(a) * r)));
+        play(d, 'Walk');
+      } else { play(d, ['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Eating'][Math.floor(Math.random() * 4)]); d.wait = 3 + Math.random() * 5; }
+    }
+    return;
+  }
+  const v = d.target.clone().sub(d.root.position); v.y = 0;
+  const dist = v.length();
+  if (dist < 0.1) { d.target = null; d.wait = 0; play(d, 'Idle'); return; }
+  const want = Math.atan2(v.x, v.z); let df = want - d.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
+  d.root.rotation.y += df * Math.min(1, dt * 3);
+  d.root.position.addScaledVector(v.normalize(), Math.min(d.speed * dt, dist));
 }
 function petStep(p, dt, t) {
   const still = reduceMotion;
@@ -652,6 +698,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const o of LIVE.others.values()) walk(o, dt, t);
   for (const pt of PETS) petStep(pt, dt, t);
+  for (const dg of DOGS) dogStep(dg, dt);
   const before = me.root.position.clone();
   walk(me, dt, t);
   const moved = me.root.position.clone().sub(before);
