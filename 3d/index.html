@@ -191,7 +191,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 24px;color:var(--sub);font-size:15px;line-height:1.7}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .actions .rite-btn{background:transparent;border-color:var(--gold);color:var(--gold)}
-#actions-altar{grid-template-columns:repeat(4,minmax(0,1fr))}
+#actions-altar{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .act{height:46px;font-size:14px;padding:0 4px;white-space:nowrap}
 .sheet > *{flex-shrink:0}
 .sheet .panel{flex:1 1 auto;min-height:0;flex-shrink:1;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -218,7 +218,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .in-app .zoom button{width:40px;height:40px;border-radius:12px;font-size:20px}
 .in-app .hint,.in-app .toast{top:56px}
 .in-app .gallery{padding-top:60px}
-.public #actions-altar{grid-template-columns:repeat(3,minmax(0,1fr))}
+.public #actions-altar{grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg button{white-space:nowrap}
 .bar .place button{white-space:nowrap;padding:0 6px;font-size:13.5px}
 .sheet.open ~ .zoom,.app.sheet-open .zoom{display:none}
@@ -282,11 +282,13 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
     <div class="actions" id="actions-altar">
       <button class="act primary" id="act-incense">분향하기</button>
       <button class="act" id="act-flower">헌화하기</button>
+      <button class="act" id="act-bow">묵념</button>
       <button class="act" id="act-candle" aria-pressed="true">촛불</button>
       <button class="act rite-btn" id="act-rite">제사</button>
     </div>
-    <div class="actions two" id="actions-grave" hidden>
+    <div class="actions" id="actions-grave" hidden>
       <button class="act primary" id="act-bouquet">꽃다발 놓기</button>
+      <button class="act" id="act-gbow">묵념</button>
       <button class="act" id="act-reset">처음 시점</button>
     </div>
     <div class="count" id="count">분향 212 · 헌화 128</div>
@@ -671,6 +673,102 @@ const CHRYS_LO = (() => {
 /* =====================================================================
    ALTAR (분향소)
    ===================================================================== */
+/* =====================================================================
+   나(조문객): 광장과 같은 사람 모습. 분향소와 장지에서 걸어 다니며 꽃·향을 올리고 묵념한다.
+   할 일을 차례로 넣는다: walk(자리로 걷기) · face(바라보기) · pose(동작, 초) · call(그 순간 실행)
+   ===================================================================== */
+function makeVisitor(scene, cfg) {
+  const mat = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const P = { skin: mat('#e5c6a8', 0.7), hair: mat('#2b231e', 0.6), top: mat('#26262a', 0.8), pants: mat('#1e1f24', 0.8), shoe: mat('#111214', 0.5) }; // 조문 복장: 검은 옷
+  const root = new THREE.Group();
+  const mk = (geo, m, x, y, z, par) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; };
+  const legs = [-0.11, 0.11].map((x) => { const g = new THREE.Group(); g.position.set(x, 0.66, 0); root.add(g); mk(new THREE.CapsuleGeometry(0.085, 0.42, 4, 10), P.pants, 0, -0.3, 0, g); mk(new THREE.BoxGeometry(0.15, 0.08, 0.26), P.shoe, 0, -0.6, 0.04, g); return g; });
+  const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper);
+  mk(new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), P.top, 0, 0.3, 0, upper);
+  const arms = [-0.27, 0.27].map((x) => { const g = new THREE.Group(); g.position.set(x, 0.52, 0); upper.add(g); mk(new THREE.CapsuleGeometry(0.06, 0.4, 4, 10), P.top, 0, -0.24, 0, g); mk(new THREE.SphereGeometry(0.06, 10, 8), P.skin, 0, -0.5, 0, g); return g; });
+  const head = new THREE.Group(); head.position.y = 0.84; upper.add(head);
+  mk(new THREE.SphereGeometry(0.17, 20, 16), P.skin, 0, 0, 0, head);
+  mk(new THREE.SphereGeometry(0.178, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), P.hair, 0, 0.025, -0.015, head).rotation.x = -0.25;
+  const held = {};
+  { // 국화 한 송이
+    const f = new THREE.Group(); f.visible = false; arms[1].add(f); f.position.set(-0.05, -0.52, 0.06);
+    mk(new THREE.CylinderGeometry(0.005, 0.005, 0.36, 5), mat('#4f7a3a', 0.8), 0, 0.12, 0, f);
+    const h = new THREE.Mesh(CHRYS_LO, mat('#f7f4ec', 0.78)); h.position.y = 0.31; h.rotation.x = -Math.PI / 2; h.scale.setScalar(1.1); f.add(h); held.flower = f;
+  }
+  { // 향 한 대
+    const st = new THREE.Group(); st.visible = false; arms[1].add(st); st.position.set(0, -0.54, 0.04);
+    mk(new THREE.CylinderGeometry(0.004, 0.004, 0.26, 5), mat('#6b4a2e', 0.8), 0, 0.1, 0, st);
+    mk(new THREE.SphereGeometry(0.008, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff7a36' }), 0, 0.23, 0, st); held.stick = st;
+  }
+  { // 꽃다발(장지)
+    const bq = new THREE.Group(); bq.visible = false; arms[1].add(bq); bq.position.set(-0.08, -0.55, 0.1); bq.rotation.x = -0.4;
+    mk(new THREE.ConeGeometry(0.09, 0.3, 10, 1, true), mat('#efe9dc', 0.8), 0, 0.02, 0, bq).rotation.x = Math.PI;
+    const hm = new THREE.InstancedMesh(CHRYS_LO, mat('#ffffff', 0.78), 7), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), cl = new THREE.Color();
+    for (let i = 0; i < 7; i++) { const a = i * 0.9; q4.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, a)); m4.compose(new THREE.Vector3(Math.cos(a) * 0.05 * (i ? 1 : 0), 0.2, Math.sin(a) * 0.05 * (i ? 1 : 0)), q4, new THREE.Vector3(0.9, 0.9, 0.9)); hm.setMatrixAt(i, m4); hm.setColorAt(i, cl.set(['#f7f4ec', '#f3d9e0', '#fff1c9'][i % 3])); }
+    bq.add(hm); held.bouquet = bq;
+  }
+  root.scale.setScalar(0.96);
+  scene.add(root);
+  const gy = cfg.groundY || (() => 0);
+  const v3 = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], 0, a[1]));
+  const home = v3(cfg.home), enter = cfg.enter ? v3(cfg.enter) : home.clone();
+  root.position.copy(enter); root.rotation.y = cfg.enter ? cfg.enter[2] : cfg.home[2];
+  const A = {
+    root, busy: false, q: [], walkT: 0, home,
+    walk: (v) => ({ walk: v3(v) }), face: (y) => ({ face: y }), pose: (name, dur) => ({ pose: name, dur, t: 0 }), call: (fn) => ({ call: fn }),
+    hold(kind) { for (const k in held) held[k].visible = k === kind; },
+    holding() { for (const k in held) if (held[k].visible) return k; return null; },
+    // busy=true면 끝난 뒤 제자리로 돌아간다
+    run(Q, back) { A.busy = true; A.q = Q.concat(back ? [A.call(() => { A.busy = false; }), A.walk(home), A.face(cfg.home[2])] : [A.call(() => { A.busy = false; })]); },
+    goto(v) { if (A.busy) return; A.q = [A.walk(v)]; },
+    step(t, dt) {
+      let moving = false, pose = null;
+      while (A.q.length) {
+        const job = A.q[0];
+        if (job.call) { A.q.shift(); job.call(); continue; }
+        if (job.face !== undefined) {
+          let df = job.face - root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
+          if (Math.abs(df) < 0.04 || reduceMotion) { root.rotation.y = job.face; A.q.shift(); continue; }
+          root.rotation.y += df * Math.min(1, dt * 7); break;
+        }
+        if (job.walk) {
+          const d = job.walk.clone().sub(root.position); d.y = 0; const L = d.length();
+          if (L < 0.05) { A.q.shift(); continue; }
+          moving = true;
+          root.position.addScaledVector(d.normalize(), Math.min(L, (reduceMotion ? 50 : 1.35) * dt));
+          let df = Math.atan2(d.x, d.z) - root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
+          root.rotation.y += df * Math.min(1, dt * 8); break;
+        }
+        if (job.pose) { job.t += dt; pose = job; if (job.t >= job.dur) { A.q.shift(); pose = null; continue; } break; }
+        A.q.shift();
+      }
+      root.position.y = gy(root.position.x, root.position.z);
+      A.walkT += moving ? dt * 7.5 : 0;
+      const sw = moving && !reduceMotion ? Math.sin(A.walkT) * 0.45 : 0;
+      legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
+      let la = -sw * 0.7, ra = sw * 0.7, bend = 0, nod = 0;
+      const h = A.holding();
+      if (h) ra = -0.9; // 꽃·향을 앞에 든다
+      if (h === 'flower' || h === 'bouquet') la = -0.75;
+      if (pose) {
+        const k = Math.min(1, pose.t / pose.dur), s = Math.sin(Math.PI * k);
+        if (pose.pose === 'reach') { ra = -0.6 - s * 0.5; bend = s * 0.25; }
+        if (pose.pose === 'lay') { ra = -0.9 - s * 0.35; la = -0.75 - s * 0.3; bend = s * 0.35; }
+        if (pose.pose === 'kneel') { ra = -0.9 - s * 0.3; la = -0.75 - s * 0.3; bend = s * 0.75; } // 몸을 깊이 숙여 땅에 놓는다
+        if (pose.pose === 'lift') { ra = -0.9 - s * 0.55; la = -0.6 * s; nod = s * 0.15; }
+        if (pose.pose === 'pray') { const b = Math.min(1, k * 4, (1 - k) * 4); la = ra = -1.05 * b; bend = 0.12 * b; nod = 0.4 * b; arms[0].rotation.z = -0.45 * b; arms[1].rotation.z = 0.45 * b; } // 두 손을 모으고 고개 숙여 기도
+        else { arms[0].rotation.z = 0; arms[1].rotation.z = 0; }
+        if (pose.pose === 'bow') { const b = Math.sin(Math.PI * Math.min(1, k * 1.1)); bend = b * 0.55; nod = b * 0.25; la = ra = b * 0.12; } // 고개 숙여 묵념
+      }
+      arms[0].rotation.x = la; arms[1].rotation.x = ra;
+      upper.rotation.x = bend; head.rotation.x = nod;
+      upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(A.walkT)) * 0.025 : Math.sin(t * 1.4) * 0.005);
+    }
+  };
+  A.q = [A.walk(home), A.face(cfg.home[2])];
+  return A;
+}
+
 function buildAltar() {
   const scene = new THREE.Scene();
   const bg = new THREE.Color('#0c0b0a');
@@ -818,21 +916,34 @@ function buildAltar() {
   runner.receiveShadow = true;
   scene.add(runner);
 
-  /* ---------- 조문 공간: 분향대 앞으로 실제 분향소처럼 방을 채운다 ----------
-     조문객 의자 두 줄(가운데 통로), 입구 쪽 방명록 탁자와 부의함, 입구 벽과 두 짝 문, 벽등과 천장등. */
+  /* ---------- 조문 공간: 우리나라 빈소의 분향실처럼 ----------
+     가운데는 절하는 자리로 비워 두고(의자는 접객실에 두므로 여기엔 없다), 입구 쪽에 헌화용 국화 바구니와
+     방명록 탁자·부의함, 입구 벽과 두 짝 문, 벽등과 천장등. */
   {
     const wood = new THREE.MeshStandardMaterial({ color: '#4a3324', roughness: 0.55 });
     const fabric = new THREE.MeshStandardMaterial({ color: '#4a5066', roughness: 0.95 });
     const metal = new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.35, metalness: 0.7 });
     const box = (w, h, d, m, x, y, z, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; par.add(o); return o; };
-    function chair(x, z) {
-      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-      box(0.46, 0.07, 0.44, fabric, 0, 0.45, 0, g);            // 방석
-      box(0.46, 0.5, 0.06, fabric, 0, 0.78, 0.2, g).rotation.x = 0.08; // 등받이(분향대를 바라봄)
-      box(0.5, 0.04, 0.48, wood, 0, 0.405, 0, g);
-      for (const [lx, lz] of [[-0.21, -0.19], [0.21, -0.19], [-0.21, 0.19], [0.21, 0.19]]) box(0.035, 0.4, 0.035, metal, lx, 0.2, lz, g);
+    // 헌화대: 흰 천을 덮은 작은 탁자 위 바구니에 줄기 긴 흰 국화(조문객이 한 송이씩 들고 가 올린다)
+    {
+      const g = new THREE.Group(); g.position.set(-3.0, 0, 4.9); g.rotation.y = Math.PI / 2; scene.add(g);
+      box(0.9, 0.72, 0.5, new THREE.MeshStandardMaterial({ color: '#f2efe8', roughness: 0.9 }), 0, 0.36, 0, g);
+      const bas = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.16, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#d9cdb4', roughness: 0.9, side: THREE.DoubleSide }));
+      bas.position.y = 0.8; bas.castShadow = true; g.add(bas);
+      const rr = rng(77), n = 34, mumM = new THREE.MeshStandardMaterial({ roughness: 0.78 }), stemM = new THREE.MeshStandardMaterial({ color: '#4f7a3a', roughness: 0.8 });
+      const heads = new THREE.InstancedMesh(CHRYS_LO, mumM, n), stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.42, 5), stemM, n);
+      const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), col = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        // 꽃은 바구니 한쪽에 머리를 모으고 줄기는 반대쪽으로 비스듬히 눕는다
+        const off = (rr() - 0.5) * 0.36, hz = (rr() - 0.5) * 0.2, lean = 1.15 + rr() * 0.25;
+        const hx = 0.18 + rr() * 0.06, hy = 0.9 + rr() * 0.05;
+        q4.setFromEuler(new THREE.Euler(0, 0, lean)); m4.compose(new THREE.Vector3(hx - 0.19, hy - 0.02, off * 0.6 + hz * 0.3), q4, new THREE.Vector3(1, 1, 1)); stems.setMatrixAt(i, m4);
+        q4.setFromEuler(new THREE.Euler(-Math.PI / 2 + (rr() - 0.5) * 0.6, rr() * 6.28, 0)); const sc = 0.7 + rr() * 0.15;
+        m4.compose(new THREE.Vector3(hx, hy + 0.04, off * 0.6 + hz * 0.3), q4, new THREE.Vector3(sc, sc, sc)); heads.setMatrixAt(i, m4);
+        col.set(pick(CHRYS_PALETTES.white, rr)); heads.setColorAt(i, col);
+      }
+      heads.castShadow = true; g.add(stems, heads);
     }
-    for (const side of [-1, 1]) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) chair(side * (1.35 + c * 0.6), 4.3 + r * 0.95);
     // 방명록 탁자: 흰 천을 덮은 긴 탁자 위에 펼친 방명록, 붓펜, 부의함
     {
       const g = new THREE.Group(); g.position.set(-3.35, 0, 6.9); g.rotation.y = Math.PI / 2; scene.add(g);
@@ -2300,6 +2411,7 @@ function buildAltar() {
   };
 
   function update(t, dt) {
+    avatarStep(t, dt);
     fadeOccluders(dt);
     for (let i = riteAnims.length - 1; i >= 0; i--) {
       const a = riteAnims[i], el = performance.now() / 1000 - a.at;
@@ -2335,6 +2447,24 @@ function buildAltar() {
     });
   }
 
+
+  /* ---------- 나(조문객): 광장에서 쓰는 그 사람 모습이 입구 쪽에 서 있다가 분향·헌화·묵념을 직접 한다 ---------- */
+  const AV = makeVisitor(scene, { enter: [-0.4, 7.6, Math.PI], home: [-0.5, 3.4, Math.PI + 0.12] });
+  const FRONT = new THREE.Vector3(0, 0, 1.62), BACK = new THREE.Vector3(0, 0, 2.25), BASKET = new THREE.Vector3(-2.35, 0, 4.9);
+  function avatarDo(kind, onDone) {
+    if (AV.busy) { onDone(); return; } // 하던 동작이 있으면 기다리게 하지 않고 바로 반영
+    const Q = [];
+    if (kind === 'flower') Q.push(AV.walk(BASKET), AV.face(-Math.PI / 2), AV.pose('reach', 0.9), AV.call(() => AV.hold('flower')), AV.pose('hold', 0.1));
+    if (kind === 'incense' && S.religion === 'ki') { // 기독교: 향 대신 제단 앞에서 두 손 모아 기도
+      AV.run([AV.walk(BACK), AV.face(Math.PI), AV.pose('pray', 4), AV.call(onDone)], true); return;
+    }
+    if (kind === 'incense') Q.push(AV.call(() => AV.hold('stick')));
+    if (kind !== 'bow') Q.push(AV.walk(FRONT), AV.face(Math.PI), AV.pose(kind === 'flower' ? 'lay' : 'lift', 1.4), AV.call(() => { AV.hold(null); onDone(); }), AV.walk(BACK), AV.face(Math.PI));
+    else Q.push(AV.walk(BACK), AV.face(Math.PI), AV.call(onDone));
+    Q.push(AV.pose('bow', 3.2));
+    AV.run(Q, true);
+  }
+  const avatarStep = (t, dt) => AV.step(t, dt);
   const api = {
     scene: scene,
     get exposure() { return exposure; },
@@ -2342,7 +2472,7 @@ function buildAltar() {
     paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
-    burn: burn, offer: offer, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
+    burn: burn, offer: offer, avatarDo: avatarDo, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
   };
   paintFlowers(); applyFrame(); applyBackdrop(); applyTheme(); applyReligion(); applyCandles(); applyAdeco();
   return api;
@@ -4300,7 +4430,36 @@ function buildGrave() {
     if (scenes && scenes.active === api) renderer.toneMappingExposure = exposure;
   }
 
-  function update(t) {
+  /* ---------- 나(조문객): 장지 앞에 서 있다가 땅을 누르면 그리로 걸어가고, 꽃다발을 직접 놓고 묵념한다 ---------- */
+  const AVG = makeVisitor(scene, { home: [1.1, 3.4, Math.PI + 0.3], enter: [2.6, 7.5, Math.PI + 0.3], groundY: (x, z) => H(x, z) });
+  const GC = new THREE.Vector3(0, 0, -0.3), GR = 1.7; // 묘 한가운데와 둘레(이 안으로는 걸어 들어가지 않는다)
+  function graveRoute(to) {
+    const from = AVG.root.position.clone(); from.y = 0; to = to.clone(); to.y = 0;
+    const off = to.clone().sub(GC); if (off.length() < GR) to.copy(GC).add(off.setLength(GR + 0.2)); // 묘 안을 누르면 바로 앞까지
+    const ab = to.clone().sub(from), L2 = ab.lengthSq() || 1, u = Math.max(0, Math.min(1, GC.clone().sub(from).dot(ab) / L2));
+    const near = from.clone().addScaledVector(ab, u), d = near.clone().sub(GC);
+    const pts = [];
+    if (d.length() < GR && u > 0 && u < 1) { if (d.length() < 0.01) d.set(1, 0, 0); pts.push(GC.clone().add(d.setLength(GR + 0.45))); } // 묘를 돌아서 간다
+    pts.push(to);
+    return pts;
+  }
+  function walkTo(p) {
+    if (AVG.busy) return;
+    if (p.distanceTo(GC) > 14) p = GC.clone().add(p.clone().sub(GC).setLength(14));
+    AVG.q = graveRoute(p).map((v) => AVG.walk(v));
+  }
+  function visit(kind, onDone) {
+    if (AVG.busy) { onDone(); return; }
+    const sp = bouquetSpot(Math.min(5, bouquets.length)).p.clone(); plot.localToWorld(sp);
+    const stand = new THREE.Vector3(sp.x * 0.4, 0, sp.z + 0.75);
+    const Q = graveRoute(stand).map((v) => AVG.walk(v));
+    if (kind === 'bouquet') { Q.unshift(AVG.call(() => AVG.hold('bouquet'))); Q.push(AVG.face(Math.PI), AVG.pose('kneel', 1.5), AVG.call(() => { AVG.hold(null); onDone(); }), AVG.walk(new THREE.Vector3(stand.x, 0, stand.z + 0.45))); }
+    else Q.push(AVG.walk(new THREE.Vector3(stand.x, 0, stand.z + 0.45)), AVG.call(onDone));
+    Q.push(AVG.face(Math.PI), AVG.pose('bow', 3.2));
+    AVG.run(Q, false);
+  }
+  function update(t, dt) {
+    AVG.step(t, dt || 0.016);
     if (!reduceMotion) ornaments.children.forEach((o) => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * 0.05; });
     if (S.time === 'night' || S.time === 'dusk') {
       const f = 1 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.1) * 0.04;
@@ -4390,7 +4549,7 @@ function buildGrave() {
     get exposure() { return exposure; },
     groundAt: groundAt,
     cam: { pos: new THREE.Vector3(6.0, 1.7, 9.0), target: new THREE.Vector3(0, 1.2, 0), limits: { minAz: -Infinity, maxAz: Infinity, minPol: 0.3, maxPol: 1.62, minD: 1.4, maxD: 28 }, pan: { x: 3.5, yMin: 0.3, yMax: 3.5, zMin: -3.5, zMax: 3.5 }, floor: 0.45, auto: true },
-    applyForm: applyForm, applyPlace: applyPlace, applyDeco: applyDeco, frameGrave: frameGrave, showTree: showTree, refreshPhotos: refreshPhotos, pickables: () => [ornaments, stand], paintStones: paintStones, applyTime: applyTime, offer: offer, update: update
+    applyForm: applyForm, applyPlace: applyPlace, applyDeco: applyDeco, frameGrave: frameGrave, showTree: showTree, refreshPhotos: refreshPhotos, pickables: () => [ornaments, stand], paintStones: paintStones, applyTime: applyTime, offer: offer, update: update, visit: visit, walkTo: walkTo, walkGround: ground
   };
   paintStones(); applyPlace(); applyForm(); applyTime();
   return api;
@@ -5348,14 +5507,19 @@ const LIVE = (() => {
   };
 })();
 $('#act-incense').addEventListener('click', () => {
-  const ok = scenes.altar.burn();
+  // 기록은 누르는 즉시, 향이 피어오르는 모습은 내가 제단 앞에 가서 올리는 순간
   S.incense++; tributeTap('incense'); LIVE.act('incense');
   updateCount();
-  if (ok) toast('향을 올렸습니다. 삼가 고인의 명복을 빕니다.');
+  scenes.altar.avatarDo('incense', () => { if (scenes.altar.burn()) toast('향을 올렸습니다. 삼가 고인의 명복을 빕니다.'); });
 });
 $('#act-flower').addEventListener('click', () => {
-  if (scenes.altar.offer()) { S.flowers++; tributeTap('flower'); LIVE.act('flower'); updateCount(); toast('꽃 한 송이를 올렸습니다.'); }
-  else toast('제단에 꽃이 가득 찼습니다.');
+  scenes.altar.avatarDo('flower', () => {
+    if (scenes.altar.offer()) { S.flowers++; tributeTap('flower'); LIVE.act('flower'); updateCount(); toast('꽃 한 송이를 올렸습니다.'); }
+    else toast('제단에 꽃이 가득 찼습니다.');
+  });
+});
+$('#act-bow').addEventListener('click', () => {
+  scenes.altar.avatarDo('bow', () => toast('고개 숙여 묵념합니다.'));
 });
 $('#act-candle').addEventListener('click', (e) => {
   S.candles = !S.candles;
@@ -5363,10 +5527,11 @@ $('#act-candle').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(S.candles));
   e.currentTarget.textContent = S.candles ? '촛불' : '촛불 켜기';
 });
-$('#act-bouquet').addEventListener('click', () => {
+$('#act-gbow').addEventListener('click', () => { controls.autoRotate = false; scenes.grave.visit('bow', () => toast('고개 숙여 묵념합니다.')); });
+$('#act-bouquet').addEventListener('click', () => { controls.autoRotate = false; scenes.grave.visit('bouquet', () => {
   if (scenes.grave.offer(S.bkind)) { S.bouquets++; S.bqs = (S.bqs || []).concat(S.bkind).slice(-6); updateCount(); toast(BQ_NAMES[S.bkind] + ' 꽃다발을 놓았습니다.'); }
   else toast('꽃다발은 6개까지 놓을 수 있습니다.');
-});
+}); });
 $('#act-reset').addEventListener('click', () => useCamera(scenes.grave));
 function zoomBy(f) {
   const L = scenes.active.cam.limits;
@@ -5594,7 +5759,10 @@ document.addEventListener('keydown', (e) => {
     nd.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(nd, camera);
     const hit = ray.intersectObjects(sc.pickables(), true).find((h) => h.object.userData.item);
-    if (!hit) return;
+    if (!hit) { // 사진이 아닌 땅을 누르면 내가 그리로 걸어간다
+      if (sc.walkTo && sc.walkGround) { const g = ray.intersectObject(sc.walkGround, false)[0]; if (g) { controls.autoRotate = false; sc.walkTo(g.point.clone()); } }
+      return;
+    }
     const it = hit.object.userData.item;
     G.list = G.items.filter((i) => i.type === 'image');
     const i = G.list.indexOf(it);
