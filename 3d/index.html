@@ -170,7 +170,9 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .n-list .n-rep{margin-left:auto;border:0;background:none;color:var(--sub);font:12.5px var(--sans);cursor:pointer;padding:4px}
 .n-list .n-del + .n-rep{margin-left:0}
 .n-empty{color:var(--sub);font-size:13.5px}
-.v-del{margin-left:auto;margin-right:8px;height:34px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:600 13px var(--sans);cursor:pointer}
+.v-del{flex:none;white-space:nowrap;margin-left:auto;margin-right:8px;height:34px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:600 13px var(--sans);cursor:pointer}
+.v-del+.v-del{margin-left:0}
+@media (max-width:400px){.v-top{gap:8px}.v-top span{min-width:84px;font-size:13px}.v-del{padding:0 9px;font-size:12px;margin-right:4px}}
 @media (min-width:700px){ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px} }
 .tile{position:relative;aspect-ratio:1;max-width:100%;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--raise);cursor:pointer;display:block}
 .tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
@@ -182,7 +184,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .v-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 .v-top span{font-size:14px;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v-top button,.v-nav button{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:500 24px var(--sans);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.v-top button:not(.v-del),.v-nav button{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:500 24px var(--sans);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .v-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 .v-stage img,.v-stage video{max-width:100%;max-height:100%;border-radius:8px;background:#000}
 .v-nav{display:flex;align-items:center;justify-content:center;gap:20px;padding-top:10px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
@@ -5703,7 +5705,8 @@ function showItem() {
     : it.type === 'image'
     ? '<img src="' + it.src + '" alt="' + cap + '">'
     : '<video src="' + it.src + '" controls autoplay playsinline></video>';
-  $('#v-cap').textContent = it.cap + (it.ex ? ' · 예시' : '');
+  const capTxt = /^\d{12,13}$/.test(it.cap) ? (() => { const d = new Date(+it.cap); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); })() : it.cap; // 파일 이름이 숫자뿐이면 날짜로 보여 준다
+  $('#v-cap').textContent = capTxt + (it.ex ? ' · 예시' : '');
   $('#v-del').hidden = !!it.ex || !!it.yt || S.public || !!S.web || (window.CLOUD && !window.CLOUD.member); $('#v-del').textContent = '내리기'; $('#v-del').dataset.armed = '';
   const pubOk = APP && !it.ex && it.file && window.CLOUD && window.CLOUD.member;
   $('#v-pub').hidden = !pubOk;
