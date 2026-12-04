@@ -733,14 +733,14 @@ function makeVisitor(scene, cfg) {
         if (job.call) { A.q.shift(); job.call(); continue; }
         if (job.face !== undefined) {
           let df = job.face - root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
-          if (Math.abs(df) < 0.04 || reduceMotion) { root.rotation.y = job.face; A.q.shift(); continue; }
+          if (Math.abs(df) < 0.04) { root.rotation.y = job.face; A.q.shift(); continue; }
           root.rotation.y += df * Math.min(1, dt * 7); break;
         }
         if (job.walk) {
           const d = job.walk.clone().sub(root.position); d.y = 0; const L = d.length();
           if (L < 0.05) { A.q.shift(); continue; }
           moving = true;
-          root.position.addScaledVector(d.normalize(), Math.min(L, (reduceMotion ? 50 : (cfg.speed || 1.35)) * dt));
+          root.position.addScaledVector(d.normalize(), Math.min(L, (cfg.speed || 1.35) * dt));
           let df = Math.atan2(d.x, d.z) - root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df));
           root.rotation.y += df * Math.min(1, dt * 8); break;
         }
@@ -749,7 +749,7 @@ function makeVisitor(scene, cfg) {
       }
       root.position.y = gy(root.position.x, root.position.z);
       A.walkT += moving ? dt * 7.5 * Math.sqrt((cfg.speed || 1.35) / 1.35) : 0; // 느리게 걸으면 발걸음도 느리게
-      const sw = moving && !reduceMotion ? Math.sin(A.walkT) * 0.45 : 0;
+      const sw = moving ? Math.sin(A.walkT) * 0.45 : 0;
       legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
       let la = -sw * 0.7, ra = sw * 0.7, bend = 0, nod = 0;
       const h = A.holding();

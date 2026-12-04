@@ -760,7 +760,7 @@ function walk(p, dt, t) {
     }
   }
   p.root.position.y = hillY(p.root.position.x, p.root.position.z);
-  const sw = moving && !reduceMotion ? Math.sin(t * 10 + p.phase) * 0.55 : 0;
+  const sw = moving ? Math.sin(t * 10 + p.phase) * 0.55 : 0;
   p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
   p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
   p.upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(t * 10 + p.phase)) * 0.035 : Math.sin(t * 1.4 + p.phase) * 0.006);
