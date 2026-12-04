@@ -471,7 +471,10 @@ const WEB_MEDIA = [];
   const wc = (new URLSearchParams(location.search).get('web') || '').toUpperCase();
   if (/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(wc)) {
     try {
-      const v = await (await fetch(WEB_API + '?c=' + wc + '&scene=1', { cache: 'no-store' })).json();
+      // 비공개(가족만) 추모관: 홈페이지에 로그인한 가족이면 그 로그인으로 꾸밈과 사진을 받아 온다(없으면 예시 화면이 나왔음, 12/4)
+      let auth = {};
+      try { const g = window.parent !== window && window.parent.GG; const u = g ? await g.user() : null; if (u && !u.isAnonymous) auth = { authorization: 'Bearer ' + (await u.getIdToken()) }; } catch (e) {}
+      const v = await (await fetch(WEB_API + '?c=' + wc + '&scene=1', { cache: 'no-store', headers: auth })).json();
       if (v && v.open) {
         const sc = v.scene || {};
         const dt = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[1]}. ${+m[2]}. ${+m[3]}` : (d || ''); };
@@ -483,8 +486,10 @@ const WEB_MEDIA = [];
         S.incense = (v.tribute || {}).incense | 0; S.flowers = (v.tribute || {}).flower | 0;
         S.web = wc; S.webPhrase = v.phrase || ''; S.webWreaths = Array.isArray(v.wreaths) ? v.wreaths : null;
         document.documentElement.classList.add('web-view');
-        if (sc.portrait) WEB_MEDIA.push({ purpose: 'portrait', type: 'image', url: WEB_API + '?c=' + wc + '&img=p', file: '' });
-        (sc.gallery || []).forEach((id) => WEB_MEDIA.push({ purpose: 'gallery', type: 'image', url: WEB_API + '?c=' + wc + '&img=' + id, file: 'w' + id, public: true }));
+        // 가족만 보는 추모관의 사진은 로그인 정보를 붙여 받아 와서 쓴다
+        const img = async (u) => { if (!auth.authorization) return u; try { const r = await fetch(u, { headers: auth }); return r.ok ? URL.createObjectURL(await r.blob()) : u; } catch (e) { return u; } };
+        if (sc.portrait) WEB_MEDIA.push({ purpose: 'portrait', type: 'image', url: await img(WEB_API + '?c=' + wc + '&img=p'), file: '' });
+        for (const id of sc.gallery || []) WEB_MEDIA.push({ purpose: 'gallery', type: 'image', url: await img(WEB_API + '?c=' + wc + '&img=' + id), file: 'w' + id, public: true });
       }
     } catch (e) {}
   }
