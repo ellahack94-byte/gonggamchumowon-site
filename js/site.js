@@ -120,7 +120,7 @@ window.figBrowser = (box, figs, card, opts) => {
 (() => {
   try {
     const f = new URLSearchParams(location.search).get('from');
-    if (!['bugo', 'memo', 'qr'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
+    if (!['bugo', 'memo', 'qr', 'blog', 'nad'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
     sessionStorage.setItem('ref-' + f, '1');
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
   } catch (e) {}
