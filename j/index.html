@@ -64,6 +64,14 @@ p{margin:0;font-size:16.5px;line-height:1.7;color:var(--sub)}
   document.getElementById('store').href = play;
   if (android) {
     document.getElementById('open').href = 'intent://join?c=' + c + '&t=' + t + '#Intent;scheme=chumowon;package=com.chumowon.app;S.browser_fallback_url=' + encodeURIComponent(play) + ';end';
+  } else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    var appstore = 'https://apps.apple.com/kr/app/id6843130282';
+    document.getElementById('store').href = appstore;
+    document.getElementById('open').href = 'chumowon://join?c=' + c + '&t=' + t;
+    document.getElementById('open').addEventListener('click', function () {
+      // 앱이 없으면 잠시 뒤 앱스토어로 보낸다(설치 뒤 이 링크를 다시 누르면 가족으로 들어가요)
+      setTimeout(function () { if (!document.hidden) location.href = appstore; }, 1600);
+    });
   } else {
     document.getElementById('open').href = play;
     document.getElementById('other').hidden = false;
