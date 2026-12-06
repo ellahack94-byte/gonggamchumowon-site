@@ -191,6 +191,8 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .zoom{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 116px);display:flex;flex-direction:column;gap:8px}
 .zoom button{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(22,20,18,.82);color:var(--ink);font:500 22px var(--sans);display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 24px;color:var(--sub);font-size:15px;line-height:1.7}
+.zoom button.sit{font:700 13px var(--sans)}
+.zoom button.sit[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .actions .rite-btn{background:transparent;border-color:var(--gold);color:var(--gold)}
 #actions-altar{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -401,6 +403,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
     <button id="zoom-out" aria-label="축소">−</button>
     <button id="rot-l" aria-label="왼쪽으로 돌려 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
     <button id="rot-r" aria-label="오른쪽으로 돌려 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
+    <button id="act-sit" class="sit" aria-pressed="false" aria-label="캐릭터 앉기">앉기</button>
     <button id="zoom-fit" aria-label="전체 보기">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     </button>
@@ -721,16 +724,20 @@ function makeVisitor(scene, cfg) {
   const home = v3(cfg.home), enter = cfg.enter ? v3(cfg.enter) : home.clone();
   root.position.copy(enter); root.rotation.y = cfg.enter ? cfg.enter[2] : cfg.home[2];
   const A = {
-    root, busy: false, q: [], walkT: 0, home,
+    root, busy: false, q: [], walkT: 0, home, homeFace: cfg.home[2], sitSpot: cfg.sitSpot ? v3(cfg.sitSpot) : null, sitFace: cfg.sitSpot ? cfg.sitSpot[2] : 0, sit: false, sitK: 0, onSit: null,
+    // 앉기: 선 자리에서 땅에 앉는다. 다른 동작을 시키면 먼저 일어선다
+    setSit(on) { A.sit = !!on; if (on) A.q = A.q.filter((j) => j.face !== undefined || j.call); if (A.onSit) A.onSit(A.sit); },
     walk: (v) => ({ walk: v3(v) }), face: (y) => ({ face: y }), pose: (name, dur) => ({ pose: name, dur, t: 0 }), call: (fn) => ({ call: fn }),
     hold(kind) { for (const k in held) held[k].visible = k === kind; },
     holding() { for (const k in held) if (held[k].visible) return k; return null; },
     // busy=true면 끝난 뒤 제자리로 돌아간다
-    run(Q, back) { A.busy = true; A.q = Q.concat(back ? [A.call(() => { A.busy = false; }), A.walk(home), A.face(cfg.home[2])] : [A.call(() => { A.busy = false; })]); },
-    goto(v) { if (A.busy) return; A.q = [A.walk(v)]; },
+    run(Q, back) { if (A.sit) A.setSit(false); A.busy = true; A.q = Q.concat(back ? [A.call(() => { A.busy = false; }), A.walk(home), A.face(cfg.home[2])] : [A.call(() => { A.busy = false; })]); },
+    goto(v) { if (A.busy) return; if (A.sit) A.setSit(false); A.q = [A.walk(v)]; },
     step(t, dt) {
       let moving = false, pose = null;
-      while (A.q.length) {
+      A.sitK += ((A.sit ? 1 : 0) - A.sitK) * Math.min(1, dt * 3.2); // 천천히 앉고 일어선다
+      if (A.sitK < 0.002) A.sitK = 0;
+      while (A.q.length && !(A.sitK > 0.06 && A.q[0].walk)) { // 앉은 채로는 걷지 않는다(일어선 뒤 걷는다)
         const job = A.q[0];
         if (job.call) { A.q.shift(); job.call(); continue; }
         if (job.face !== undefined) {
@@ -749,7 +756,8 @@ function makeVisitor(scene, cfg) {
         if (job.pose) { job.t += dt; pose = job; if (job.t >= job.dur) { A.q.shift(); pose = null; continue; } break; }
         A.q.shift();
       }
-      root.position.y = gy(root.position.x, root.position.z);
+      const sk = A.sitK, ease = sk * sk * (3 - 2 * sk);
+      root.position.y = gy(root.position.x, root.position.z) - 0.5 * ease;
       A.walkT += moving ? dt * 7.5 * Math.sqrt((cfg.speed || 1.35) / 1.35) : 0; // 느리게 걸으면 발걸음도 느리게
       const sw = moving ? Math.sin(A.walkT) * 0.45 : 0;
       legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
@@ -767,6 +775,12 @@ function makeVisitor(scene, cfg) {
         else { arms[0].rotation.z = 0; arms[1].rotation.z = 0; }
         if (pose.pose === 'bow') { const b = Math.sin(Math.PI * Math.min(1, k * 1.1)); bend = b * 0.55; nod = b * 0.25; la = ra = b * 0.12; } // 고개 숙여 묵념
       }
+      if (ease > 0) { // 다리를 앞으로 뻗고 앉아 두 손을 무릎에 얹는다
+        legs[0].rotation.x = legs[0].rotation.x * (1 - ease) - 1.45 * ease; legs[1].rotation.x = legs[1].rotation.x * (1 - ease) - 1.45 * ease;
+        legs[0].rotation.z = -0.12 * ease; legs[1].rotation.z = 0.12 * ease;
+        la = la * (1 - ease) - 0.62 * ease; ra = ra * (1 - ease) - 0.62 * ease;
+        bend = bend + 0.14 * ease; nod = nod + 0.12 * ease;
+      } else { legs[0].rotation.z = 0; legs[1].rotation.z = 0; }
       arms[0].rotation.x = la; arms[1].rotation.x = ra;
       upper.rotation.x = bend; head.rotation.x = nod;
       upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(A.walkT)) * 0.025 : Math.sin(t * 1.4) * 0.005);
@@ -2460,7 +2474,7 @@ function buildAltar() {
 
 
   /* ---------- 나(조문객): 광장에서 쓰는 그 사람 모습이 입구 쪽에 서 있다가 분향·헌화·묵념을 직접 한다 ---------- */
-  const AV = makeVisitor(scene, { enter: [-0.4, 7.6, Math.PI], home: [-0.5, 3.4, Math.PI + 0.12] });
+  const AV = makeVisitor(scene, { enter: [-0.4, 7.6, Math.PI], home: [-0.5, 3.4, Math.PI + 0.12], sitSpot: [1.05, 2.0, Math.PI - 0.22] }); // 앉기: 제단 앞 오른쪽에 비껴 앉는다(가운데 제단을 가리지 않게)(입구 자리는 화면 밖)
   const FRONT = new THREE.Vector3(0, 0, 1.62), BACK = new THREE.Vector3(0, 0, 2.25), BASKET = new THREE.Vector3(-2.35, 0, 4.9);
   function avatarDo(kind, onDone) {
     if (AV.busy) { onDone(); return; } // 하던 동작이 있으면 기다리게 하지 않고 바로 반영
@@ -2483,7 +2497,7 @@ function buildAltar() {
     paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
-    burn: burn, offer: offer, avatarDo: avatarDo, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
+    burn: burn, offer: offer, avatarDo: avatarDo, avatar: AV, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
   };
   paintFlowers(); applyFrame(); applyBackdrop(); applyTheme(); applyReligion(); applyCandles(); applyAdeco();
   return api;
@@ -4540,6 +4554,7 @@ function buildGrave() {
   }
   function walkTo(p) {
     if (AVG.busy) return;
+    if (AVG.sit) AVG.setSit(false); // 앉아 있으면 일어서서 걷는다
     if (p.distanceTo(GC) > 14) p = GC.clone().add(p.clone().sub(GC).setLength(14));
     AVG.q = graveRoute(p).map((v) => AVG.walk(v));
   }
@@ -4648,7 +4663,7 @@ function buildGrave() {
     /* 휴대폰이 버거워하면 해상도(선명도)를 깎기 전에 풀 포기 수부터 줄인다. level 1: 70%, 2: 45% */
     lighten(level) { blades.count = Math.floor(NB * (level >= 2 ? 0.45 : 0.7)); },
     cam: { pos: new THREE.Vector3(6.0, 1.7, 9.0), target: new THREE.Vector3(0, 1.2, 0), limits: { minAz: -Infinity, maxAz: Infinity, minPol: 0.3, maxPol: 1.62, minD: 1.4, maxD: 28 }, pan: { x: 3.5, yMin: 0.3, yMax: 3.5, zMin: -3.5, zMax: 3.5 }, floor: 0.45, auto: true },
-    applyForm: applyForm, applyPlace: applyPlace, applyDeco: applyDeco, frameGrave: frameGrave, showTree: showTree, refreshPhotos: refreshPhotos, pickables: () => [ornaments, stand], paintStones: paintStones, applyTime: applyTime, offer: offer, update: update, visit: visit, walkTo: walkTo, walkGround: ground
+    applyForm: applyForm, applyPlace: applyPlace, applyDeco: applyDeco, frameGrave: frameGrave, showTree: showTree, refreshPhotos: refreshPhotos, pickables: () => [ornaments, stand], paintStones: paintStones, applyTime: applyTime, offer: offer, update: update, visit: visit, walkTo: walkTo, avatar: AVG, walkGround: ground
   };
   paintStones(); applyPlace(); applyForm(); applyTime();
   return api;
@@ -4675,6 +4690,7 @@ function useCamera(api) {
 function setScene(name) {
   S.scene = name;
   scenes.active = scenes[name];
+  try { paintSit(); } catch (e) {}
   renderer.shadowMap.needsUpdate = true;
   if (name === 'altar') { try { scenes.altar.markGarden(); scenes.altar.updateGardenView(); } catch (_) {} }
   renderer.toneMappingExposure = scenes.active.exposure;
@@ -5655,6 +5671,21 @@ function zoomBy(f) {
 $('#zoom-in').addEventListener('click', () => zoomBy(0.78));
 $('#zoom-out').addEventListener('click', () => zoomBy(1.28));
 $('#zoom-fit').addEventListener('click', () => useCamera(scenes.active));
+/* 캐릭터 앉기: 분향소·장지에서 내 캐릭터가 그 자리에 앉아 머문다. 다시 누르거나 다른 동작을 하면 일어선다 */
+function sitAvatar() { const sc = scenes.active; return sc && sc.avatar; }
+function paintSit() { const a = sitAvatar(), on = !!(a && a.sit), b = $('#act-sit'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '서기' : '앉기'; b.setAttribute('aria-label', on ? '캐릭터 일어서기' : '캐릭터 앉기'); }
+$('#act-sit').addEventListener('click', () => {
+  const a = sitAvatar(); if (!a) return;
+  if (a.busy && !a.sit) { toast('하던 동작이 끝나면 앉을 수 있어요.'); return; }
+  a.onSit = paintSit;
+  if (!a.sit && a.sitSpot) { // 분향소: 제단 앞으로 걸어가서 앉는다
+    a.run([a.walk(a.sitSpot), a.face(a.sitFace), a.call(() => a.setSit(true))], false);
+    toast('제단 앞에 앉아 잠시 머뭅니다.'); return;
+  }
+  const on = !a.sit; a.setSit(on);
+  if (!on && a.sitSpot) a.q.push(a.walk(a.home), a.face(a.homeFace)); // 일어서면 제자리로
+  if (on) toast('그 자리에 앉아 잠시 머뭅니다.');
+});
 // 좌우로 돌려 보기(분향소는 정면 기준 좌우 약 85도까지, 장지는 한 바퀴)
 function rotateBy(rad) {
   controls.autoRotate = false;
