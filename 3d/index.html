@@ -2067,7 +2067,7 @@ function buildAltar() {
     g.add(holder, wax, flame, glow, light);
     g.position.set(x, 0.8, 0.02);
     scene.add(g);
-    candles.push({ flame: flame, glow: glow, light: light, phase: x * 3 });
+    candles.push({ g: g, flame: flame, glow: glow, light: light, phase: x * 3 });
   }
 
   /* 위패 */
@@ -2203,6 +2203,7 @@ function buildAltar() {
     bulG.add(beads, tassel);
   }
   function applyReligion() {
+    try { applyCandles(); } catch (_) {} // 종교를 바꾸면 초도 다시(개신교는 초 없음)
     const R = S.religion;
     screen.visible = S.backdrop === 'screen' && (!S.theme || S.theme === 'hall');
     cross.visible = R === 'ki';
@@ -2229,7 +2230,10 @@ function buildAltar() {
   }
   let exposure = 0.92;
   function applyCandles() {
-    candles.forEach((c) => { c.flame.visible = S.candles; c.glow.visible = S.candles; c.light.visible = S.candles; });
+    /* 개신교 분향소(추모소)에는 초를 두지 않는다(실제 개신교 빈소에는 향·초가 없다, 12/7 대표님). 천주교는 초를 켠다 */
+    const noCandle = protestant();
+    candles.forEach((c) => { c.g.visible = !noCandle; c.flame.visible = S.candles; c.glow.visible = S.candles; c.light.visible = S.candles && !noCandle; });
+    const btn = document.getElementById('act-candle'); if (btn) btn.hidden = noCandle;
   }
 
   function burn() {
@@ -5970,7 +5974,7 @@ const RITES = {
     { t: '회향', s: '마치며', d: '오늘 올린 공덕이 고인과 모든 이에게 돌아가기를 발원하며 합장합니다.' }
   ] },
   ki: { kind: '추도예배', table: 'none', steps: [
-    { t: '예배 준비', s: '촛불과 꽃', d: '영정 앞에 촛불을 밝히고 꽃 한 송이를 올립니다.', b: '촛불 밝히고 꽃 올리기', a: 'candleFlower' },
+    { t: '예배 준비', s: '꽃 올리기', d: '영정 앞에 흰 국화 한 송이를 올립니다.', b: '꽃 올리기', a: 'flowerOne' },
     { t: '묵도', s: '조용히 마음 모으기', d: '모두 고개 숙여 잠시 묵상합니다.' },
     { t: '찬송', s: '함께 부르기', d: '추도예배에서 많이 부르는 찬송은 338장 「내 주를 가까이 하게 함은」, 413장 「내 평생에 가는 길」, 305장 「나 같은 죄인 살리신」이에요. 고인이 좋아하시던 찬송이 있으면 그 곡을 불러 주세요.', b: '338장 반주 켜기', a: 'hymn' },
     { t: '기도', s: '대표 기도', d: '가족 한 사람이 고인을 기억하며 남은 가족의 위로와 평안을 구하는 기도를 드립니다.' },
@@ -5989,6 +5993,7 @@ const RITES = {
 };
 RITES.mu = RITES.yu;
 const riteState = { list: null, i: 0, done: false, dim: false };
+function protestant() { return S.religion === 'ki' && !S.catholic && !S.pet; }
 function riteKey() { return S.religion === 'ki' ? (S.catholic ? 'cat' : 'ki') : S.religion; }
 function riteLabel() { return { yu: '제사 지내기', mu: '제사 지내기', bul: '공양 올리기', ki: '추도예배 드리기', cat: '위령기도 바치기' }[riteKey()]; }
 function renderRite() {
@@ -6039,6 +6044,7 @@ function riteOffer(a) {
     case 'spoon': A.rite.pour('#e9dfb8'); A.rite.spoon(); break;
     case 'dim': setDim(true); break;
     case 'tea': A.rite.tea(); break;
+    case 'flowerOne': if (A.offer()) { S.flowers++; tributeTap('flower'); updateCount(); } break;
     case 'candle': case 'candleFlower':
       S.candles = true; A.applyCandles();
       $('#act-candle').setAttribute('aria-pressed', 'true'); $('#act-candle').textContent = '촛불';
