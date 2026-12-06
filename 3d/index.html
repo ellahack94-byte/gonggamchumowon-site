@@ -3944,7 +3944,17 @@ function buildGrave() {
       default: return h;
     }
   }
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 128), new THREE.MeshStandardMaterial({ color: '#3b6c84', roughness: 0.1, metalness: 0.35 }));
+  /* 물: 잔물결 무늬를 깔아 바다·호수로 읽히게(12/7 대표님: 섬 아래가 물인지 뚫린 건지 모르겠음). 매끈한 거울이면 흐린 하늘만 비쳐 허공처럼 보인다 */
+  const waveTex = makeTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#6f8f9e'; c.fillRect(0, 0, w, h);
+    const r = rng(91);
+    for (let i = 0; i < 520; i++) {
+      const x = r() * w, y = r() * h, l = 6 + r() * 22, a = 0.10 + r() * 0.22;
+      c.strokeStyle = r() < 0.6 ? 'rgba(235,245,250,' + a + ')' : 'rgba(30,60,80,' + a + ')';
+      c.lineWidth = 0.8 + r() * 1.4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 1.5 - r() * 2, x + l, y); c.stroke();
+    }
+  }, { repeat: [90, 90] });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 128), new THREE.MeshStandardMaterial({ map: waveTex, color: '#7fb0c6', roughness: 0.32, metalness: 0.15 }));
   water.rotation.x = -Math.PI / 2; water.receiveShadow = true; water.visible = false;
   scene.add(water);
   const sandMat = new THREE.MeshStandardMaterial({ color: '#d8c7a0', roughness: 1 });
@@ -3965,12 +3975,13 @@ function buildGrave() {
       return g;
     },
     flowers() {
-      const n = 1600, im = new THREE.InstancedMesh(CHRYS_LO, new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), n);
+      /* 꽃동산: 묘 앞(카메라 쪽)까지 꽃이 고루 퍼지게. 디딤돌 길만 비운다 */
+      const n = LOW ? 1600 : 2600, im = new THREE.InstancedMesh(CHRYS_LO, new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), n);
       const r = rng(55), mm = new THREE.Matrix4(), q = new THREE.Quaternion();
       const pal = ['#f6f1e6', '#f3d36b', '#e98fa8', '#b9a2d9', '#f7b56a', '#ffffff', '#f2c7d6'];
       for (let i = 0; i < n; i++) {
-        let x, z; do { const a = r() * 6.28, d = 3.4 + Math.pow(r(), 0.8) * 13; x = Math.cos(a) * d; z = Math.sin(a) * d; } while ((Math.abs(x) < 1.2 && z > 1.5) || inView(x, z));
-        q.setFromEuler(new THREE.Euler(-Math.PI / 2 + (r() - 0.5) * 0.7, 0, r() * 3)); const sc = 2.6 + r() * 1.6;
+        let x, z; do { const a = r() * 6.28, d = 3.4 + Math.pow(r(), 0.85) * 17; x = Math.cos(a) * d; z = Math.sin(a) * d; } while ((Math.abs(x) < 1.2 && z > 1.5) || (inView(x, z) && x * 0.554 + z * 0.832 > 8.2)); // 카메라 발치 바로 앞은 비워 렌즈 앞에서 꽃이 크게 뭉개지지 않게
+        q.setFromEuler(new THREE.Euler(-Math.PI / 2 + (r() - 0.5) * 0.7, 0, r() * 3)); const sc = (2.6 + r() * 1.6) * (inView(x, z) ? 0.5 : 1); // 카메라 앞 꽃은 작게(렌즈 앞에서 크게 뭉개지지 않게)
         mm.compose(new THREE.Vector3(x, H(x, z) + 0.14 + r() * 0.1, z), q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(pick(pal, r)));
       }
       return im;
@@ -4089,54 +4100,125 @@ function buildGrave() {
     });
     return g;
   };
-  /* 추모공원 단지: 돌 축대로 쌓은 계단식 잔디 단 위에 평장 묘가 줄지어 있고, 둥근 향나무와 철쭉이 사이사이 놓인다 */
+  /* 추모공원 단지: 다듬은 화강석 축대로 쌓은 계단식 잔디 단 위에 평장 묘가 줄지어 있고, 가운데 돌계단과 등,
+     단 뒤쪽의 회양목 생울타리, 계단 옆 둥근 향나무 기둥, 철쭉, 묘마다 꽃병이 놓인다(12/7 대표님: 디테일·그래픽을 제대로) */
   placeBuilders.park = () => {
     const g = new THREE.Group(), r = rng(808);
+    /* 축대: 줄눈이 반듯한 화강석 마름돌 쌓기 */
     const wallTex = makeTex(512, 256, (c, w, h) => {
-      const rr = rng(4); c.fillStyle = '#8f8a80'; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 26) for (let x = -20; x < w; x += 34 + rr() * 20) {
-        const ww = 28 + rr() * 24, hh = 20 + rr() * 8, v = 150 + rr() * 50 | 0;
-        c.fillStyle = 'rgb(' + v + ',' + (v - 4) + ',' + (v - 10) + ')';
-        c.beginPath(); c.ellipse(x + ww / 2 + (y / 26 % 2) * 14, y + hh / 2 + 2, ww / 2, hh / 2, (rr() - 0.5) * 0.3, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = 'rgba(60,58,52,.45)'; c.lineWidth = 2; c.stroke();
+      const rr = rng(4); c.fillStyle = '#6d6a64'; c.fillRect(0, 0, w, h);
+      const rowH = 32;
+      for (let y = 0, row = 0; y < h; y += rowH, row++) {
+        let x = -(row % 2) * 40;
+        while (x < w) {
+          const ww = 64 + rr() * 56, v = 168 + rr() * 34 | 0, warm = rr() * 8 | 0;
+          c.fillStyle = 'rgb(' + (v + warm) + ',' + (v + warm - 3) + ',' + (v - 6) + ')';
+          c.fillRect(x + 2, y + 2, ww - 4, rowH - 4);
+          for (let k = 0; k < 40; k++) { const a = rr() * 0.16; c.fillStyle = rr() < 0.5 ? 'rgba(40,38,34,' + a + ')' : 'rgba(255,255,250,' + a + ')'; c.fillRect(x + 2 + rr() * (ww - 6), y + 2 + rr() * (rowH - 6), 1 + rr() * 2, 1 + rr() * 2); }
+          c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + 2, y + 2, ww - 4, 2);
+          c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + 2, y + rowH - 4, ww - 4, 2);
+          x += ww;
+        }
       }
-    }, { repeat: [10, 1] });
-    const stone = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
-    const grassTop = new THREE.MeshStandardMaterial({ color: '#9fbf72', roughness: 0.95 });
-    const cap = new THREE.MeshStandardMaterial({ color: '#e7e3da', roughness: 0.7 });
+    }, { repeat: [9, 1.4] });
+    const stone = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+    const grassTop = new THREE.MeshStandardMaterial({ map: loadTex('assets/leafy_grass_diff.jpg', [14, 2]), normalMap: loadTex('assets/leafy_grass_nor.jpg', [14, 2], false), color: '#a8c983', roughness: 1 });
+    const capMat = new THREE.MeshStandardMaterial({ color: '#e4e0d7', roughness: 0.55 });
     const L = [];
     for (let t = 0; t < 4; t++) {
       const zf = -6.4 - t * 3.6, top = H(0, zf) + 0.6 * (t + 1);
       L.push({ zf: zf, top: top });
       const box = new THREE.Mesh(new THREE.BoxGeometry(30, top + 3, 3.6), [stone, stone, grassTop, stone, stone, stone]);
       box.position.set(0, (top - 3) / 2, zf - 1.8); box.receiveShadow = true; g.add(box);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(30, 0.08, 0.3), cap); c.position.set(0, top + 0.04, zf - 0.1); g.add(c);
+      const c = new THREE.Mesh(new THREE.BoxGeometry(30, 0.1, 0.36), capMat); c.position.set(0, top + 0.05, zf - 0.1); c.receiveShadow = true; g.add(c);
     }
+    /* 가운데 돌계단: 단마다 네 단씩, 양옆 낮은 난간석 */
+    const stepMat = new THREE.MeshStandardMaterial({ color: '#d7d3ca', roughness: 0.6 });
+    L.forEach((T, t) => {
+      const base = t === 0 ? H(0, T.zf + 1.3) : L[t - 1].top, rise = (T.top - base) / 4;
+      for (let k = 1; k <= 4; k++) {
+        const y1 = base + rise * k, zc = T.zf + (4 - k) * 0.34 + 0.17;
+        const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, y1 - base + 0.4, 0.36), stepMat);
+        st.position.set(0, (y1 + base - 0.4) / 2, zc); st.receiveShadow = true; st.castShadow = !LOW; g.add(st);
+      }
+      [-1.22, 1.22].forEach((x) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.36, 1.5), capMat);
+        rail.position.set(x, (base + T.top) / 2 + 0.18, T.zf + 0.68); rail.rotation.x = Math.atan2(T.top - base, 1.36); rail.castShadow = !LOW; g.add(rail);
+      });
+    });
+    /* 계단참 양옆 등: 검은 기둥에 따뜻한 빛 상자(밤에 은은하게) */
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.5, metalness: 0.4 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: '#f3e7cc', emissive: '#ffcf8a', emissiveIntensity: 0.35, roughness: 0.4 });
+    L.forEach((T) => [-1.6, 1.6].forEach((x) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.2, 8), poleMat); pole.position.set(x, T.top + 0.6, T.zf - 0.35); g.add(pole);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), lampMat); lamp.position.set(x, T.top + 1.3, T.zf - 0.35); g.add(lamp);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), poleMat); roof.rotation.y = Math.PI / 4; roof.position.set(x, T.top + 1.46, T.zf - 0.35); g.add(roof);
+    }));
+    /* 평장 묘: 화강석 테두리 안 잔디, 비스듬한 검은 오석 명패, 작은 받침, 꽃병 */
     const n = L.length * 2 * 11;
-    const gran = new THREE.MeshStandardMaterial({ color: '#d9d6cf', roughness: 0.5 });
+    const gran = new THREE.MeshStandardMaterial({ color: '#dedbd4', roughness: 0.45 });
     const frames = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.12, 1.35), gran, n);
-    const insets = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.13, 1.15), new THREE.MeshStandardMaterial({ color: '#8fb265', roughness: 0.95 }), n);
-    const plaques = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.26, 0.06), new THREE.MeshStandardMaterial({ color: '#202124', roughness: 0.25 }), n);
+    const insets = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.13, 1.15), new THREE.MeshStandardMaterial({ map: grassTop.map, color: '#9cc070', roughness: 0.95 }), n);
+    const plaques = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.26, 0.06), new THREE.MeshStandardMaterial({ color: '#17181b', roughness: 0.18, metalness: 0.1 }), n);
+    const lines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.17, 0.005), new THREE.MeshStandardMaterial({ color: '#c9a95c', roughness: 0.4, metalness: 0.6 }), n * 2);
     const stands = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.1, 0.3), gran, n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0)), one = new THREE.Vector3(1, 1, 1);
+    const vases = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.04, 0.2, 10), gran, n);
+    const blooms = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.09, 1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), n);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0)), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const bloomPal = ['#f4f1ea', '#f6d36a', '#e66f8f', '#b897dc', '#f39b5b', '#ffffff', '#e8484f'];
     let i = 0;
     L.forEach((T) => {
       for (const row of [0.8, 2.3]) for (let k = 0; k < 11; k++) {
         const x = -11 + k * 2.2 + (row > 1 ? 1.1 : 0), z = T.zf - row - 0.2;
-        if (Math.abs(x) < 1.6 && T === L[0]) { m.makeScale(0, 0, 0); frames.setMatrixAt(i, m); insets.setMatrixAt(i, m); plaques.setMatrixAt(i, m); stands.setMatrixAt(i, m); i++; continue; }
+        if (Math.abs(x) < 1.9) { [frames, insets, plaques, stands, vases, blooms].forEach((o) => o.setMatrixAt(i, zero)); lines.setMatrixAt(i * 2, zero); lines.setMatrixAt(i * 2 + 1, zero); i++; continue; }
         m.compose(new THREE.Vector3(x, T.top + 0.06, z - 0.2), q, one); frames.setMatrixAt(i, m);
         m.compose(new THREE.Vector3(x, T.top + 0.07, z - 0.2), q, one); insets.setMatrixAt(i, m);
         m.compose(new THREE.Vector3(x, T.top + 0.05, z + 0.62), q, one); stands.setMatrixAt(i, m);
         m.compose(new THREE.Vector3(x, T.top + 0.2, z + 0.62), tilt, one); plaques.setMatrixAt(i, m);
+        /* 명패에 새긴 금빛 글줄 두 줄 */
+        [-0.07, 0.07].forEach((dx, li) => { const v = new THREE.Vector3(dx, 0, 0.033).applyQuaternion(tilt); m.compose(new THREE.Vector3(x + v.x, T.top + 0.2 + v.y, z + 0.62 + v.z), tilt, one); lines.setMatrixAt(i * 2 + li, m); });
+        const vx = x + 0.36, vz = z + 0.62;
+        m.compose(new THREE.Vector3(vx, T.top + 0.1, vz), q, one); vases.setMatrixAt(i, m);
+        const bs = 0.8 + r() * 0.5; m.compose(new THREE.Vector3(vx, T.top + 0.24, vz), q, new THREE.Vector3(bs, bs * 0.8, bs)); blooms.setMatrixAt(i, m); blooms.setColorAt(i, new THREE.Color(pick(bloomPal, r)));
         i++;
       }
     });
-    [frames, insets, plaques, stands].forEach((o) => { o.castShadow = !LOW; o.receiveShadow = true; g.add(o); });
-    const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#4f7a3c', roughness: 0.9 }), 44);
-    const azalea = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8 }), 18);
-    for (let k = 0; k < 44; k++) { const T = L[k % L.length], x = -13 + r() * 26, z = T.zf - 0.25 - r() * 3; const s = 0.25 + r() * 0.3; m.compose(new THREE.Vector3(x, T.top + s * 0.8, z), q, new THREE.Vector3(s, s * (1.1 + r() * 0.8), s)); shrubs.setMatrixAt(k, m); }
-    for (let k = 0; k < 18; k++) { const T = L[k % L.length], x = -13 + r() * 26, z = T.zf - 0.3 - r() * 2.8; const s = 0.22 + r() * 0.15; m.compose(new THREE.Vector3(x, T.top + s * 0.7, z), q, new THREE.Vector3(s * 1.3, s, s * 1.3)); azalea.setMatrixAt(k, m); azalea.setColorAt(k, new THREE.Color(pick(['#d6337a', '#e0508e', '#c62a4a', '#f08ab6'], r))); }
-    [shrubs, azalea].forEach((o) => { o.castShadow = !LOW; o.receiveShadow = true; g.add(o); });
+    [frames, insets, plaques, stands, vases, blooms, lines].forEach((o) => { o.castShadow = !LOW && o !== lines; o.receiveShadow = true; g.add(o); });
+    /* 잎이 뭉친 덩어리: 공 표면을 고르지 않게 흔들어 매끈한 구슬처럼 보이지 않게 */
+    const leafy = (detail, amp, seed) => {
+      const geo = new THREE.IcosahedronGeometry(1, detail), pos = geo.attributes.position, rr = rng(seed), v = new THREE.Vector3(), seen = new Map();
+      for (let k = 0; k < pos.count; k++) {
+        v.fromBufferAttribute(pos, k); const key = v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3);
+        if (!seen.has(key)) seen.set(key, 1 + (rr() - 0.5) * amp);
+        v.multiplyScalar(seen.get(key)); pos.setXYZ(k, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals(); return geo;
+    };
+    const leafTex = makeTex(128, 128, (c, w, h) => { const rr = rng(12); c.fillStyle = '#5d8a45'; c.fillRect(0, 0, w, h); for (let k = 0; k < 900; k++) { const a = 0.25 + rr() * 0.4; c.fillStyle = rr() < 0.5 ? 'rgba(28,58,24,' + a + ')' : 'rgba(150,196,104,' + a + ')'; c.beginPath(); c.ellipse(rr() * w, rr() * h, 1.5 + rr() * 2.5, 1 + rr() * 1.4, rr() * 3, 0, 6.3); c.fill(); } }, { repeat: [2, 2] });
+    /* 회양목 생울타리: 단 뒤쪽 가장자리를 따라 촘촘히(가운데 계단 자리는 비운다) */
+    const hedgeGeo = leafy(LOW ? 1 : 2, 0.22, 31), hedgeN = L.length * 40;
+    const hedge = new THREE.InstancedMesh(hedgeGeo, new THREE.MeshStandardMaterial({ map: leafTex, color: '#ffffff', roughness: 0.92 }), hedgeN);
+    let h = 0;
+    L.forEach((T, t) => {
+      if (t === L.length - 1) return;
+      for (let k = 0; k < 40; k++) {
+        const x = -13.6 + k * 0.7; if (Math.abs(x) < 1.5) { hedge.setMatrixAt(h++, zero); continue; }
+        const s = 0.34 + r() * 0.08; q.setFromEuler(new THREE.Euler(0, r() * 6, 0));
+        m.compose(new THREE.Vector3(x, T.top + s * 0.75, T.zf - 3.3), q, new THREE.Vector3(s * 1.15, s, s)); hedge.setMatrixAt(h, m);
+        hedge.setColorAt(h, new THREE.Color().setHSL(0.27 + r() * 0.04, 0.35 + r() * 0.15, 0.72 + r() * 0.2)); h++;
+      }
+    });
+    hedge.count = h;
+    /* 향나무 기둥: 계단 양옆과 단 양끝에 키 큰 원뿔꼴로 */
+    const juniper = new THREE.InstancedMesh(leafy(LOW ? 1 : 2, 0.28, 47), new THREE.MeshStandardMaterial({ map: leafTex, color: '#cfe2bf', roughness: 0.9 }), L.length * 4);
+    let j = 0;
+    L.forEach((T) => [-2.3, 2.3, -14.2, 14.2].forEach((x) => { const s = 0.42 + r() * 0.08; q.setFromEuler(new THREE.Euler(0, r() * 6, 0)); m.compose(new THREE.Vector3(x, T.top + s * 2.1, T.zf - 0.75), q, new THREE.Vector3(s, s * 2.4, s)); juniper.setMatrixAt(j++, m); }));
+    /* 철쭉: 생울타리 앞에 낮고 넓게, 분홍·진분홍·흰색 */
+    const azN = L.length * 7, azalea = new THREE.InstancedMesh(leafy(1, 0.3, 53), new THREE.MeshStandardMaterial({ roughness: 0.8 }), azN);
+    let a = 0;
+    L.forEach((T, t) => { if (t === L.length - 1) return; for (let k = 0; k < 7; k++) { let x = -12.5 + k * 4.1 + (r() - 0.5) * 1.2; if (Math.abs(x) < 2.2) x += 2.6; const s = 0.3 + r() * 0.12; m.compose(new THREE.Vector3(x, T.top + s * 0.55, T.zf - 2.9), q, new THREE.Vector3(s * 1.5, s * 0.8, s * 1.3)); azalea.setMatrixAt(a, m); azalea.setColorAt(a, new THREE.Color(pick(['#e0508e', '#d6337a', '#f39cc2', '#f6f2f4', '#c8325a'], r))); a++; } });
+    azalea.count = a;
+    [hedge, juniper, azalea].forEach((o) => { o.castShadow = !LOW; o.receiveShadow = true; g.add(o); });
     return g;
   };
   /* 비석·상석·판석 같은 돌이 놓인 바닥 자리(월드 좌표 네모들): 이 아래의 풀·꽃·돌은 숨긴다(돌을 뚫고 올라오지 않게) */
@@ -4172,14 +4254,16 @@ function buildGrave() {
     gp.needsUpdate = true; tg.computeVertexNormals();
     seatFar();
     const wl = waterLevel();
-    grove.forEach((g) => { const y = PH(g[1], g[2]); g[0].position.y = y - 0.05; g[0].visible = wl === null || y > wl + 0.2; });
+    /* 묘 둘레 가까운 나무 10그루는 어느 장소에서도 두지 않는다. 장소마다 분위기가 살아야 한다(12/7 대표님: 나무가 너무 많아 시야를 가림).
+       나무가 필요한 소나무 숲·왕릉은 장소 그림(placeBuilders.pine)이 따로 심는다. */
+    grove.forEach((g) => { const y = PH(g[1], g[2]); g[0].position.y = y - 0.05; g[0].visible = false; });
     Object.values(places).forEach((g) => g.traverse((o) => { if (o.userData.xz) o.position.y = PH(o.userData.xz[0], o.userData.xz[1]); }));
   }
   /* distant forest; trees too close to a big tomb's camera are cleared */
   function seatFar() {
     const m = new THREE.Matrix4(), wl = waterLevel();
     const big = S.form === 'royal' || (SIZE[S.size] || 1) > 1.3 || S.form === 'family';
-    const clearR = S.form === 'royal' ? 27 : big ? 22 : 0;
+    const clearR = S.form === 'royal' ? 27 : big ? 22 : S.place === 'pine' ? 0 : 24; // 소나무 숲 말고는 먼 숲도 뒤로 물려 하늘과 장소가 보이게
     farData.forEach((d) => {
       const y = PH(d[0], d[1]);
       const hide = (wl !== null && y < wl + 0.2) || Math.hypot(d[0], d[1]) < clearR;
@@ -4198,8 +4282,8 @@ function buildGrave() {
     reseat();
     const wl = waterLevel();
     water.visible = wl !== null;
-    if (S.place === 'lake') { water.position.set(LAKE[0], wl, LAKE[1]); water.scale.setScalar(10.8); }
-    else { water.position.set(0, wl === null ? -1 : wl, 0); water.scale.setScalar(200); }
+    if (S.place === 'lake') { water.position.set(LAKE[0], wl, LAKE[1]); water.scale.setScalar(10.8); waveTex.repeat.set(5, 5); }
+    else { water.position.set(0, wl === null ? -1 : wl, 0); water.scale.setScalar(200); waveTex.repeat.set(90, 90); }
     // 바다·섬은 지평선까지 물, 나머지는 들판
     const sea = wl !== null && S.place !== 'lake';
     skirt.material.color.set(sea ? '#3b6c84' : '#7d8a5c');
@@ -4549,12 +4633,16 @@ function buildGrave() {
     const N = 160, S2 = 140, fx = THREE.MathUtils.clamp((x + 70) / S2 * N, 0, N - 0.001), fz = THREE.MathUtils.clamp((z + 70) / S2 * N, 0, N - 0.001);
     const c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, y = (rr, cc) => gp.getY(rr * (N + 1) + cc);
     const h = (y(r, c) * (1 - u) + y(r, c + 1) * u) * (1 - v) + (y(r + 1, c) * (1 - u) + y(r + 1, c + 1) * u) * v;
-    return water.visible && h < water.position.y ? water.position.y : h;
+    /* 바다 위에서는 물 높이보다 꽤 위에 있게(물에 붙어 수평으로 보면 바다가 하늘색 벽처럼 보인다) */
+    if (water.visible && h < water.position.y + 0.3) return water.position.y + (S.place === 'lake' ? 0 : 2.2);
+    return h;
   }
   const api = {
     scene: scene,
     get exposure() { return exposure; },
     groundAt: groundAt,
+    /* 휴대폰이 버거워하면 해상도(선명도)를 깎기 전에 풀 포기 수부터 줄인다. level 1: 70%, 2: 45% */
+    lighten(level) { blades.count = Math.floor(NB * (level >= 2 ? 0.45 : 0.7)); },
     cam: { pos: new THREE.Vector3(6.0, 1.7, 9.0), target: new THREE.Vector3(0, 1.2, 0), limits: { minAz: -Infinity, maxAz: Infinity, minPol: 0.3, maxPol: 1.62, minD: 1.4, maxD: 28 }, pan: { x: 3.5, yMin: 0.3, yMax: 3.5, zMin: -3.5, zMax: 3.5 }, floor: 0.45, auto: true },
     applyForm: applyForm, applyPlace: applyPlace, applyDeco: applyDeco, frameGrave: frameGrave, showTree: showTree, refreshPhotos: refreshPhotos, pickables: () => [ornaments, stand], paintStones: paintStones, applyTime: applyTime, offer: offer, update: update, visit: visit, walkTo: walkTo, walkGround: ground
   };
@@ -4738,31 +4826,42 @@ const Music = (() => {
     if (hymnData) go();
     else fetch('assets/hymns.json').then((r) => r.json()).then((d) => { hymnData = d; go(); }).catch(() => toast('찬송가를 불러오지 못했습니다.'));
   }
-  /* 목탁: steady strokes, then the quickening roll, with the temple bell at each round */
+  /* 목탁: 속이 빈 나무통을 채로 치는 소리. 높은 '삑' 사인파(12/7 대표님: 목탁 소리가 이상함) 대신
+     짧은 나무 타격 잡음 + 울림통의 몇 가지 고유 울림(낮은 '통' 울림이 가장 길게)으로 만든다.
+     박자: 독경처럼 일정하게 치다가, 한 바퀴 끝에 점점 빨라지는 '또르르' 내림을 치고, 바퀴마다 작은 종 */
+  let woodClick = null;
   function wood(at, vol) {
-    [[1, 1], [1.62, 0.35]].forEach((pp) => {
+    if (!woodClick) {
+      const n = Math.floor(ctx.sampleRate * 0.012); woodClick = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = woodClick.getChannelData(0); for (let k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 4);
+    }
+    const out = ctx.createGain(); out.gain.value = vol; out.connect(master);
+    /* 울림통 고유 울림: [주파수, 세기, 울림 길이(초)] */
+    [[310, 0.55, 0.11], [560, 1, 0.16], [1180, 0.32, 0.06], [2050, 0.12, 0.03]].forEach((m) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(980 * pp[0], at); o.frequency.exponentialRampToValueAtTime(720 * pp[0], at + 0.05);
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol * pp[1], at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
-      o.connect(g); g.connect(master); o.start(at); o.stop(at + 0.16);
+      o.type = 'sine'; o.frequency.setValueAtTime(m[0] * 1.025, at); o.frequency.exponentialRampToValueAtTime(m[0], at + 0.012);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(m[1], at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0001, at + m[2] * 3);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + m[2] * 3 + 0.02);
     });
+    /* 채가 나무에 닿는 '톡' */
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), cg = ctx.createGain();
+    src.buffer = woodClick; bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 1.2; cg.gain.value = 0.9;
+    src.connect(bp); bp.connect(cg); cg.connect(out); src.start(at);
   }
   function moktak() {
-    noiseBed(0.012, 380);
-    const hum = ctx.createOscillator(), hg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-    hum.type = 'triangle'; hum.frequency.value = 110; hg.gain.value = 0.012;
-    lfo.frequency.value = 0.18; lg.gain.value = 0.008; lfo.connect(lg); lg.connect(hg.gain);
-    hum.connect(hg); hg.connect(master); hum.start(); lfo.start(); live.push(hum, lfo);
+    noiseBed(0.006, 380);
     const pattern = [];
-    for (let i = 0; i < 14; i++) pattern.push(0.66);
-    for (let i = 0; i < 16; i++) pattern.push(Math.max(0.07, 0.5 * Math.pow(0.84, i)));
-    pattern.push(1.4);
+    for (let i = 0; i < 16; i++) pattern.push(0.72);
+    for (let i = 0; i < 18; i++) pattern.push(Math.max(0.1, 0.62 * Math.pow(0.88, i)));
+    pattern.push(1.6);
     let t = ctx.currentTime + 0.3, i = 0;
     const tick = () => {
       while (t < ctx.currentTime + 1.5) {
-        if (i === 0) partials(98, t, 9, 0.12, [[0.5, 0.55, 1.2], [1, 1, 1], [1.19, 0.45, 0.8], [1.56, 0.32, 0.6], [2, 0.26, 0.5], [2.66, 0.18, 0.35]]);
-        wood(t, i >= 14 ? 0.2 : 0.26);
-        t += pattern[i]; i = (i + 1) % pattern.length;
+        if (i === 0) partials(98, t, 9, 0.08, [[0.5, 0.55, 1.2], [1, 1, 1], [1.19, 0.45, 0.8], [1.56, 0.32, 0.6], [2, 0.26, 0.5], [2.66, 0.18, 0.35]]);
+        /* 내림은 빨라질수록 조금씩 여리게, 사람 손처럼 세기를 살짝 흔든다 */
+        const roll = i >= 16 ? (i - 16) / 18 : 0;
+        wood(t, (0.42 - roll * 0.16) * (0.92 + Math.random() * 0.16));
+        t += pattern[i] * (0.98 + Math.random() * 0.04); i = (i + 1) % pattern.length;
       }
     };
     tick(); timers.push(setInterval(tick, 300));
@@ -6129,7 +6228,7 @@ if (QS.get('selftest') === '1') window.__selftest = async () => {
   return { errs: errs, priced: priced, sale: SALE, tests: 'ok' };
 };
 const clock = new THREE.Clock();
-let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false;
+let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false, thinned = false, shadowEvery = 8;
 controls.addEventListener('start', () => { interacting = true; });
 controls.addEventListener('end', () => { interacting = false; settleAt = performance.now() + 350; });
 function setPR(v) { v = Math.round(v * 4) / 4; if (v !== prNow) { prNow = v; renderer.setPixelRatio(v); } }
@@ -6168,13 +6267,17 @@ renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (!HQ && now - lastPrCheck > 1200) {
     lastPrCheck = now;
-    if (ftAvg > 30 && prTarget > (lite ? 0.75 : 1)) prTarget = Math.max(lite ? 0.75 : 1, prTarget - 0.25);
+    /* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 버벅이면 ① 풀을 먼저 줄이고 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다(흐려 보임).
+       ③ 그래도 초당 25장이 안 되면 가벼운 모드: 풀을 더 줄이고 그림자를 드물게, 해상도 하한 1 */
+    const prFloor = Math.min(MAX_PR, lite ? 1 : 1.25);
+    if (ftAvg > 30 && !thinned && scenes.active.lighten) { thinned = true; scenes.active.lighten(1); }
+    else if (ftAvg > 30 && shadowEvery < 24 && scenes.active !== scenes.grave) shadowEvery += 8; // 분향소: 해상도보다 그림자 다시 그리기를 먼저 줄인다
+    else if (ftAvg > 30 && prTarget > prFloor) prTarget = Math.max(prFloor, prTarget - 0.25);
     else if (ftAvg < 18 && prTarget < MAX_PR) prTarget = Math.min(MAX_PR, prTarget + 0.25);
-    /* 가벼운 모드: 화질을 다 낮춰도 버벅이면(초당 22장 아래가 4초 넘게) 그림자를 드물게 다시 그리고 더 흐리게라도 부드럽게 */
-    if (!lite) { slowChecks = ftAvg > 45 && prTarget <= 1 ? slowChecks + 1 : 0; if (slowChecks >= 3) lite = true; }
+    if (!lite) { slowChecks = ftAvg > 40 && prTarget <= prFloor ? slowChecks + 1 : 0; if (slowChecks >= 3) { lite = true; try { scenes.grave.lighten(2); } catch (_) {} } }
   }
   setPR(HQ ? MAX_PR : interacting || now < settleAt ? Math.min(prTarget, LOW || lite ? 1 : 1.5) : prTarget);
-  if (frameNo % (lite ? 90 : interacting ? 20 : 8) === 0) renderer.shadowMap.needsUpdate = true;
+  if (frameNo % (lite ? 90 : interacting ? 20 : shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
   if (scenes.active === scenes.altar && S.theme === 'garden' && frameNo % 120 === 0) { try { scenes.altar.markGarden(); scenes.altar.updateGardenView(); } catch (_) {} }
   const t = clock.elapsedTime;
   if (view === 'gallery') return;

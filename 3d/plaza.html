@@ -82,13 +82,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 해상도는 최대 2배로 그리고, 버벅이면 ① 그림자를 더 드물게 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다 */
+const MAX_PR = Math.min(devicePixelRatio || 1, 2);
+let prNow = MAX_PR;
+renderer.setPixelRatio(prNow);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // 그림자는 매 장면이 아니라 몇 장면에 한 번만 다시 그린다(사람 그림자가 늦는 것은 눈에 안 띈다)
+renderer.shadowMap.needsUpdate = true;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -98,7 +103,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const tl = new THREE.TextureLoader();
 function tex(url, rep) {
   const t = tl.load(url);
-  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 tl.load('assets/sky_dusk.jpg', (t) => {
@@ -195,7 +200,7 @@ function flowerBed(spots) {
     sp.h = 0.2 + Math.random() * 0.18; sp.tilt = (Math.random() - 0.5) * 0.25; sp.ry = Math.random() * Math.PI * 2;
     e.set(sp.tilt, sp.ry, sp.tilt * 0.6); q.setFromEuler(e); m4.compose(v.set(sp.x, sp.y, sp.z), q, sc.set(1, sp.h, 1)); stems.setMatrixAt(i, m4);
   });
-  stems.castShadow = true; scene.add(stems);
+  stems.castShadow = false; scene.add(stems); // 작은 꽃대 그림자는 거의 안 보이는데 휴대폰에 무겁다
   for (const [k, list] of Object.entries(kinds)) {
     if (!list.length) continue;
     const heads = new THREE.InstancedMesh(FLOWER[k], FLOWER.petalMat, list.length), cents = k === 'daisy' ? new THREE.InstancedMesh(FLOWER.center, FLOWER.centerMat, list.length) : null;
@@ -205,7 +210,7 @@ function flowerBed(spots) {
       const s = 1.25 + Math.random() * 0.45; m4.compose(top, q, sc.set(s, s, s)); heads.setMatrixAt(i, m4); heads.setColorAt(i, new THREE.Color(sp.color));
       if (cents) cents.setMatrixAt(i, m4);
     });
-    heads.castShadow = true; scene.add(heads); if (cents) scene.add(cents);
+    heads.castShadow = false; scene.add(heads); if (cents) scene.add(cents);
   }
 }
 /* 가운데: 추모의 불 */
@@ -801,8 +806,19 @@ $('#cam-me').addEventListener('click', () => { const o = camera.position.clone()
 const clock = new THREE.Clock();
 let nearKey = '';
 let frameAt = performance.now();
+let frameNo = 0, ftAvg = 16, lastQ = 0, shadowEvery = 3;
 renderer.setAnimationLoop(() => {
-  frameAt = performance.now();
+  const nowT = performance.now();
+  ftAvg += (Math.min(nowT - frameAt, 100) - ftAvg) * 0.05;
+  frameAt = nowT; frameNo++;
+  if (nowT - lastQ > 1200) {
+    lastQ = nowT;
+    const floorPR = Math.min(MAX_PR, 1.25);
+    if (ftAvg > 30 && shadowEvery < 8) shadowEvery += 2;
+    else if (ftAvg > 30 && prNow > floorPR) { prNow = Math.max(floorPR, prNow - 0.25); renderer.setPixelRatio(prNow); }
+    else if (ftAvg < 18 && prNow < MAX_PR) { prNow = Math.min(MAX_PR, prNow + 0.25); renderer.setPixelRatio(prNow); }
+  }
+  if (frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const o of LIVE.others.values()) walk(o, dt, t);
   for (const pt of PETS) petStep(pt, dt, t);
