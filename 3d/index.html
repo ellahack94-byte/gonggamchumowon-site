@@ -692,7 +692,16 @@ function makeVisitor(scene, cfg) {
   const P = { skin: mat('#e5c6a8', 0.7), hair: mat('#2b231e', 0.6), top: mat('#26262a', 0.8), pants: mat('#1e1f24', 0.8), shoe: mat('#111214', 0.5) }; // 조문 복장: 검은 옷
   const root = new THREE.Group();
   const mk = (geo, m, x, y, z, par) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; };
-  const legs = [-0.11, 0.11].map((x) => { const g = new THREE.Group(); g.position.set(x, 0.66, 0); root.add(g); mk(new THREE.CapsuleGeometry(0.085, 0.42, 4, 10), P.pants, 0, -0.3, 0, g); mk(new THREE.BoxGeometry(0.15, 0.08, 0.26), P.shoe, 0, -0.6, 0.04, g); return g; });
+  // 다리: 허벅지(엉덩이에서) + 정강이(무릎에서). 무릎이 있어야 걸을 때 굽고 양반다리로 앉는다
+  const knees = [], shoes = [];
+  const legs = [-0.11, 0.11].map((x) => {
+    const g = new THREE.Group(); g.position.set(x, 0.66, 0); g.rotation.order = 'YXZ'; root.add(g);
+    mk(new THREE.CapsuleGeometry(0.088, 0.2, 4, 10), P.pants, 0, -0.16, 0, g);
+    const k = new THREE.Group(); k.position.y = -0.31; g.add(k); knees.push(k);
+    mk(new THREE.CapsuleGeometry(0.08, 0.2, 4, 10), P.pants, 0, -0.13, 0, k);
+    shoes.push(mk(new THREE.BoxGeometry(0.15, 0.08, 0.26), P.shoe, 0, -0.29, 0.04, k));
+    return g;
+  });
   const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper);
   mk(new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), P.top, 0, 0.3, 0, upper);
   const arms = [-0.27, 0.27].map((x) => { const g = new THREE.Group(); g.position.set(x, 0.52, 0); upper.add(g); mk(new THREE.CapsuleGeometry(0.06, 0.4, 4, 10), P.top, 0, -0.24, 0, g); mk(new THREE.SphereGeometry(0.06, 10, 8), P.skin, 0, -0.5, 0, g); return g; });
@@ -775,12 +784,23 @@ function makeVisitor(scene, cfg) {
         else { arms[0].rotation.z = 0; arms[1].rotation.z = 0; }
         if (pose.pose === 'bow') { const b = Math.sin(Math.PI * Math.min(1, k * 1.1)); bend = b * 0.55; nod = b * 0.25; la = ra = b * 0.12; } // 고개 숙여 묵념
       }
-      if (ease > 0) { // 다리를 앞으로 뻗고 앉아 두 손을 무릎에 얹는다
-        legs[0].rotation.x = legs[0].rotation.x * (1 - ease) - 1.45 * ease; legs[1].rotation.x = legs[1].rotation.x * (1 - ease) - 1.45 * ease;
-        legs[0].rotation.z = -0.12 * ease; legs[1].rotation.z = 0.12 * ease;
+      // 걸을 때 무릎: 뒤로 차는 다리만 살짝 굽힌다
+      const kw = moving ? 0.55 : 0;
+      knees[0].rotation.set(Math.max(0, Math.sin(A.walkT - 1.2)) * kw, 0, 0);
+      knees[1].rotation.set(Math.max(0, Math.sin(A.walkT - 1.2 + Math.PI)) * kw, 0, 0);
+      legs[0].rotation.y = 0; legs[1].rotation.y = 0;
+      if (ease > 0) { // 양반다리: 허벅지는 앞·바깥으로 눕히고, 정강이는 안쪽으로 접어 서로 엇갈리게, 두 손은 무릎 위에
+        for (let i = 0; i < 2; i++) {
+          const sd = i ? 1 : -1;
+          legs[i].rotation.x = legs[i].rotation.x * (1 - ease) - 1.5 * ease;
+          legs[i].rotation.y = sd * 0.78 * ease;
+          knees[i].rotation.set(knees[i].rotation.x * (1 - ease) + 0.12 * ease, 0, -sd * 2.25 * ease);
+          shoes[i].rotation.x = 1.5 * ease; // 발을 바닥에 눕힌다
+        }
         la = la * (1 - ease) - 0.62 * ease; ra = ra * (1 - ease) - 0.62 * ease;
-        bend = bend + 0.14 * ease; nod = nod + 0.12 * ease;
-      } else { legs[0].rotation.z = 0; legs[1].rotation.z = 0; }
+        arms[0].rotation.z = -0.1 * ease; arms[1].rotation.z = 0.1 * ease;
+        bend = bend + 0.1 * ease; nod = nod + 0.1 * ease;
+      }
       arms[0].rotation.x = la; arms[1].rotation.x = ra;
       upper.rotation.x = bend; head.rotation.x = nod;
       upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(A.walkT)) * 0.025 : Math.sin(t * 1.4) * 0.005);
