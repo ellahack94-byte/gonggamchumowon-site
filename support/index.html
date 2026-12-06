@@ -22,13 +22,31 @@
   <section class="pagehead"><div class="wrap">
     <h1>고객센터</h1>
     <p>궁금한 점은 카카오톡으로 물어봐 주시면 가장 빨리 답해 드려요. 상을 당하셔서 경황이 없으시면 "부고장"이라고만 보내 주셔도 바로 안내해 드려요.</p>
-    <nav class="subnav" aria-label="고객센터 목차"><a href="#ask">문의하기</a><a href="#notice">공지사항</a><a href="#faq">자주 묻는 질문</a></nav>
+    <nav class="subnav" aria-label="고객센터 목차"><a href="#ask">문의하기</a><a href="#write">비밀 문의·건의</a><a href="#notice">공지사항</a><a href="#faq">자주 묻는 질문</a></nav>
   </div></section>
   <section class="section" id="ask"><div class="wrap">
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
       <a class="tile main" href="https://pf.kakao.com/_kWpvX/chat" target="_blank" rel="noopener"><b>카카오톡 문의</b><span>공감 추모원 채널로 1:1 채팅</span><i>채팅 열기</i></a>
+      <a class="tile" href="#write"><b>비밀 문의·건의</b><span>불편한 점, 궁금한 점, 바라는 점</span><i>글 남기기</i></a>
       <div class="tile"><b>이메일</b><span>제휴·유족 요청·자료 문의</span><i class="sel">ellahack94@gmail.com</i></div>
     </div>
+  </div></section>
+  <section class="section" id="write"><div class="wrap" style="max-width:720px">
+    <h2>비밀 문의·건의</h2>
+    <p class="lead" style="color:var(--mum-sub)">남기신 글은 쓰신 분과 운영자만 볼 수 있어요. 다른 사람에게는 보이지 않아요. 답변은 이 페이지와 앱의 '문의·건의'에서 확인할 수 있어요.</p>
+    <form id="qf" class="fieldset" style="margin-top:16px">
+      <div class="field"><label for="qk">종류</label>
+        <select id="qk"><option value="bug">오류·불편</option><option value="ask" selected>문의</option><option value="idea">건의</option><option value="pay">결제</option></select></div>
+      <div class="field"><label for="qt">내용</label>
+        <textarea id="qt" maxlength="2000" placeholder="어떤 화면에서 무엇이 불편했는지, 궁금한 점이나 바라는 점을 적어 주세요."></textarea></div>
+      <div class="field"><label for="qc">답변 받을 연락처 (선택)</label>
+        <input type="text" id="qc" maxlength="80" placeholder="휴대폰 번호나 이메일">
+        <span class="hint">적어 주시면 운영자가 직접 연락드릴 수도 있어요. 운영자만 봐요.</span></div>
+      <button class="btn gold block" type="submit" id="qs">비밀글로 보내기</button>
+      <p id="qm" role="status" style="color:var(--mum-sub);margin:0"></p>
+    </form>
+    <h3 style="margin-top:28px">내가 남긴 문의</h3>
+    <div id="ql" class="notices" style="margin-top:10px"><p style="color:var(--mum-sub)">불러오는 중…</p></div>
   </div></section>
   <section class="section" id="notice"><div class="wrap">
     <h2>공지사항</h2>
@@ -63,5 +81,36 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
 <script src="/js/site.js?v=31"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const day = (ms) => ms ? new Date(ms).toLocaleDateString('ko-KR') : '';
+  const ST = { open: '답변 기다리는 중', answered: '답변 완료', closed: '처리 완료' };
+  async function load() {
+    try {
+      const { items } = await GG.call('myInquiries');
+      $('ql').innerHTML = items.length ? items.map((q) => `<details${q.replies.length ? ' open' : ''}><summary><span>${esc(day(q.at))}</span>[${esc(q.kindText)}] ${esc(ST[q.status] || '')}</summary>
+        <p style="white-space:pre-wrap">${esc(q.text)}</p>
+        ${q.replies.map((r) => `<p style="white-space:pre-wrap;border-left:3px solid var(--gold);padding-left:12px"><b>공감 추모원 답변</b> (${esc(day(r.at))})<br>${esc(r.text)}</p>`).join('')}</details>`).join('')
+        : '<p style="color:var(--mum-sub)">아직 남긴 문의가 없어요.</p>';
+    } catch (e) { $('ql').innerHTML = '<p style="color:var(--mum-sub)">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; }
+  }
+  $('qf').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const text = $('qt').value.trim();
+    if (text.length < 5) { $('qm').textContent = '내용을 5자 이상 적어 주세요.'; return; }
+    $('qs').disabled = true; $('qm').textContent = '보내는 중…';
+    try {
+      await GG.call('submitInquiry', { kind: $('qk').value, text, contact: $('qc').value.trim(), from: 'web' });
+      $('qt').value = ''; $('qc').value = '';
+      $('qm').textContent = '보냈어요. 운영자가 확인하고 답변드릴게요.';
+      load();
+    } catch (e) { $('qm').textContent = e.message; }
+    $('qs').disabled = false;
+  });
+  load();
+})();
+</script>
 </body>
 </html>

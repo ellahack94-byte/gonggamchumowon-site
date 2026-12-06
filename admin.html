@@ -70,6 +70,7 @@
       <button role="tab" aria-selected="false" data-tab="wrs" type="button">근조화환</button>
       <button role="tab" aria-selected="false" data-tab="pays" type="button">홈페이지 결제</button>
       <button role="tab" aria-selected="false" data-tab="stats" type="button">통계</button>
+      <button role="tab" aria-selected="false" data-tab="inqs" type="button">문의·건의 <span id="inqn"></span></button>
     </div>
 
     <div id="figs" class="list" style="margin-top:18px">
@@ -80,6 +81,11 @@
     <div id="stats" class="list" style="margin-top:18px" hidden>
       <p class="lead">최근 14일 동안 날짜별로 얼마나 쓰였는지예요(한국 시간 기준). 누가 했는지는 담지 않아요.</p>
       <div id="statbox"><p class="empty">통계 탭을 누르면 불러와요.</p></div>
+    </div>
+
+    <div id="inqs" class="list" style="margin-top:18px" hidden>
+      <p class="lead">앱과 홈페이지에서 들어온 문의·건의예요. 쓴 분과 운영자만 볼 수 있어요. 답변을 보내면 앱 사용자에게 알림이 가요.</p>
+      <div id="inqlist" class="list"><p class="empty">문의·건의 탭을 누르면 불러와요.</p></div>
     </div>
 
     <div id="wrs" class="list" style="margin-top:18px" hidden>
@@ -132,17 +138,46 @@ auth.onAuthStateChanged(async (u) => {
   $('#login').hidden = !!u; $('#logout').hidden = !u; $('#me').textContent = u ? u.email : '';
   $('#app').hidden = true;
   if (!u) return;
-  try { await loadFigs(); $('#app').hidden = false; $('#gate').textContent = ''; loadReps(); }
+  try { await loadFigs(); $('#app').hidden = false; $('#gate').textContent = ''; loadReps(); loadInqs(); }
   catch (e) { $('#gate').textContent = e.code === 'functions/permission-denied' ? '이 계정은 운영자가 아니에요. 운영자 구글 계정으로 로그인해 주세요.' : '불러오지 못했어요. (' + (e.code || e.message) + ')'; }
 });
 
 document.querySelectorAll('[role=tab]').forEach((t) => t.onclick = () => {
   document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', x === t));
-  $('#figs').hidden = t.dataset.tab !== 'figs'; $('#reps').hidden = t.dataset.tab !== 'reps'; $('#stats').hidden = t.dataset.tab !== 'stats'; $('#wrs').hidden = t.dataset.tab !== 'wrs'; $('#pays').hidden = t.dataset.tab !== 'pays';
+  $('#figs').hidden = t.dataset.tab !== 'figs'; $('#reps').hidden = t.dataset.tab !== 'reps'; $('#stats').hidden = t.dataset.tab !== 'stats'; $('#wrs').hidden = t.dataset.tab !== 'wrs'; $('#pays').hidden = t.dataset.tab !== 'pays'; $('#inqs').hidden = t.dataset.tab !== 'inqs';
+  if (t.dataset.tab === 'inqs') loadInqs();
   if (t.dataset.tab === 'wrs') loadWrs();
   if (t.dataset.tab === 'pays') loadPays();
   if (t.dataset.tab === 'stats') loadStats();
 });
+
+const INQ_ST = { open: '답변 전', answered: '답변함', closed: '마침' };
+async function loadInqs() {
+  try {
+    const { items } = await call('adminInquiries');
+    const open = items.filter((q) => q.status === 'open').length;
+    $('#inqn').textContent = open ? '(' + open + ')' : '';
+    if ($('#inqs').hidden) return;
+    if (!items.length) { $('#inqlist').innerHTML = '<p class="empty">아직 들어온 문의가 없어요.</p>'; return; }
+    $('#inqlist').innerHTML = items.map((q) => `<div class="row" data-id="${esc(q.id)}">
+      <div class="line"><span class="tag">${esc(q.kindText)}</span><span class="tag ${q.status === 'open' ? 'red' : ''}">${esc(INQ_ST[q.status] || q.status)}</span><span class="sub">${esc(day(q.at))} · ${q.from === 'web' ? '홈페이지' : '앱'}${q.contact ? ' · 연락처 ' + esc(q.contact) : ''}</span></div>
+      <div class="quote" style="white-space:pre-wrap">${esc(q.text)}</div>
+      ${q.replies.map((r) => `<div class="sub" style="white-space:pre-wrap">↳ 답변 (${esc(day(r.at))}): ${esc(r.text)}</div>`).join('')}
+      <textarea rows="3" placeholder="답변을 적어 주세요" style="font:400 15px var(--body);width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--ink-line);background:var(--ink);color:var(--mum)"></textarea>
+      <div class="line"><button class="btn gold" data-a="reply" type="button">답변 보내기</button><button class="btn" data-a="close" type="button">마침 처리</button></div>
+      <p class="msg" role="status"></p>
+    </div>`).join('');
+    document.querySelectorAll('#inqlist .row').forEach((row) => {
+      row.querySelectorAll('[data-a]').forEach((b) => b.onclick = async () => {
+        const msg = row.querySelector('.msg'), text = row.querySelector('textarea').value.trim();
+        if (b.dataset.a === 'reply' && !text) { msg.textContent = '답변을 적어 주세요.'; return; }
+        row.querySelectorAll('button').forEach((x) => x.disabled = true); msg.textContent = '보내는 중…';
+        try { await call('adminReplyInquiry', { id: row.dataset.id, text: b.dataset.a === 'reply' ? text : '', close: b.dataset.a === 'close' }); await loadInqs(); }
+        catch (e) { msg.textContent = '처리하지 못했어요. (' + (e.code || e.message) + ')'; row.querySelectorAll('button').forEach((x) => x.disabled = false); }
+      });
+    });
+  } catch (e) { $('#inqlist').innerHTML = '<p class="empty">불러오지 못했어요. (' + esc(e.code || e.message) + ')</p>'; }
+}
 
 const COLS = [['users', '새 가입'], ['google', '계정 연결'], ['memorials', '추모관'], ['pets', '반려동물'], ['bugo', '부고장'], ['notes', '추모글'], ['msgs', '조의 말씀'], ['subs', '구독 결제'], ['buys', '포인트 결제'], ['wreaths', '근조화환'], ['wreathP', '화환 포인트']];
 async function loadStats() {
