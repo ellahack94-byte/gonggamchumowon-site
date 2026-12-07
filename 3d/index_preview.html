@@ -2523,7 +2523,7 @@ function buildAltar() {
     scene: scene,
     get exposure() { return exposure; },
     cam: { pos: new THREE.Vector3(1.3, 1.85, 7.3), target: new THREE.Vector3(0, 1.2, -0.3), limits: { minAz: -1.5, maxAz: 1.5, minPol: 0.55, maxPol: 1.72, minD: 0.9, maxD: 11.5 }, pan: { x: 3.0, yMin: 0.5, yMax: 2.6, zMin: -1.2, zMax: 5.0 }, floor: 0.25, auto: false },
-    paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
+    woodCross: cross, paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
     burn: burn, offer: offer, avatarDo: avatarDo, avatar: AV, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
@@ -6337,10 +6337,10 @@ const FX = (() => {
   beam.position.set(0, 3.05, -0.42); beam.rotation.x = -0.12; beam.renderOrder = 6; A.add(beam);
   const beamMotes = motes(Math.round(160 * few), 0.035, '#fff1d6', [-0.65, 1.3, -1.0, 1.3, 2.9, 1.0]); A.add(beamMotes);
   // 개신교: 뒷벽에 십자 모양으로 빛이 새어 들어온다(빛의 교회)
-  const cross = new THREE.Group(); cross.position.set(0, 3.0, -1.785);
+  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.785);
   const crossM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.32), toneMapped: false });
-  cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.11, 1.55), crossM));
-  { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.11), crossM); h.position.y = 0.32; cross.add(h); }
+  cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 1.25), crossM));
+  { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.09), crossM); h.position.y = 0.26; cross.add(h); }
   const crossHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55 })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.05); cross.add(crossHalo);
   const crossRay = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false, uniforms: { o: { value: 0.22 } },
     vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -6389,7 +6389,8 @@ const FX = (() => {
       const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
       beam.material.uniforms.o.value = 0.34 * lift * rise; beam.material.uniforms.t.value = t;
       beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
-      cross.visible = protestant(); if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
+      cross.visible = protestant(); if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
+      if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
       if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
     } else if (act === scenes.grave) {
       const sd = SUN[S.time];
