@@ -78,6 +78,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,14 +110,15 @@ function tex(url, rep) {
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-tl.load('assets/sky_dusk.jpg', (t) => {
-  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-  scene.background = t; scene.environment = pmrem.fromEquirectangular(t).texture;
-  scene.environmentIntensity = 0.7;
-});
+const SKY = {};
+function loadSky(name, envI) {
+  const use = (t) => { scene.background = t; if (!t.userData.env) t.userData.env = pmrem.fromEquirectangular(t).texture; scene.environment = t.userData.env; scene.environmentIntensity = envI; };
+  if (SKY[name]) return use(SKY[name]);
+  tl.load('assets/sky_' + name + '.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; SKY[name] = t; if (ATMOS.sky === name) use(t); });
+}
 
 /* 빛: 해 질 녘 낮은 해 + 하늘빛 */
-scene.add(new THREE.HemisphereLight('#ffd9b5', '#2a2530', 0.55));
+const hemiL = new THREE.HemisphereLight('#ffd9b5', '#2a2530', 0.55); scene.add(hemiL);
 const sun = new THREE.DirectionalLight('#ffb27c', 2.4);
 sun.position.set(36, 14, 44);
 sun.castShadow = true;
@@ -177,7 +182,8 @@ function label(text, sub, x, y, z, scale = 1) {
 }
 /* 빛 번짐(가짜 광원) */
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,150,1)'); r.addColorStop(0.25, 'rgba(255,180,100,.45)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-function glow(x, y, z, s) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); scene.add(sp); return sp; }
+const GLOWS = [];
+function glow(x, y, z, s) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); scene.add(sp); GLOWS.push(sp); return sp; }
 
 /* 꽃밭: 줄기·잎 + 꽃잎 + 꽃술. 데이지(납작한 꽃잎 여덟 장)와 튤립(위로 오므린 꽃잎) 두 가지 */
 const FLOWER = (() => {
@@ -316,10 +322,11 @@ const MY_GATE = new THREE.Vector3(0, 0, 33.5);
 
 /* 석등: 길을 따라 */
 const lampSpots = [[-3.6, -20], [3.6, -20], [-3.6, -33], [3.6, -33], [-3.6, -46], [3.6, -46], [-3.6, -58], [3.6, -58], [16.5, 3.5], [-16.5, 3.5], [-11, 11], [11, 11], [-11, -11], [11, -11]];
+const lampMat = M('#fff0cf', { emissive: '#ffc06a', emissiveIntensity: 1.4 });
 lampSpots.forEach(([x, z]) => {
   OBST.push({ x, z, r: 0.45 });
   add(new THREE.CylinderGeometry(0.28, 0.36, 0.9, 8), granite, x, 0.45, z);
-  add(new THREE.BoxGeometry(0.55, 0.5, 0.55), M('#fff0cf', { emissive: '#ffc06a', emissiveIntensity: 1.4 }), x, 1.15, z);
+  add(new THREE.BoxGeometry(0.55, 0.5, 0.55), lampMat, x, 1.15, z);
   add(new THREE.ConeGeometry(0.55, 0.38, 4), granite, x, 1.6, z).rotation.y = Math.PI / 4;
   glow(x, 1.2, z, 2.1);
 });
@@ -803,6 +810,115 @@ $('#cam-in').addEventListener('click', () => zoomBy(0.75));
 $('#cam-out').addEventListener('click', () => zoomBy(1.33));
 $('#cam-me').addEventListener('click', () => { const o = camera.position.clone().sub(controls.target); controls.target.set(me.root.position.x, me.root.position.y + 1.2, me.root.position.z); camera.position.copy(controls.target).add(o); });
 
+/* ---------- 분위기(12/8 대표님: 상위 1% 그래픽) ----------
+   ① 실제 한국 시간에 맞춘 새벽·낮·노을·밤 ② 빛 번짐(블룸) ③ 추모의 불에서 하늘로 오르는 빛의 기둥과 불티
+   ④ 추모하는 분마다 떠 있는 작은 빛 ⑤ 밤의 반딧불 ⑥ 처음 들어올 때 하늘에서 천천히 내려오는 입장 연출.
+   느린 휴대폰에서는 빛 번짐부터 끈다. */
+const TOD = {
+  dawn:  { n: '새벽', sky: 'morning', env: 0.55, hemi: ['#dfe2f2', '#2a2530', 0.45], sun: ['#ffc7a2', 1.5, [-40, 9, -30]], fog: ['#a7a1b2', 30, 120], exp: 1.0, lamp: 0.9, wall: 0.35, glow: 0.7, pillar: 0.28, fire: 1, fly: 0.2, bloom: 0.45, bg: 0.85 },
+  day:   { n: '낮', sky: 'day', env: 0.9, hemi: ['#e6efff', '#3a3528', 0.7], sun: ['#fff3e0', 2.9, [30, 42, 22]], fog: ['#c4d0da', 55, 170], exp: 1.0, lamp: 0.25, wall: 0.12, glow: 0.18, pillar: 0.1, fire: 0.8, fly: 0, bloom: 0.25, bg: 1 },
+  dusk:  { n: '노을', sky: 'dusk', env: 0.7, hemi: ['#ffd9b5', '#2a2530', 0.55], sun: ['#ffb27c', 2.4, [36, 14, 44]], fog: ['#8a7c7a', 38, 125], exp: 1.1, lamp: 1.2, wall: 0.28, glow: 0.85, pillar: 0.38, fire: 1, fly: 0.45, bloom: 0.5, bg: 1 },
+  night: { n: '밤', sky: 'night', env: 0.32, hemi: ['#4a5a86', '#0b0b12', 0.24], sun: ['#a8bcff', 0.5, [-30, 40, 20]], fog: ['#121828', 24, 105], exp: 1.12, lamp: 1.5, wall: 0.45, glow: 0.8, pillar: 0.55, fire: 1.2, fly: 1, bloom: 0.62, bg: 0.22 },
+};
+const ATMOS = { key: 'dusk', auto: true, sky: '', k: null, cur: null };
+function todNow() { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours() + new Date().getUTCMinutes() / 60; return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19.5 ? 'dusk' : 'night'; }
+const qTod = new URLSearchParams(location.search).get('t'); // 점검용: ?t=night
+const num = (o) => ({ ...o, hemiC: new THREE.Color(o.hemi[0]), hemiG: new THREE.Color(o.hemi[1]), sunC: new THREE.Color(o.sun[0]), fogC: new THREE.Color(o.fog[0]), sunP: new THREE.Vector3(...o.sun[2]) });
+function setTod(key, instant) {
+  ATMOS.key = key; const T = num(TOD[key]);
+  ATMOS.sky = T.sky; loadSky(T.sky, T.env);
+  ATMOS.k = T; if (instant || !ATMOS.cur) ATMOS.cur = num(TOD[key]);
+  const b = $('#sky'); if (b) b.lastChild.textContent = (ATMOS.auto ? '지금 · ' : '') + T.n;
+}
+// 빛 번짐: 밝은 불빛만 은은하게 번진다. 화면 절반 해상도로 가볍게
+let composer = null, bloomPass = null, bloomOn = true;
+try {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.5, 0.9);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+  composer.setPixelRatio(prNow); composer.setSize(innerWidth, innerHeight);
+} catch (e) { composer = null; }
+// 추모의 불에서 하늘로 오르는 빛의 기둥(어디서든 보이는 광장의 중심)
+const lightPillarMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  uniforms: { o: { value: 0.4 }, t: { value: 0 } },
+  vertexShader: 'varying vec2 vu;varying vec3 vn;varying vec3 vv;void main(){vu=uv;vec4 w=modelViewMatrix*vec4(position,1.);vn=normalize(normalMatrix*normal);vv=normalize(-w.xyz);gl_Position=projectionMatrix*w;}',
+  fragmentShader: 'uniform float o;uniform float t;varying vec2 vu;varying vec3 vn;varying vec3 vv;void main(){float e=pow(abs(dot(vn,vv)),2.2);float y=vu.y;float fade=smoothstep(0.,.06,y)*(1.-smoothstep(.55,1.,y));float wave=.85+.15*sin(y*40.-t*2.);float a=o*e*fade*wave;gl_FragColor=vec4(vec3(1.,.82,.55)*a,a);}',
+});
+const pillarH = 70;
+const lightPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.55, pillarH, 48, 1, true), lightPillarMat);
+lightPillar.position.set(0, 3.2 + pillarH / 2, 0); lightPillar.renderOrder = 5; scene.add(lightPillar);
+// 불티: 불에서 하늘로 천천히 오르며 사라진다
+const EMB = 140, embPos = new Float32Array(EMB * 3), embSeed = new Float32Array(EMB);
+for (let i = 0; i < EMB; i++) { embSeed[i] = Math.random(); }
+const embGeo = new THREE.BufferGeometry(); embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
+const embers = new THREE.Points(embGeo, new THREE.PointsMaterial({ map: glowTex, size: 0.22, color: '#ffc27a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+scene.add(embers);
+// 추모하는 분마다 그 자리 위에 떠 있는 작은 빛(루리덴처럼, 기일이 가까울수록 밝다)
+const memLights = SPOTS.slice(1).filter((s) => s.act === 'hall' || s.act === 'grave').map((s, i) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: '#ffe2b0' }));
+  sp.position.set(s.pos.x, (typeof hillY === 'function' ? hillY(s.pos.x, s.pos.z) : 0) + 3.4, s.pos.z); sp.scale.setScalar(1.1); sp.userData.ph = i * 1.7; scene.add(sp); return sp;
+});
+// 반딧불: 무지개 정원과 장지 동산 둘레
+const FLY = 180, flyPos = new Float32Array(FLY * 3), flyBase = [];
+for (let i = 0; i < FLY; i++) { const inGarden = i % 2 === 0, cx = inGarden ? -27 : 42, cz = inGarden ? 1 : 4, a = Math.random() * 6.283, r = 3 + Math.random() * 13; flyBase.push([cx + Math.cos(a) * r, 0.6 + Math.random() * 2.6, cz + Math.sin(a) * r, Math.random() * 6.283]); }
+const flyGeo = new THREE.BufferGeometry(); flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+const flies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ map: glowTex, size: 0.32, color: '#e9ffb0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+scene.add(flies);
+// 밤하늘 별(하늘 그림 위에 또렷한 별을 따로 뿌린다)
+const STARN = 1400, starPos = new Float32Array(STARN * 3);
+for (let i = 0; i < STARN; i++) { const a = Math.random() * 6.283, b = 0.12 + Math.pow(Math.random(), 0.7) * 1.35, r = 300; starPos[i * 3] = Math.cos(a) * Math.cos(b) * r; starPos[i * 3 + 1] = Math.sin(b) * r; starPos[i * 3 + 2] = Math.sin(a) * Math.cos(b) * r; }
+const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(starPos, 3)), new THREE.PointsMaterial({ color: '#e8eeff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+scene.add(stars);
+// 광장 돌바닥은 밤·노을에 살짝 젖은 듯 불빛을 비춘다
+const plazaRough = plaza.material.roughness;
+// 처음 들어올 때: 하늘 높은 곳에서 빛의 기둥을 내려다보다가 내 자리로 천천히 내려온다(한 번 누르면 바로 끝)
+const intro = { on: !reduceMotion, t0: performance.now(), dur: 6500, endP: camera.position.clone(), endT: controls.target.clone() };
+intro.startP = intro.endP.clone().add(new THREE.Vector3(-6, 22, 26)); intro.startT = new THREE.Vector3(0, 8, 0);
+const stopIntro = () => { if (!intro.on) return; intro.on = false; camera.position.copy(intro.endP); controls.target.copy(intro.endT); };
+['pointerdown', 'wheel', 'keydown'].forEach((ev) => addEventListener(ev, stopIntro, { once: true }));
+const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+function atmosFrame(t, dt) {
+  const T = ATMOS.k, C = ATMOS.cur, a = Math.min(1, dt * 0.8);
+  // 시간대가 바뀌면 몇 초에 걸쳐 부드럽게 넘어간다
+  for (const k of ['env', 'exp', 'lamp', 'wall', 'glow', 'pillar', 'fire', 'fly', 'bloom', 'bg']) C[k] += (T[k] - C[k]) * a;
+  C.hemiC.lerp(T.hemiC, a); C.hemiG.lerp(T.hemiG, a); C.sunC.lerp(T.sunC, a); C.fogC.lerp(T.fogC, a); C.sunP.lerp(T.sunP, a);
+  C.hemi[2] += (T.hemi[2] - C.hemi[2]) * a; C.sun[1] += (T.sun[1] - C.sun[1]) * a; C.fog[1] += (T.fog[1] - C.fog[1]) * a; C.fog[2] += (T.fog[2] - C.fog[2]) * a;
+  hemiL.color.copy(C.hemiC); hemiL.groundColor.copy(C.hemiG); hemiL.intensity = C.hemi[2];
+  sun.color.copy(C.sunC); sun.intensity = C.sun[1]; sun.position.copy(C.sunP);
+  scene.fog.color.copy(C.fogC); scene.fog.near = C.fog[1]; scene.fog.far = C.fog[2];
+  scene.environmentIntensity = C.env; scene.backgroundIntensity = C.bg; renderer.toneMappingExposure = C.exp;
+  lampMat.emissiveIntensity = C.lamp; wallMat.emissiveIntensity = C.wall;
+  GLOWS.forEach((g) => { g.material.opacity = Math.min(1, C.glow); });
+  lightPillarMat.uniforms.o.value = C.pillar; lightPillarMat.uniforms.t.value = t;
+  hallLight.intensity = 16 * Math.max(0.6, C.lamp * 0.8); hillLight.intensity = 22 * (ATMOS.key === 'night' ? 0.55 : 1);
+  if (bloomPass) bloomPass.strength = C.bloom;
+  stars.material.opacity = Math.max(0, (0.6 - C.bg) * 1.6); stars.visible = stars.material.opacity > 0.02;
+  plaza.material.roughness = plazaRough - (1 - Math.min(1, C.bg)) * 0.4 - (ATMOS.key === 'dusk' ? 0.12 : 0);
+  // 불티
+  for (let i = 0; i < EMB; i++) { const u = (embSeed[i] + t * (0.05 + embSeed[i] * 0.05)) % 1; const sw = Math.sin(u * 9 + i) * (0.3 + u * 1.6); embPos[i * 3] = sw * Math.cos(i); embPos[i * 3 + 1] = 3.4 + u * 22; embPos[i * 3 + 2] = sw * Math.sin(i * 1.3); }
+  embGeo.attributes.position.needsUpdate = true; embers.material.opacity = 0.35 + C.pillar;
+  memLights.forEach((m) => { const k = 0.6 + Math.sin(t * 1.4 + m.userData.ph) * 0.25; m.material.opacity = Math.min(1, C.glow * k); m.position.y += Math.sin(t + m.userData.ph) * 0.002; });
+  if (C.fly > 0.02) { for (let i = 0; i < FLY; i++) { const b = flyBase[i]; flyPos[i * 3] = b[0] + Math.sin(t * 0.4 + b[3]) * 0.8; flyPos[i * 3 + 1] = b[1] + Math.sin(t * 0.9 + b[3] * 2) * 0.35; flyPos[i * 3 + 2] = b[2] + Math.cos(t * 0.35 + b[3]) * 0.8; } flyGeo.attributes.position.needsUpdate = true; }
+  flies.material.opacity = C.fly * (0.55 + Math.sin(t * 3) * 0.25); flies.visible = C.fly > 0.02;
+  if (intro.on) {
+    const k = easeIO(Math.min(1, (performance.now() - intro.t0) / intro.dur));
+    camera.position.lerpVectors(intro.startP, intro.endP, k); controls.target.lerpVectors(intro.startT, intro.endT, k);
+    if (k >= 1) intro.on = false;
+  }
+}
+{ // 하늘 고르기: 지금(실제 시간) → 새벽 → 낮 → 노을 → 밤
+  const b = document.createElement('button'); b.className = 'pill'; b.id = 'sky'; b.setAttribute('aria-label', '하늘 시간대 바꾸기');
+  b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span></span>';
+  const order = ['auto', 'dawn', 'day', 'dusk', 'night'];
+  b.addEventListener('click', () => { const i = order.indexOf(ATMOS.auto ? 'auto' : ATMOS.key); const n = order[(i + 1) % order.length]; ATMOS.auto = n === 'auto'; setTod(ATMOS.auto ? todNow() : n); });
+  $('.top .right').prepend(b);
+  if (qTod && TOD[qTod]) { ATMOS.auto = false; setTod(qTod, true); } else setTod(todNow(), true);
+  setInterval(() => { if (ATMOS.auto && todNow() !== ATMOS.key) setTod(todNow()); }, 60000);
+}
+
 const clock = new THREE.Clock();
 let nearKey = '';
 let frameAt = performance.now();
@@ -814,9 +930,10 @@ renderer.setAnimationLoop(() => {
   if (nowT - lastQ > 1200) {
     lastQ = nowT;
     const floorPR = Math.min(MAX_PR, 1.25);
-    if (ftAvg > 30 && shadowEvery < 8) shadowEvery += 2;
-    else if (ftAvg > 30 && prNow > floorPR) { prNow = Math.max(floorPR, prNow - 0.25); renderer.setPixelRatio(prNow); }
-    else if (ftAvg < 18 && prNow < MAX_PR) { prNow = Math.min(MAX_PR, prNow + 0.25); renderer.setPixelRatio(prNow); }
+    if (ftAvg > 30 && bloomOn && composer) bloomOn = false; // 느리면 빛 번짐부터 끈다
+    else if (ftAvg > 30 && shadowEvery < 8) shadowEvery += 2;
+    else if (ftAvg > 30 && prNow > floorPR) { prNow = Math.max(floorPR, prNow - 0.25); renderer.setPixelRatio(prNow); if (composer) composer.setPixelRatio(prNow); }
+    else if (ftAvg < 18 && prNow < MAX_PR) { prNow = Math.min(MAX_PR, prNow + 0.25); renderer.setPixelRatio(prNow); if (composer) composer.setPixelRatio(prNow); }
   }
   if (frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
@@ -841,10 +958,11 @@ renderer.setAnimationLoop(() => {
   if (near.name !== nearKey) { nearKey = near.name; $('#near').textContent = near.name; $('#near-sub').textContent = near.sub; $('#go').textContent = near.btn; }
   controls.update();
   // 카메라가 언덕이나 땅 속으로 들어가 화면이 하얗게 되지 않게
+  atmosFrame(t, dt);
   { const floor = hillY(camera.position.x, camera.position.z) + 1.0; if (camera.position.y < floor) camera.position.y = floor; }
-  renderer.render(scene, camera);
+  if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
 });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
 /* 공간마다 테마곡(잔잔한 피아노, Pixabay 콘텐츠 라이선스): 공간마다 여러 곡을 차례로 틀고, 걸어가면 천천히 바뀐다 */
 const THEME = {
   plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 5 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '무지개 정원', n: 2 }
