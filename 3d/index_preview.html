@@ -6390,7 +6390,7 @@ const FX = (() => {
       beam.material.uniforms.o.value = 0.2 * lift * rise; beam.material.uniforms.t.value = t;
       beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
       cross.visible = protestant(); if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
-      if (bloom) bloom.strength = 0.32 + 0.18 * lift;
+      if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
     } else if (act === scenes.grave) {
       const sd = SUN[S.time];
       shafts.visible = !!sd && S.time !== 'dusk' && !lite;
@@ -6400,7 +6400,7 @@ const FX = (() => {
       pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.5; moveMotes(pollen, t, 'drift'); }
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
       petals.visible = S.form === 'tree' && S.tree === 'cherry' && !lite; if (petals.visible) { petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
-      if (bloom) bloom.strength = { morning: 0.28, day: 0.18, dusk: 0.42, night: 0.6 }[S.time] || 0.3;
+      if (bloom) { bloom.threshold = S.time === 'night' ? 1.1 : 1.5; bloom.strength = { morning: 0.2, day: 0.12, dusk: 0.3, night: 0.45 }[S.time] || 0.2; }
     }
   }
   function render() {
