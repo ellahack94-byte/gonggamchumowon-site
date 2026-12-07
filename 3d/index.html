@@ -5723,6 +5723,7 @@ document.querySelectorAll('#place button').forEach((b) => b.addEventListener('cl
 
 /* ---------- views: 추모관 and 추모갤러리 ---------- */
 let view = 'hall';
+window.chumowonView = (v) => { if (['hall', 'gallery', 'guest'].includes(v)) setView(v); }; // 앱의 '시작하기' 안내에서 추모갤러리로 바로 데려갈 때
 function setView(v) {
   view = v;
   $('#tab-hall').setAttribute('aria-selected', String(v === 'hall'));
