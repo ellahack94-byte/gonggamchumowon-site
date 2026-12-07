@@ -2822,7 +2822,7 @@ function buildGrave() {
     }
     return mergeGeometries(parts);
   }
-  const firTex = loadTex('assets/tree_fir.webp'), broadTex = loadTex('assets/tree_broad.webp');
+  const firTex = loadTex('assets/tree_fir.webp?v=2'), broadTex = loadTex('assets/tree_broad.webp?v=2');
   [firTex, broadTex].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); });
   const treeMat = (t) => new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.45, alphaTest: 0.42, side: THREE.DoubleSide });
   const FAR_KINDS = [
@@ -6354,7 +6354,7 @@ const FX = (() => {
   const shafts = new THREE.Group(); G.add(shafts);
   const sm = shaftMat('#fff1d2', 0);
   for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35 + i * 0.08, 0.9 + i * 0.15, 16, 24, 1, true), sm); m.userData.off = [(i - 2) * 2.3, (i % 2 ? 1.2 : -1.4)]; shafts.add(m); }
-  const pollen = motes(Math.round(220 * few), 0.06, '#fff3d0', [-9, 0.3, -7, 18, 5, 14]); G.add(pollen);
+  const pollen = motes(Math.round(220 * few), 0.13, '#fff3d0', [-9, 0.3, -7, 18, 5, 14]); G.add(pollen);
   const fireflies = motes(Math.round(160 * few), 0.16, '#e6ffa8', [-11, 0.4, -9, 22, 3, 18]); G.add(fireflies);
   const petals = motes(Math.round(140 * few), 0.09, '#ffd6e2', [-8, 0, -6, 16, 7, 12]); petals.material.blending = THREE.NormalBlending; G.add(petals);
 
@@ -6407,6 +6407,7 @@ const FX = (() => {
     if (composer && on && !lite && !HQ) { rp.scene = scenes.active.scene; if (composer.renderer.getPixelRatio() !== composer._pixelRatio) size(); composer.render(); }
     else renderer.render(scenes.active.scene, camera);
   }
+  window.__fx = { shafts, pollen, fireflies, beam, get on() { return on; } }; // TEMP 점검용
   return { frame, render, intro, slow() { on = false; }, get on() { return on; } };
 })();
 { const _set = setScene; setScene = (name) => { _set(name); FX.intro(name); }; FX.intro(S.scene); }
