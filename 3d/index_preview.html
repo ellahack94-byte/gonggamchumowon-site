@@ -6387,7 +6387,7 @@ const FX = (() => {
     if (act === scenes.altar) {
       const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
       const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
-      beam.material.uniforms.o.value = 0.2 * lift * rise; beam.material.uniforms.t.value = t;
+      beam.material.uniforms.o.value = 0.34 * lift * rise; beam.material.uniforms.t.value = t;
       beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
       cross.visible = protestant(); if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
       if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
@@ -6396,8 +6396,8 @@ const FX = (() => {
       shafts.visible = !!sd && S.time !== 'dusk' && !lite;
       if (shafts.visible) { const d = new THREE.Vector3(...sd).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
         shafts.children.forEach((m) => { m.quaternion.copy(q); m.position.set(m.userData.off[0], 0, m.userData.off[1]).add(d.clone().multiplyScalar(8)); });
-        sm.uniforms.o.value = S.time === 'morning' ? 0.13 : 0.08; sm.uniforms.t.value = t; }
-      pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.5; moveMotes(pollen, t, 'drift'); }
+        sm.uniforms.o.value = S.time === 'morning' ? 0.24 : 0.14; sm.uniforms.t.value = t; }
+      pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.75; moveMotes(pollen, t, 'drift'); }
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
       petals.visible = S.form === 'tree' && S.tree === 'cherry' && !lite; if (petals.visible) { petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
       if (bloom) { bloom.threshold = S.time === 'night' ? 1.1 : 1.5; bloom.strength = { morning: 0.2, day: 0.12, dusk: 0.3, night: 0.45 }[S.time] || 0.2; }
