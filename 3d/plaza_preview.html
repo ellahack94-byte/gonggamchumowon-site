@@ -815,10 +815,10 @@ $('#cam-me').addEventListener('click', () => { const o = camera.position.clone()
    ④ 추모하는 분마다 떠 있는 작은 빛 ⑤ 밤의 반딧불 ⑥ 처음 들어올 때 하늘에서 천천히 내려오는 입장 연출.
    느린 휴대폰에서는 빛 번짐부터 끈다. */
 const TOD = {
-  dawn:  { n: '새벽', sky: 'morning', env: 0.55, hemi: ['#dfe2f2', '#2a2530', 0.45], sun: ['#ffc7a2', 1.5, [-40, 9, -30]], fog: ['#a7a1b2', 30, 120], exp: 1.0, lamp: 0.9, wall: 0.35, glow: 0.7, pillar: 0.28, fire: 1, fly: 0.2, bloom: 0.55 },
-  day:   { n: '낮', sky: 'day', env: 0.9, hemi: ['#e6efff', '#3a3528', 0.7], sun: ['#fff3e0', 2.9, [30, 42, 22]], fog: ['#c4d0da', 55, 170], exp: 1.0, lamp: 0.25, wall: 0.12, glow: 0.18, pillar: 0.1, fire: 0.8, fly: 0, bloom: 0.3 },
-  dusk:  { n: '노을', sky: 'dusk', env: 0.7, hemi: ['#ffd9b5', '#2a2530', 0.55], sun: ['#ffb27c', 2.4, [36, 14, 44]], fog: ['#8a7c7a', 38, 125], exp: 1.1, lamp: 1.4, wall: 0.28, glow: 1, pillar: 0.38, fire: 1, fly: 0.45, bloom: 0.7 },
-  night: { n: '밤', sky: 'night', env: 0.32, hemi: ['#4a5a86', '#0b0b12', 0.24], sun: ['#a8bcff', 0.5, [-30, 40, 20]], fog: ['#121828', 24, 105], exp: 1.18, lamp: 2.6, wall: 0.55, glow: 1.25, pillar: 0.6, fire: 1.3, fly: 1, bloom: 0.95 },
+  dawn:  { n: '새벽', sky: 'morning', env: 0.55, hemi: ['#dfe2f2', '#2a2530', 0.45], sun: ['#ffc7a2', 1.5, [-40, 9, -30]], fog: ['#a7a1b2', 30, 120], exp: 1.0, lamp: 0.9, wall: 0.35, glow: 0.7, pillar: 0.28, fire: 1, fly: 0.2, bloom: 0.45, bg: 0.85 },
+  day:   { n: '낮', sky: 'day', env: 0.9, hemi: ['#e6efff', '#3a3528', 0.7], sun: ['#fff3e0', 2.9, [30, 42, 22]], fog: ['#c4d0da', 55, 170], exp: 1.0, lamp: 0.25, wall: 0.12, glow: 0.18, pillar: 0.1, fire: 0.8, fly: 0, bloom: 0.25, bg: 1 },
+  dusk:  { n: '노을', sky: 'dusk', env: 0.7, hemi: ['#ffd9b5', '#2a2530', 0.55], sun: ['#ffb27c', 2.4, [36, 14, 44]], fog: ['#8a7c7a', 38, 125], exp: 1.1, lamp: 1.2, wall: 0.28, glow: 0.85, pillar: 0.38, fire: 1, fly: 0.45, bloom: 0.5, bg: 1 },
+  night: { n: '밤', sky: 'night', env: 0.32, hemi: ['#4a5a86', '#0b0b12', 0.24], sun: ['#a8bcff', 0.5, [-30, 40, 20]], fog: ['#121828', 24, 105], exp: 1.12, lamp: 1.5, wall: 0.45, glow: 0.8, pillar: 0.55, fire: 1.2, fly: 1, bloom: 0.62, bg: 0.22 },
 };
 const ATMOS = { key: 'dusk', auto: true, sky: '', k: null, cur: null };
 function todNow() { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours() + new Date().getUTCMinutes() / 60; return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19.5 ? 'dusk' : 'night'; }
@@ -835,7 +835,7 @@ let composer = null, bloomPass = null, bloomOn = true;
 try {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.7, 0.55, 0.82);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.5, 0.9);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   composer.setPixelRatio(prNow); composer.setSize(innerWidth, innerHeight);
@@ -876,13 +876,13 @@ const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
 function atmosFrame(t, dt) {
   const T = ATMOS.k, C = ATMOS.cur, a = Math.min(1, dt * 0.8);
   // 시간대가 바뀌면 몇 초에 걸쳐 부드럽게 넘어간다
-  for (const k of ['env', 'exp', 'lamp', 'wall', 'glow', 'pillar', 'fire', 'fly', 'bloom']) C[k] += (T[k] - C[k]) * a;
+  for (const k of ['env', 'exp', 'lamp', 'wall', 'glow', 'pillar', 'fire', 'fly', 'bloom', 'bg']) C[k] += (T[k] - C[k]) * a;
   C.hemiC.lerp(T.hemiC, a); C.hemiG.lerp(T.hemiG, a); C.sunC.lerp(T.sunC, a); C.fogC.lerp(T.fogC, a); C.sunP.lerp(T.sunP, a);
   C.hemi[2] += (T.hemi[2] - C.hemi[2]) * a; C.sun[1] += (T.sun[1] - C.sun[1]) * a; C.fog[1] += (T.fog[1] - C.fog[1]) * a; C.fog[2] += (T.fog[2] - C.fog[2]) * a;
   hemiL.color.copy(C.hemiC); hemiL.groundColor.copy(C.hemiG); hemiL.intensity = C.hemi[2];
   sun.color.copy(C.sunC); sun.intensity = C.sun[1]; sun.position.copy(C.sunP);
   scene.fog.color.copy(C.fogC); scene.fog.near = C.fog[1]; scene.fog.far = C.fog[2];
-  scene.environmentIntensity = C.env; renderer.toneMappingExposure = C.exp;
+  scene.environmentIntensity = C.env; scene.backgroundIntensity = C.bg; renderer.toneMappingExposure = C.exp;
   lampMat.emissiveIntensity = C.lamp; wallMat.emissiveIntensity = C.wall;
   GLOWS.forEach((g) => { g.material.opacity = Math.min(1, C.glow); });
   lightPillarMat.uniforms.o.value = C.pillar; lightPillarMat.uniforms.t.value = t;
