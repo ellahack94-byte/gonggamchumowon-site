@@ -81,6 +81,9 @@
     <div id="stats" class="list" style="margin-top:18px" hidden>
       <p class="lead">최근 14일 동안 날짜별로 얼마나 쓰였는지예요(한국 시간 기준). 누가 했는지는 담지 않아요.</p>
       <div id="statbox"><p class="empty">통계 탭을 누르면 불러와요.</p></div>
+      <h3 style="margin-top:26px">이용 흐름 (만든 주별)</h3>
+      <p class="lead">그 주에 만든 추모관이 사진 → 가족 → 로그인 → 다시 찾기까지 몇 곳이나 이어졌는지예요. 운영자 공개 분향소와 시험 추모관은 뺐어요.</p>
+      <div id="funnelbox"><p class="empty">통계 탭을 누르면 불러와요.</p></div>
     </div>
 
     <div id="inqs" class="list" style="margin-top:18px" hidden>
@@ -148,7 +151,7 @@ document.querySelectorAll('[role=tab]').forEach((t) => t.onclick = () => {
   if (t.dataset.tab === 'inqs') loadInqs();
   if (t.dataset.tab === 'wrs') loadWrs();
   if (t.dataset.tab === 'pays') loadPays();
-  if (t.dataset.tab === 'stats') loadStats();
+  if (t.dataset.tab === 'stats') { loadStats(); loadFunnel(); }
 });
 
 const INQ_ST = { open: '답변 전', answered: '답변함', closed: '마침' };
@@ -200,6 +203,24 @@ async function loadStats() {
       </table></div>
       <p class="cnt" style="margin-top:8px">새 가입은 앱을 처음 연 휴대폰 수예요(구글 연결 전 익명 계정 포함). 부고장은 90일이 지나면 지워져서 전체 수가 줄 수 있어요.</p>`;
   } catch (e) { $('#statbox').innerHTML = '<p class="empty">불러오지 못했어요. (' + esc(e.code || e.message) + ')</p>'; }
+}
+
+const FCOLS = [['made', '만든 추모관'], ['photo1', '사진 1장+'], ['photo3', '사진 3장+'], ['family', '가족 초대됨'], ['linked', '로그인 연결'], ['back', '다음 날 이후 다시 옴']];
+async function loadFunnel() {
+  $('#funnelbox').innerHTML = '<p class="empty">불러오는 중…</p>';
+  try {
+    const { weeks } = await call('adminFunnel', { weeks: 6 });
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-');
+    const wk = (k) => { const d = new Date(k + 'T00:00:00+09:00'); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주'; };
+    const tot = Object.fromEntries(FCOLS.map(([k]) => [k, weeks.reduce((a, w) => a + w[k], 0)]));
+    const cell = (w, k) => (k === 'made' ? `<td class="${w[k] ? '' : 'z'}">${w[k]}</td>` : `<td class="${w[k] ? '' : 'z'}">${w[k]} <span class="cnt">${pct(w[k], w.made)}</span></td>`);
+    $('#funnelbox').innerHTML = `<div class="tbl"><table>
+        <thead><tr><th>만든 주</th>${FCOLS.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead>
+        <tbody>${weeks.map((w) => `<tr><td>${wk(w.week)}</td>${FCOLS.map(([k]) => cell(w, k)).join('')}</tr>`).join('')}
+        <tr><td><b>합계</b></td>${FCOLS.map(([k]) => cell(tot, k).replace('<td', '<td style="font-weight:700"')).join('')}</tr></tbody>
+      </table></div>
+      <p class="cnt" style="margin-top:8px">로그인하지 않은 앱 사용자의 추모관은 휴대폰에만 있어서 여기 잡히지 않아요. 앱 설치 수는 플레이 콘솔에서 봐요.</p>`;
+  } catch (e) { $('#funnelbox').innerHTML = '<p class="empty">불러오지 못했어요. (' + esc(e.code || e.message) + ')</p>'; }
 }
 
 async function loadFigs() {
