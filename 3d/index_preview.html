@@ -6396,6 +6396,34 @@ const FX = (() => {
   const pollen = motes(Math.round(220 * few), 0.13, '#fff3d0', [-9, 0.3, -7, 18, 5, 14]); G.add(pollen);
   const fireflies = motes(Math.round(160 * few), 0.16, '#e6ffa8', [-11, 0.4, -9, 22, 3, 18]); G.add(fireflies);
   const petals = motes(Math.round(140 * few), 0.09, '#ffd6e2', [-8, 0, -6, 16, 7, 12]); petals.material.blending = THREE.NormalBlending; G.add(petals);
+  /* 12/8 장지 장소마다 공기가 다르다(모양 있는 빛 없이: 안개 거리·안개 색·화면 색감·떠다니는 것만)
+     fn·ff: 안개 시작·끝 배수(작을수록 짙다), mix: 안개 색을 그 장소 색으로 얼마나, tint: 화면 색감, pet: 꽃잎 색 */
+  const PLOOK = {
+    hill:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
+    pine:     { fn: 0.7, ff: 0.75, fc: '#cbb98e', mix: 0.25, tint: [1.03, 1, 0.94] },
+    flowers:  { fn: 1, ff: 1, fc: '#f1d6dc', mix: 0.15, tint: [1.03, 0.99, 0.99], pet: '#ffc2d6' },
+    mountain: { fn: 0.55, ff: 0.6, fc: '#dde5ee', mix: 0.4, tint: [0.97, 0.99, 1.03] },
+    lake:     { fn: 0.8, ff: 0.85, fc: '#cfe1e9', mix: 0.3, tint: [0.97, 1, 1.03] },
+    church:   { fn: 1, ff: 1, fc: '#eeeeea', mix: 0.15, tint: [1, 1, 1.01] },
+    temple:   { fn: 0.75, ff: 0.8, fc: '#d9c7a2', mix: 0.25, tint: [1.03, 0.99, 0.93] },
+    seaside:  { fn: 0.85, ff: 0.85, fc: '#c4dbe8', mix: 0.35, tint: [0.96, 1, 1.04] },
+    island:   { fn: 0.9, ff: 0.95, fc: '#cfe6ee', mix: 0.25, tint: [0.98, 1.01, 1.03] },
+    royal:    { fn: 0.6, ff: 0.65, fc: '#b8c3ae', mix: 0.35, tint: [0.98, 1, 0.97] },
+    park:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
+    rainbow:  { fn: 1, ff: 1, fc: '#f3e6f2', mix: 0.15, tint: [1.02, 1, 1.02], pet: '#ffe1f0' },
+  };
+  let placeKey = '', fogBase = null, fogSet = null;
+  function placeAir() { // 장소·시간이 바뀔 때 한 번만 안개를 맞춘다(다른 코드가 안개를 바꾸면 그걸 새 기준으로)
+    const F = G.fog; if (!F) return;
+    const changed = !fogSet || F.near !== fogSet.n || F.far !== fogSet.f || !F.color.equals(fogSet.c);
+    if (changed) fogBase = { n: F.near, f: F.far, c: F.color.clone() };
+    const k = S.place + '|' + S.time;
+    if (!changed && k === placeKey) return;
+    const P = PLOOK[S.place] || PLOOK.hill, nightK = S.time === 'night' ? 0.25 : 1;
+    F.near = fogBase.n * P.fn; F.far = fogBase.f * P.ff;
+    F.color.copy(fogBase.c); if (P.fc) F.color.lerp(new THREE.Color(P.fc), P.mix * nightK);
+    fogSet = { n: F.near, f: F.far, c: F.color.clone() }; placeKey = k;
+  }
 
   // ---- 빛 번짐 ----
   let composer = null, rp = null, bloom = null, grade = null, on = !LOW;
@@ -6445,7 +6473,7 @@ const FX = (() => {
       g.lit.value = ez; g.rad.value = 0.55 + ez * 0.45; g.t.value = t % 10; g.asp.value = innerWidth / innerHeight;
       const L = TLOOK[S.theme] || TLOOK.hall;
       g.vig.value = act === scenes.altar ? L.vig : nite ? 0.55 : 0.32; g.con.value = act === scenes.altar ? 0.14 : 0.1;
-      g.ex.value = act === scenes.altar ? L.exp : 1; if (act === scenes.altar) g.tint.value.set(...L.tint); else g.tint.value.set(1, 1, 1);
+      g.ex.value = act === scenes.altar ? L.exp : 1; if (act === scenes.altar) g.tint.value.set(...L.tint); else g.tint.value.set(...(PLOOK[S.place] || PLOOK.hill).tint);
     }
     if (act === scenes.altar) {
       const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
@@ -6467,7 +6495,10 @@ const FX = (() => {
         sm.uniforms.o.value = S.time === 'morning' ? 0.24 : 0.14; sm.uniforms.t.value = t; }
       pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.75; moveMotes(pollen, t, 'drift'); }
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
-      petals.visible = S.form === 'tree' && S.tree === 'cherry' && !lite; if (petals.visible) { petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
+      placeAir();
+      const PL = PLOOK[S.place] || PLOOK.hill;
+      const cherry = S.form === 'tree' && S.tree === 'cherry';
+      petals.visible = (cherry || (!!PL.pet && !nite)) && !lite; if (petals.visible) { petals.material.color.set(cherry ? '#ffd6e2' : PL.pet); petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
       if (bloom) { bloom.threshold = S.time === 'night' ? 1.1 : 1.5; bloom.strength = { morning: 0.2, day: 0.12, dusk: 0.3, night: 0.45 }[S.time] || 0.2; }
     }
   }
