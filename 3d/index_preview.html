@@ -6411,8 +6411,8 @@ const FX = (() => {
     g.visible = false; A.add(g); TFX.garden = g; }
   const sparkle = motes(Math.round(120 * few), 0.05, '#ffe7a8', [-2.4, 0.4, -1.6, 4.8, 3.4, 3.4]); A.add(sparkle);
   // 빛살이 나오는 자리: 영정 뒤 벽 위쪽의 은은한 빛(하늘에서 비추는 듯). 이 빛을 화환·꽃 제단이 가려 틈으로 빛살이 퍼진다
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: new THREE.Color(2.4, 2.1, 1.7), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-  halo.position.set(0, 2.85, -1.74); halo.scale.set(2.2, 1.7, 1); halo.renderOrder = 2; A.add(halo);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: new THREE.Color(1.9, 1.7, 1.4), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  halo.position.set(0, 2.35, -1.74); halo.scale.set(1.3, 1.0, 1); halo.renderOrder = 2; A.add(halo);
   const HALO = { // 테마별 빛살: 세기, 색, 영정 뒤 빛 크기·밝기
     hall: [0.9, '#ffe2b8', 1, 1], columbarium: [0.45, '#f3f6ff', 0.8, 0.7], temple: [1.0, '#ffcf88', 1.1, 1.1], chapel: [1.1, '#fff1dc', 0.9, 1],
     hanok: [0.8, '#ffdcae', 1, 0.95], garden: [0.55, '#fff4d6', 0.8, 0.8], vip: [1.2, '#ffd98f', 1.2, 1.2], pet: [0.7, '#fff0e6', 0.9, 0.9],
@@ -6523,9 +6523,9 @@ const FX = (() => {
       let str = 0;
       if (act === scenes.altar) {
         const H = HALO[S.theme] || HALO.hall, dim = { candle: 1, soft: 0.8, bright: 0.55 }[S.light] || 0.8;
-        halo.scale.set(2.2 * H[2], 1.7 * H[2], 1); halo.material.opacity = H[3] * (FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 3000) : 1);
+        halo.scale.set(1.3 * H[2], 1.0 * H[2], 1); halo.material.opacity = H[3] * (FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 3000) : 1);
         v.copy(cross.visible ? new THREE.Vector3(0, 2.98, -1.73) : halo.position);
-        str = H[0] * dim; U.col.set(H[1]); U.thr = 1.0; U.rad = 0.55; U.dens = 0.9; U.decay = 0.955;
+        str = H[0] * dim; U.col.set(H[1]); U.thr = 1.35; U.rad = 0.3; U.dens = 0.9; U.decay = 0.955;
       } else if (act === scenes.grave && act.sunLight) {
         const d = act.sunLight.position.clone().normalize(); v.copy(camera.position).addScaledVector(d, 200);
         str = { morning: 0.85, day: 0.5, dusk: 0.9, night: 0 }[S.time] || 0; U.col.set({ morning: '#ffe3bf', dusk: '#ffb987' }[S.time] || '#fff4e0');
