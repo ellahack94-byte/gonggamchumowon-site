@@ -6454,6 +6454,22 @@ const FX = (() => {
     park:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
     rainbow:  { fn: 1, ff: 1, fc: '#f3e6f2', mix: 0.15, tint: [1.02, 1, 1.02], pet: '#ffe1f0' },
   };
+  /* 12/8 카메라가 나무 속으로 들어가면 화면이 시커먼 잎 덩어리로 덮였다 → 카메라가 들어간 나무·물건은 그동안만 숨긴다 */
+  let nearList = null, nearKey = '', nearFrame = 0;
+  const _sph = new THREE.Sphere(), _hidden = new Set();
+  function nearHide() {
+    if (++nearFrame % 5) return;
+    const k = S.place + '|' + S.form;
+    if (k !== nearKey) { nearKey = k; _hidden.forEach((o) => { o.visible = true; }); _hidden.clear(); nearList = [];
+      G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z); if (r > 0.6 && r < 14) nearList.push(o); }); }
+    for (const o of nearList) {
+      if (!_hidden.has(o) && !o.visible) continue;
+      _sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      const inside = _sph.center.distanceTo(camera.position) < _sph.radius * 0.85 + 0.4;
+      if (inside && o.visible) { o.visible = false; _hidden.add(o); }
+      else if (!inside && _hidden.has(o)) { o.visible = true; _hidden.delete(o); }
+    }
+  }
   let placeKey = '', fogBase = null, fogSet = null;
   function placeAir() { // 장소·시간이 바뀔 때 한 번만 안개를 맞춘다(다른 코드가 안개를 바꾸면 그걸 새 기준으로)
     const F = G.fog; if (!F) return;
@@ -6560,6 +6576,7 @@ const FX = (() => {
       pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.75; moveMotes(pollen, t, 'drift'); }
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
       placeAir();
+      nearHide();
       const PL = PLOOK[S.place] || PLOOK.hill;
       const cherry = S.form === 'tree' && S.tree === 'cherry';
       petals.visible = (cherry || (!!PL.pet && !nite)) && !lite; if (petals.visible) { petals.material.color.set(cherry ? '#ffd6e2' : PL.pet); petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
