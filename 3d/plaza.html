@@ -44,6 +44,9 @@ canvas{display:block;touch-action:none}
 .back:focus-visible,.menu a:focus-visible,.card button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tag{position:fixed;left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:11px;color:var(--sub);opacity:.8}
 .right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+/* 12/8 휴대폰 폭(360~420)에서 하늘 단추가 더해져 '나가기·추모 광장·지금 광장에 나 혼자'가 두 줄로 깨지던 것 */
+.pill,.back,.brand b{white-space:nowrap}
+@media (max-width:440px){.brand b{font-size:21px}.brand span{font-size:11.5px}.pill{padding:8px 11px;font-size:12.5px;gap:6px}#sky span{display:none}}
 .music{color:var(--ink);font:600 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .music[aria-pressed="true"]{color:var(--gold)}
 .music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
