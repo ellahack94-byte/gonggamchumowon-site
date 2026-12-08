@@ -430,6 +430,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
@@ -625,7 +630,9 @@ try {
 /* ?hq=1: 홈페이지 사진을 찍을 때만. 해상도를 낮추지 않고 그림자도 최고로 그린다. */
 const HQ = new URLSearchParams(location.search).get('hq') === '1';
 const LOW = !HQ && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
-const MAX_PR = HQ ? (window.devicePixelRatio || 1) : Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2);
+/* 12/8 대표님: 앱에서 끊김. 휴대폰은 1.5배까지만 그리고, 해상도를 자주 바꾸지 않는다(바꿀 때마다 화면 버퍼를 새로 만들어 끊긴다) */
+const MOBILE = !!window.ChumowonApp || /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // 앱 안에서만 가볍게(휴대폰 브라우저는 이미 부드러움, 12/8)
+const MAX_PR = HQ ? (window.devicePixelRatio || 1) : Math.min(window.devicePixelRatio || 1, MOBILE ? (LOW ? 1.25 : 1.5) : LOW ? 1.5 : 2);
 let prTarget = MAX_PR, prNow = MAX_PR;
 renderer.setPixelRatio(prNow);
 ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4); // 비스듬히 보이는 바닥·벽 무늬를 또렷하게
@@ -1641,7 +1648,7 @@ function buildAltar() {
     if (k === 'columbarium') {
       const nm = (rx, ry) => {
         const t = (n, m) => { const x = tex(n, () => nicheTex(5, m)).clone(); x.repeat.set(rx, ry); x.needsUpdate = true; return x; };
-        return new THREE.MeshStandardMaterial({ map: t('nicheC', 'color'), emissiveMap: t('nicheG', 'glow'), emissive: new THREE.Color('#fff2dc'), emissiveIntensity: 0.6,
+        return new THREE.MeshStandardMaterial({ map: t('nicheC', 'color'), emissiveMap: t('nicheG', 'glow'), emissive: new THREE.Color('#fff2dc'), emissiveIntensity: 0.22,
           metalnessMap: t('nicheM', 'metal'), roughnessMap: t('nicheR', 'rough'), metalness: 1, roughness: 1, envMap: envTex, envMapIntensity: 0.9 });
       };
       g.add(panel(16, 4.0, nm(4.7, 1.17), 0, 2.05, BACK_Z + 0.005));
@@ -1793,7 +1800,7 @@ function buildAltar() {
   /* 테마별 재질과 빛 */
   const THEME = {
     hall: { floor: () => woodTex, side: '#1a1714', pillar: '#3b2617', bg: '#0c0b0a', lift: 0 },
-    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#cfc8bb', lift: 1.0, noRunner: true },
+    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#5b564f', lift: 0.15, expMul: 0.56, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
     pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: null, wall: '#fbf3e8', side: '#fbf3e8', pillar: '#e9d8c4', bg: '#3b3a40', lift: 0.7, noRunner: true },
@@ -2264,7 +2271,7 @@ function buildAltar() {
   }
   function applyLight() {
     const P = { candle: [18, 0.16, 0.86, 1.4], soft: [30, 0.34, 0.95, 2.0], bright: [50, 0.7, 1.05, 2.8] }[S.light];
-    key.intensity = P[0] * (1 + themeLift * 0.4); hemi.intensity = P[1] + themeLift; exposure = P[2] + themeLift * 0.12; rim.intensity = P[3];
+    key.intensity = P[0] * (1 + themeLift * 0.4); hemi.intensity = P[1] + themeLift; exposure = (P[2] + themeLift * 0.12) * ((THEME[S.theme] || {}).expMul || 1); rim.intensity = P[3];
     if (scenes && scenes.active === api) renderer.toneMappingExposure = exposure;
   }
   let exposure = 0.92;
@@ -2519,7 +2526,7 @@ function buildAltar() {
     scene: scene,
     get exposure() { return exposure; },
     cam: { pos: new THREE.Vector3(1.3, 1.85, 7.3), target: new THREE.Vector3(0, 1.2, -0.3), limits: { minAz: -1.5, maxAz: 1.5, minPol: 0.55, maxPol: 1.72, minD: 0.9, maxD: 11.5 }, pan: { x: 3.0, yMin: 0.5, yMax: 2.6, zMin: -1.2, zMax: 5.0 }, floor: 0.25, auto: false },
-    paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
+    woodCross: cross, paintFlowers: paintFlowers, applyReligion: applyReligion, applyBackdrop: applyBackdrop, applyTheme: applyTheme, updateGardenView: updateGardenView, markGarden: () => { gardenDirty = true; }, applyLight: applyLight, applyFrame: applyFrame,
     applyCandles: applyCandles, paintTexts: paintTexts, setPhotoFromImage: setPhotoFromImage, redrawPhoto: redrawPhoto, hasPhoto: () => !!portraitImg, photoTex: photoTex,
     resetPhoto: () => { portraitImg = null; redraw(photoTex, portraitDefault()); },
     burn: burn, offer: offer, avatarDo: avatarDo, avatar: AV, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
@@ -2818,7 +2825,7 @@ function buildGrave() {
     }
     return mergeGeometries(parts);
   }
-  const firTex = loadTex('assets/tree_fir.webp'), broadTex = loadTex('assets/tree_broad.webp');
+  const firTex = loadTex('assets/tree_fir.webp?v=2'), broadTex = loadTex('assets/tree_broad.webp?v=2');
   [firTex, broadTex].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); });
   const treeMat = (t) => new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.45, alphaTest: 0.42, side: THREE.DoubleSide });
   const FAR_KINDS = [
@@ -6294,7 +6301,217 @@ if (QS.get('selftest') === '1') window.__selftest = async () => {
   return { errs: errs, priced: priced, sale: SALE, tests: 'ok' };
 };
 const clock = new THREE.Clock();
-let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false, thinned = false, shadowEvery = 8;
+/* ---------- 분위기 효과(12/8 대표님: 상위 1% 그래픽) ----------
+   분향소: 영정 위로 내려오는 빛줄기와 그 속을 떠도는 먼지, 개신교는 뒷벽의 십자 빛.
+   장지: 시간대에 맞춘 햇살 기둥·꽃가루(아침·낮), 반딧불(노을·밤), 벚꽃잎(벚나무).
+   공통: 밝은 불빛만 은은히 번지는 빛 번짐, 처음 들어올 때 천천히 다가가는 입장 연출(한 번 누르면 끝).
+   느린 휴대폰(LOW·lite)에서는 빛 번짐과 입자를 줄이거나 끈다. */
+const FX = (() => {
+  const glowT = makeTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,246,228,1)'); g.addColorStop(0.3, 'rgba(255,232,196,.5)'); g.addColorStop(1, 'rgba(255,220,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  const add = THREE.AdditiveBlending;
+  function shaftMat(color, o) {
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false,
+      uniforms: { c: { value: new THREE.Color(color) }, o: { value: o }, t: { value: 0 } },
+      vertexShader: 'varying vec2 vu;varying vec3 vn;varying vec3 vv;void main(){vu=uv;vec4 w=modelViewMatrix*vec4(position,1.);vn=normalize(normalMatrix*normal);vv=normalize(-w.xyz);gl_Position=projectionMatrix*w;}',
+      fragmentShader: 'uniform vec3 c;uniform float o;uniform float t;varying vec2 vu;varying vec3 vn;varying vec3 vv;void main(){float e=pow(abs(dot(vn,vv)),1.8);float y=vu.y;float a=o*e*smoothstep(0.,.25,y)*(1.-smoothstep(.8,1.,y))*(.9+.1*sin(y*30.-t*1.5));gl_FragColor=vec4(c*a,a);}' });
+  }
+  function motes(n, size, color, box) {
+    const pos = new Float32Array(n * 3), seed = [];
+    for (let i = 0; i < n; i++) { seed.push([Math.random(), Math.random(), Math.random(), Math.random() * 6.28]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glowT, size, color, transparent: true, depthWrite: false, blending: add, opacity: 0 }));
+    p.frustumCulled = false; p.userData = { pos, seed, box, n }; return p;
+  }
+  function moveMotes(p, t, mode) {
+    const { pos, seed, box, n } = p.userData;
+    for (let i = 0; i < n; i++) { const s = seed[i];
+      let x = box[0] + s[0] * box[3], y = box[1] + s[1] * box[4], z = box[2] + s[2] * box[5];
+      if (mode === 'fall') { y = box[1] + box[4] - ((s[1] * box[4] + t * (0.35 + s[2] * 0.3)) % box[4]); x += Math.sin(t * 0.8 + s[3]) * 0.4; z += Math.cos(t * 0.6 + s[3]) * 0.3; }
+      else if (mode === 'fly') { x += Math.sin(t * 0.45 + s[3]) * 0.7; y += Math.sin(t * 0.9 + s[3] * 2) * 0.3; z += Math.cos(t * 0.38 + s[3]) * 0.7; }
+      else { x += Math.sin(t * 0.13 + s[3]) * 0.25; y += ((t * 0.03 + s[3]) % 1) * 0.4; z += Math.cos(t * 0.11 + s[3]) * 0.25; }
+      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; }
+    p.geometry.attributes.position.needsUpdate = true;
+  }
+  const few = LOW ? 0.5 : 1;
+
+  // ---- 분향소 ----
+  const A = scenes.altar.scene;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.78, 3.3, 40, 1, true), shaftMat('#ffe9c8', 0));
+  beam.position.set(0, 3.05, -0.42); beam.rotation.x = -0.12; beam.renderOrder = 6; A.add(beam);
+  const beamMotes = motes(Math.round(160 * few), 0.035, '#fff1d6', [-0.65, 1.3, -1.0, 1.3, 2.9, 1.0]); A.add(beamMotes);
+  // 개신교: 뒷벽에 십자 모양으로 빛이 새어 들어온다(빛의 교회)
+  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.785);
+  const crossM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.32), toneMapped: false });
+  cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 1.25), crossM));
+  { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.09), crossM); h.position.y = 0.26; cross.add(h); }
+  const crossHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55 })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.05); cross.add(crossHalo);
+  const crossRay = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false, uniforms: { o: { value: 0.22 } },
+    vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform float o;varying vec2 vu;void main(){float a=o*vu.y*vu.y*(1.-abs(vu.x-.5)*2.);gl_FragColor=vec4(vec3(1.,.95,.86)*a,a);}' }));
+  crossRay.rotation.x = -1.18; crossRay.position.set(0, -1.15, 1.8); crossRay.visible = false; cross.add(crossRay); // 잘려 보여서 끔(12/8)
+  cross.visible = false; A.add(cross);
+  // 테마마다 빛이 들어오는 곳이 다르다(12/8 대표님: 장소별·테마별로 제대로)
+  const slantMat = (color) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false,
+    uniforms: { c: { value: new THREE.Color(color) }, o: { value: 0 }, t: { value: 0 } },
+    vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 c;uniform float o;uniform float t;varying vec2 vu;void main(){float e=1.-abs(vu.x-.5)*2.;e=e*e;float a=o*e*smoothstep(.12,.7,vu.y)*(1.-smoothstep(.9,1.,vu.y))*(.88+.12*sin(vu.y*14.+t*.7+vu.x*5.));gl_FragColor=vec4(c*a,a);}' });
+  function shaft(from, to, w, color) { // 창에서 바닥으로 비스듬히 들어오는 빛(엇갈린 두 장이라 어느 쪽에서 봐도 보인다)
+    const d = to.clone().sub(from), L = d.length(), g = new THREE.Group(), m = slantMat(color);
+    const geo = new THREE.PlaneGeometry(w, L); geo.translate(0, -L / 2, 0);
+    const a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, m); b.rotation.y = Math.PI / 2; g.add(a, b);
+    g.position.copy(from); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); g.renderOrder = 6; g.userData.m = m; return g;
+  }
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const TFX = {};
+  { const g = new THREE.Group(); // 예배당: 옆·뒤 스테인드글라스 창에서 색 빛이 바닥으로
+    const cols = ['#9fc4ff', '#ffcf8a', '#f2a6c8', '#b8f0d0'];
+    let i = 0; for (const sx of [-1, 1]) g.add(shaft(V(sx * 4.3, 3.2, 0.3), V(sx * 1.6, 0, 0.6), 0.9, cols[i++ % 4]));
+    for (const sx of [-1, 1]) g.add(shaft(V(sx * 2.85, 3.4, -1.7), V(sx * 2.2, 0, 1.4), 0.85, sx < 0 ? '#ffd9a0' : '#c8dcff'));
+    g.visible = false; A.add(g); TFX.chapel = g; }
+  { const g = new THREE.Group(); // 한옥: 창호지 너머 낮은 햇살이 마루에 비스듬히 눕는다
+    for (const z of [0.4, 1.6, 2.8]) g.add(shaft(V(-4.3, 2.4, z), V(-0.6, 0, z + 0.6), 1.0, '#ffd9a6'));
+    g.add(shaft(V(-2.24, 2.5, -1.7), V(-1.3, 0, 1.6), 0.95, '#ffe2b8'));
+    g.visible = false; A.add(g); TFX.hanok = g; }
+  { const g = new THREE.Group(); // 정원 추모실: 큰 유리창으로 햇살이 쏟아진다
+    for (const x of [-2.6, -0.9, 0.9, 2.6]) g.add(shaft(V(x, 3.5, -1.75), V(x * 1.25 + 0.3, 0, 0.5), 1.0, '#fff2cf'));
+    g.visible = false; A.add(g); TFX.garden = g; }
+  const sparkle = motes(Math.round(120 * few), 0.05, '#ffe7a8', [-2.4, 0.4, -1.6, 4.8, 3.4, 3.4]); A.add(sparkle);
+  const TLOOK = { // 테마별: 빛줄기 세기·색, 가장자리 어둠, 밝기, 색감, 반짝이
+    hall:        { beam: 1, bc: '#ffe9c8', vig: 0.62, exp: 1, tint: [1, 0.98, 0.94], sp: 0 },
+    columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.45, exp: 0.94, tint: [0.97, 0.99, 1.03], sp: 0 },
+    temple:      { beam: 1.1, bc: '#ffd79a', vig: 0.6, exp: 0.97, tint: [1.04, 0.98, 0.9], sp: 0.55, spc: '#ffcf7a' },
+    chapel:      { beam: 0.55, bc: '#fff4e2', vig: 0.55, exp: 0.95, tint: [0.99, 0.99, 1.0], sp: 0 },
+    hanok:       { beam: 0.45, bc: '#ffe4bd', vig: 0.55, exp: 0.97, tint: [1.04, 0.99, 0.92], sp: 0 },
+    garden:      { beam: 0.2, bc: '#fff6dc', vig: 0.32, exp: 0.95, tint: [1.0, 1.01, 0.97], sp: 0.4, spc: '#fff1c4' },
+    vip:         { beam: 1.35, bc: '#ffe2a8', vig: 0.72, exp: 1, tint: [1.03, 0.99, 0.92], sp: 0.8, spc: '#ffd98a' },
+    pet:         { beam: 0.5, bc: '#fff0e0', vig: 0.35, exp: 0.97, tint: [1.02, 0.99, 0.97], sp: 0.6, spc: '#ffe3f0' },
+  };
+
+  // ---- 장지 ----
+  const G = scenes.grave.scene;
+  const SUN = { morning: [0.863, 0.477, -0.166], day: [0.567, 0.728, 0.384], dusk: [0.615, 0.128, 0.778] };
+  const shafts = new THREE.Group(); G.add(shafts);
+  const sm = shaftMat('#fff1d2', 0);
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35 + i * 0.08, 0.9 + i * 0.15, 16, 24, 1, true), sm); m.userData.off = [(i - 2) * 2.3, (i % 2 ? 1.2 : -1.4)]; shafts.add(m); }
+  const pollen = motes(Math.round(220 * few), 0.13, '#fff3d0', [-9, 0.3, -7, 18, 5, 14]); G.add(pollen);
+  const fireflies = motes(Math.round(160 * few), 0.16, '#e6ffa8', [-11, 0.4, -9, 22, 3, 18]); G.add(fireflies);
+  const petals = motes(Math.round(140 * few), 0.09, '#ffd6e2', [-8, 0, -6, 16, 7, 12]); petals.material.blending = THREE.NormalBlending; G.add(petals);
+  /* 12/8 장지 장소마다 공기가 다르다(모양 있는 빛 없이: 안개 거리·안개 색·화면 색감·떠다니는 것만)
+     fn·ff: 안개 시작·끝 배수(작을수록 짙다), mix: 안개 색을 그 장소 색으로 얼마나, tint: 화면 색감, pet: 꽃잎 색 */
+  const PLOOK = {
+    hill:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
+    pine:     { fn: 0.8, ff: 0.85, fc: '#cbb98e', mix: 0.2, tint: [1.03, 1, 0.94] },
+    flowers:  { fn: 1, ff: 1, fc: '#f1d6dc', mix: 0.15, tint: [1.03, 0.99, 0.99], pet: '#ffc2d6' },
+    mountain: { fn: 0.8, ff: 0.8, fc: '#dde5ee', mix: 0.22, tint: [0.97, 0.99, 1.03] },
+    lake:     { fn: 0.8, ff: 0.85, fc: '#cfe1e9', mix: 0.3, tint: [0.97, 1, 1.03] },
+    church:   { fn: 1, ff: 1, fc: '#eeeeea', mix: 0.15, tint: [1, 1, 1.01] },
+    temple:   { fn: 0.75, ff: 0.8, fc: '#d9c7a2', mix: 0.25, tint: [1.03, 0.99, 0.93] },
+    seaside:  { fn: 0.85, ff: 0.85, fc: '#c4dbe8', mix: 0.35, tint: [0.96, 1, 1.04] },
+    island:   { fn: 0.9, ff: 0.95, fc: '#cfe6ee', mix: 0.25, tint: [0.98, 1.01, 1.03] },
+    royal:    { fn: 0.75, ff: 0.8, fc: '#b8c3ae', mix: 0.25, tint: [0.98, 1, 0.97] },
+    park:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
+    rainbow:  { fn: 1, ff: 1, fc: '#f3e6f2', mix: 0.15, tint: [1.02, 1, 1.02], pet: '#ffe1f0' },
+  };
+  let placeKey = '', fogBase = null, fogSet = null;
+  function placeAir() { // 장소·시간이 바뀔 때 한 번만 안개를 맞춘다(다른 코드가 안개를 바꾸면 그걸 새 기준으로)
+    const F = G.fog; if (!F) return;
+    const changed = !fogSet || F.near !== fogSet.n || F.far !== fogSet.f || !F.color.equals(fogSet.c);
+    if (changed) fogBase = { n: F.near, f: F.far, c: F.color.clone() };
+    const k = S.place + '|' + S.time;
+    if (!changed && k === placeKey) return;
+    const P = PLOOK[S.place] || PLOOK.hill, nightK = S.time === 'night' ? 0.25 : 1;
+    F.near = fogBase.n * P.fn; F.far = fogBase.f * P.ff;
+    F.color.copy(fogBase.c); if (P.fc) F.color.lerp(new THREE.Color(P.fc), P.mix * nightK);
+    fogSet = { n: F.near, f: F.far, c: F.color.clone() }; placeKey = k;
+  }
+
+  // ---- 빛 번짐 ----
+  let composer = null, rp = null, bloom = null, grade = null, on = !LOW;
+  try {
+    composer = new EffectComposer(renderer); rp = new RenderPass(scenes.altar.scene, camera); composer.addPass(rp);
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+    // 12/8 시안처럼: 가장자리는 어둠에 잠기고 가운데(영정·비석)로 눈이 모인다. 처음엔 어둠 속에서 빛이 천천히 번져 켜진다. 아주 옅은 필름 결
+    grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, ex: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, vig: { value: 0.5 }, rad: { value: 1 }, lit: { value: 1 }, con: { value: 0.12 }, t: { value: 0 }, asp: { value: 1 } },
+      vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform sampler2D tDiffuse;uniform float ex;uniform vec3 tint;uniform float vig;uniform float rad;uniform float lit;uniform float con;uniform float t;uniform float asp;varying vec2 vu;' +
+        'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}' +
+        'void main(){vec4 c=texture2D(tDiffuse,vu);vec2 d=(vu-vec2(.5,.56))*vec2(asp,1.);float r=length(d);' +
+        'float v=1.-vig*smoothstep(.28*rad,.95*rad,r);float reveal=mix(smoothstep(.62*rad,.05,r),1.,lit);' +
+        'vec3 k=c.rgb*ex*tint*v*mix(.06,1.,reveal);k=mix(k,k*k*(3.-2.*k),con);k+=(h(vu*1000.+t)-.5)*.018;gl_FragColor=vec4(k,c.a);}' });
+    composer.addPass(grade);
+  } catch (e) { composer = null; }
+  function size() { if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); } }
+  size(); addEventListener('resize', size);
+
+  // ---- 입장 연출: 장면마다 처음 한 번 ----
+  const seen = {};
+  function intro(name) {
+    if (seen[name] || reduceMotion || HQ) return; seen[name] = true;
+    const c = scenes[name].cam, end = c.pos.clone(), tg = c.target.clone();
+    const ez = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+    const bf = () => (camera.aspect < 0.8 ? 52 : 40); // 기본 화각(화면 비율 따라)
+    let start, tw;
+    if (name === 'altar') {
+      /* 12/8 대표님 영상: 분향소 밖(천장 위)에서 날아 들어오며 벽·천장이 잘려 보였다. 분향소는 자리는 그대로 두고 화각만 좁혔다가 천천히 넓힌다(방 밖으로 안 나간다) */
+      start = end.clone().add(new THREE.Vector3(0, 0.12, 0));
+      tw = { at: performance.now() / 1000, dur: 5, fn: (k) => { const e = ez(k); camera.position.lerpVectors(start, end, e); camera.fov = bf() * (0.58 + 0.42 * e); camera.updateProjectionMatrix(); camera.lookAt(tg); } };
+    } else {
+      const back = end.clone().sub(tg).multiplyScalar(1.8); back.y += 5; start = tg.clone().add(back);
+      tw = { at: performance.now() / 1000, dur: 6, fn: (k) => { camera.position.lerpVectors(start, end, ez(k)); camera.lookAt(tg); } };
+    }
+    camera.position.copy(start); camTweens.push(tw);
+    const stop = () => { const i = camTweens.indexOf(tw); if (i >= 0) { camTweens.splice(i, 1); camera.position.copy(end); } camera.fov = bf(); camera.updateProjectionMatrix(); };
+    controls.addEventListener('start', stop, { once: true });
+    FX.introAt = performance.now();
+  }
+
+  function frame(t) {
+    const act = scenes.active, nite = S.time === 'night' || S.time === 'dusk';
+    if (grade) { // 입장: 처음 4.5초 동안 어둠 속에서 가운데부터 빛이 퍼진다
+      const g = grade.uniforms, e = FX.introAt ? (performance.now() - FX.introAt) / 1000 : 99;
+      const k = Math.min(1, Math.max(0, (e - 0.4) / 4.5)), ez = k * k * (3 - 2 * k);
+      g.lit.value = ez; g.rad.value = 0.55 + ez * 0.45; g.t.value = t % 10; g.asp.value = innerWidth / innerHeight;
+      const L = TLOOK[S.theme] || TLOOK.hall;
+      g.vig.value = act === scenes.altar ? L.vig : nite ? 0.55 : 0.32; g.con.value = act === scenes.altar ? 0.14 : 0.1;
+      g.ex.value = act === scenes.altar ? L.exp : 1; if (act === scenes.altar) g.tint.value.set(...L.tint); else g.tint.value.set(...(PLOOK[S.place] || PLOOK.hill).tint);
+    }
+    if (act === scenes.altar) {
+      const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
+      const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
+      const L = TLOOK[S.theme] || TLOOK.hall;
+      beam.material.uniforms.o.value = 0.34 * lift * rise * L.beam; beam.material.uniforms.t.value = t; beam.material.uniforms.c.value.set(L.bc);
+      beam.visible = false; // 12/8 대표님: 움직이면 빛 그래픽이 잘려 보임 → 모양이 있는 빛줄기는 쓰지 않는다
+      for (const k in TFX) { const on = false; TFX[k].visible = on; if (on) TFX[k].children.forEach((m) => { m.userData.m.uniforms.o.value = (k === 'garden' ? 0.3 : k === 'hanok' ? 0.42 : 0.55) * rise * (S.light === 'bright' ? 0.7 : 1); m.userData.m.uniforms.t.value = t; }); }
+      sparkle.visible = L.sp > 0 && !lite; if (sparkle.visible) { sparkle.material.color.set(L.spc); sparkle.material.opacity = L.sp * rise * (0.75 + Math.sin(t * 2.2) * 0.25); moveMotes(sparkle, t, 'drift'); }
+      beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
+      cross.visible = protestant(); if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
+      if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
+      if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
+    } else if (act === scenes.grave) {
+      const sd = SUN[S.time];
+      shafts.visible = false; // 12/8: 모양 있는 빛기둥은 움직이면 잘려 보여서 끔
+      if (shafts.visible) { const d = new THREE.Vector3(...sd).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+        shafts.children.forEach((m) => { m.quaternion.copy(q); m.position.set(m.userData.off[0], 0, m.userData.off[1]).add(d.clone().multiplyScalar(8)); });
+        sm.uniforms.o.value = S.time === 'morning' ? 0.24 : 0.14; sm.uniforms.t.value = t; }
+      pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.75; moveMotes(pollen, t, 'drift'); }
+      fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
+      placeAir();
+      const PL = PLOOK[S.place] || PLOOK.hill;
+      const cherry = S.form === 'tree' && S.tree === 'cherry';
+      petals.visible = (cherry || (!!PL.pet && !nite)) && !lite; if (petals.visible) { petals.material.color.set(cherry ? '#ffd6e2' : PL.pet); petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
+      if (bloom) { bloom.threshold = S.time === 'night' ? 1.1 : 1.5; bloom.strength = { morning: 0.2, day: 0.12, dusk: 0.3, night: 0.45 }[S.time] || 0.2; }
+    }
+  }
+  function render() {
+    if (composer && on && !lite && !HQ) { rp.scene = scenes.active.scene; if (composer.renderer.getPixelRatio() !== composer._pixelRatio) size(); composer.render(); }
+    else renderer.render(scenes.active.scene, camera);
+  }
+  return { frame, render, intro, slow() { on = false; }, get on() { return on; } };
+})();
+{ const _set = setScene; setScene = (name) => { _set(name); FX.intro(name); }; FX.intro(S.scene); }
+
+let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false, thinned = false, shadowEvery = 8, prCap = MAX_PR, fastChecks = 0;
+const loopStart = performance.now();
 controls.addEventListener('start', () => { interacting = true; });
 controls.addEventListener('end', () => { interacting = false; settleAt = performance.now() + 350; });
 function setPR(v) { v = Math.round(v * 4) / 4; if (v !== prNow) { prNow = v; renderer.setPixelRatio(v); } }
@@ -6329,20 +6546,24 @@ renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   frameNo++;
-  ftAvg += (Math.min(raw * 1000, 100) - ftAvg) * 0.05;
+  if (raw < 0.2) ftAvg += (raw * 1000 - ftAvg) * 0.05; // 화면이 가려졌다 돌아온 긴 틈은 느린 것으로 치지 않는다(그걸로 화질이 영영 내려가던 문제)
   const now = performance.now();
-  if (!HQ && now - lastPrCheck > 1200) {
+  if (!HQ && now - lastPrCheck > 1000 && now - loopStart > 3000 && !document.hidden) {
     lastPrCheck = now;
     /* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 버벅이면 ① 풀을 먼저 줄이고 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다(흐려 보임).
        ③ 그래도 초당 25장이 안 되면 가벼운 모드: 풀을 더 줄이고 그림자를 드물게, 해상도 하한 1 */
-    const prFloor = Math.min(MAX_PR, lite ? 1 : 1.25);
-    if (ftAvg > 30 && !thinned && scenes.active.lighten) { thinned = true; scenes.active.lighten(1); }
-    else if (ftAvg > 30 && shadowEvery < 24 && scenes.active !== scenes.grave) shadowEvery += 8; // 분향소: 해상도보다 그림자 다시 그리기를 먼저 줄인다
-    else if (ftAvg > 30 && prTarget > prFloor) prTarget = Math.max(prFloor, prTarget - 0.25);
-    else if (ftAvg < 18 && prTarget < MAX_PR) prTarget = Math.min(MAX_PR, prTarget + 0.25);
+    const prFloor = Math.min(MAX_PR, lite ? 0.85 : 1);
+    const slow = ftAvg > (MOBILE ? 21 : 30); // 초당 45장 아래면 한 단계씩 가볍게
+    if (slow) fastChecks = 0;
+    if (slow && !thinned && scenes.active.lighten) { thinned = true; scenes.active.lighten(1); }
+    else if (slow && shadowEvery < 24 && scenes.active !== scenes.grave) shadowEvery += 8;
+    else if (slow && prTarget > 1.25 && prTarget > prFloor) { prTarget = Math.max(prFloor, 1.25); prCap = prTarget; }
+    else if (slow && FX.on) FX.slow(); // 그래도 느리면 빛 번짐을 끈다
+    else if (slow && prTarget > prFloor) { prTarget = Math.max(prFloor, prTarget - 0.25); prCap = prTarget; }
+    else if (!slow && ftAvg < 13 && prTarget < prCap) { if (++fastChecks >= 5) { fastChecks = 0; prTarget = Math.min(prCap, prTarget + 0.25); } }
     if (!lite) { slowChecks = ftAvg > 40 && prTarget <= prFloor ? slowChecks + 1 : 0; if (slowChecks >= 3) { lite = true; try { scenes.grave.lighten(2); } catch (_) {} } }
   }
-  setPR(HQ ? MAX_PR : interacting || now < settleAt ? Math.min(prTarget, LOW || lite ? 1 : 1.5) : prTarget);
+  setPR(HQ ? MAX_PR : prTarget); // 움직이는 동안 해상도를 바꾸지 않는다(그 왕복이 끊김)
   if (frameNo % (lite ? 90 : interacting ? 20 : shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
   if (scenes.active === scenes.altar && S.theme === 'garden' && frameNo % 120 === 0) { try { scenes.altar.markGarden(); scenes.altar.updateGardenView(); } catch (_) {} }
   const t = clock.elapsedTime;
@@ -6369,7 +6590,8 @@ renderer.setAnimationLoop(() => {
     if (camera.position.y < gy) { camera.position.y = gy; camera.updateMatrixWorld(); }
   }
   scenes.active.update(t, dt);
-  renderer.render(scenes.active.scene, camera);
+  FX.frame(t);
+  FX.render();
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
 </script>
