@@ -435,6 +435,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
@@ -830,7 +831,7 @@ function buildAltar() {
 
   const hemi = new THREE.HemisphereLight('#f4e8d4', '#1b130d', 0.25);
   scene.add(hemi);
-  const key = new THREE.SpotLight('#fff0da', 30, 0, 0.62, 0.8, 2);
+  const key = new THREE.SpotLight('#fff0da', 30, 0, 1.0, 1, 2); // 12/8 벽에 비친 조명 테두리가 비스듬한 빛줄기처럼 보여 가장자리를 끝까지 부드럽게
   key.position.set(0.6, 3.9, 3.3);
   key.target.position.set(0, 1.2, -0.7);
   key.castShadow = true;
@@ -928,7 +929,7 @@ function buildAltar() {
     for (const pz of [-1.5, 1.6, 4.7]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.2, 0.26), pillarMat);
       p.position.set(px, 2.1, pz);
-      p.castShadow = true; p.receiveShadow = true;
+      p.castShadow = false; p.receiveShadow = true; // 12/8 기둥 그림자가 뒷벽에 비스듬한 빛줄기처럼 보여 끔
       scene.add(p); occ(p, 'pillar');
     }
   }
@@ -940,7 +941,59 @@ function buildAltar() {
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(9, 10), sideMat);
   ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 4.3, 3.2);
   scene.add(ceil); occ(ceil, 'ceil');
+  /* 12/8 기본 분향소 다시 만들기: 맨 벽·맨 천장이던 방에 실제 장례식장 분향실처럼
+     옆벽 나무 징두리(아래쪽 나무판)·몰딩, 벽등과 벽에 번지는 불빛, 제단을 감싸는 나무 틀, 천장 우물반자(격자 들보)를 단다. 다른 테마에서는 숨긴다 */
+  const hallG = new THREE.Group(); scene.add(hallG);
+  const hallSides = []; // 카메라가 옆벽 쪽으로 나가면 그 벽의 장식은 숨긴다(방을 잘라 보는 시점에서 가리지 않게)
+  {
+    const washT = makeTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, h / 2); g.addColorStop(0, 'rgba(255,240,215,1)'); g.addColorStop(0.35, 'rgba(255,225,185,.45)'); g.addColorStop(1, 'rgba(255,215,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const walnut = new THREE.MeshStandardMaterial({ color: '#2b1d14', roughness: 0.42, metalness: 0.05 });
+    const trim = new THREE.MeshStandardMaterial({ color: '#4a3220', roughness: 0.38 });
+    const boxG = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+    for (const sx of [-1, 1]) {
+      const X = sx * 4.37, parts = [], trims = [], side = new THREE.Group(); hallG.add(side); hallSides.push({ g: side, sx });
+      parts.push(boxG(0.04, 1.0, 9.6, X, 0.5, 3.0)); // 징두리 판
+      trims.push(boxG(0.07, 0.06, 9.6, X - sx * 0.02, 1.03, 3.0)); // 띠 몰딩
+      trims.push(boxG(0.06, 0.13, 9.6, X - sx * 0.015, 0.065, 3.0)); // 걸레받이
+      trims.push(boxG(0.08, 0.1, 9.6, X - sx * 0.02, 4.05, 3.0)); // 천장 몰딩
+      for (let z = -1.6; z <= 7.6; z += 0.92) trims.push(boxG(0.055, 0.86, 0.05, X - sx * 0.02, 0.52, z)); // 판 사이 세로대
+      const pm = new THREE.Mesh(mergeGeometries(parts), walnut), tm = new THREE.Mesh(mergeGeometries(trims), trim);
+      pm.receiveShadow = tm.receiveShadow = true; side.add(pm, tm);
+      // 벽등: 기둥 사이마다. 갓은 은은히 빛나고, 위아래 벽으로 빛이 번진다(벽에 붙은 판이라 잘리지 않는다)
+      for (const z of [0.05, 3.15]) {
+        const br = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.09), trim); br.position.set(X - sx * 0.04, 2.35, z); side.add(br);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#f3e2c4', emissive: '#ffcf94', emissiveIntensity: 0.7, roughness: 0.8, side: THREE.DoubleSide }));
+        shade.position.set(X - sx * 0.17, 2.42, z); side.add(shade);
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.3), new THREE.MeshBasicMaterial({ map: washT, color: '#ffc98a', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        wash.position.set(X - sx * 0.008, 2.4, z); wash.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2; wash.visible = false; side.add(wash); // 벽에 번지는 불빛 판은 잔상처럼 보여 끔
+      }
+    }
+    // 제단을 감싸는 나무 틀(양옆 기둥과 위 상인방)
+    const fr = [boxG(0.22, 4.0, 0.12, -2.45, 2.0, -1.72), boxG(0.22, 4.0, 0.12, 2.45, 2.0, -1.72), boxG(5.12, 0.24, 0.14, 0, 3.98, -1.71), boxG(5.3, 0.06, 0.18, 0, 3.84, -1.7)];
+    const frame = new THREE.Mesh(mergeGeometries(fr), trim); frame.castShadow = true; frame.receiveShadow = true; hallG.add(frame);
+    // 천장 우물반자: 세로 들보 두 줄(카메라와 제단 사이에 오면 다른 들보처럼 흐려진다)
+    for (const bx of [-1.45, 1.45]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 9.6), pillarMat); b.position.set(bx, 4.2, 3.0); hallG.add(b); occ(b, 'beam'); }
+  }
+  /* 12/8 빛·그림자 굽기(가볍게): 벽과 바닥이 만나는 구석, 제단 아래에 미리 그린 부드러운 그늘을 깐다.
+     실시간 계산 없이 그림 한 장이라 휴대폰에서도 가볍고, 바닥·벽에 붙어 있어 잘리지 않는다. 모든 테마 공통 */
+  {
+    const aoT = makeTex(16, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.25, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const aoM = (o) => new THREE.MeshBasicMaterial({ map: aoT, transparent: true, opacity: o, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const strip = (w, h, o, x, y, z, rx, ry, rz = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), aoM(o)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz, 'YXZ'); m.renderOrder = 1; scene.add(m); return m; };
+    // 바닥 쪽(벽에서 방 안으로 옅어진다)
+    strip(9, 0.9, 0.55, 0, 0.004, -1.8 + 0.45, -Math.PI / 2, 0);                  // 뒷벽 앞
+    strip(10, 0.8, 0.5, -4.39 + 0.4, 0.004, 3.2, -Math.PI / 2, Math.PI / 2);     // 왼벽 앞
+    strip(10, 0.8, 0.5, 4.39 - 0.4, 0.004, 3.2, -Math.PI / 2, -Math.PI / 2);       // 오른벽 앞
+    // 벽 쪽(바닥에서 위로 옅어진다)
+    strip(9, 0.7, 0.4, 0, 0.35, -1.79 + 0.006, 0, 0, Math.PI);                         // 뒷벽 아래
+    strip(9, 0.6, 0.35, 0, 4.0, -1.79 + 0.006, 0, 0);                   // 뒷벽 위(천장과 만나는 곳)
+    // 제단 아래 그늘
+    const blobT = makeTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(0.6, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.55, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.005, -0.3); blob.renderOrder = 1; scene.add(blob);
+  }
   function fadeOccluders(dt) {
+    for (const h of hallSides) h.g.visible = camera.position.x * h.sx < 3.2;
     const c = camera.position, t = controls.target;
     const dx = t.x - c.x, dz = t.z - c.z, L2 = dx * dx + dz * dz || 1;
     occluders.forEach((o) => {
@@ -1749,11 +1802,11 @@ function buildAltar() {
         const r = rng(91); c.fillStyle = '#121012'; c.fillRect(0, 0, w, h);
         for (let k2 = 0; k2 < 22; k2++) { c.strokeStyle = 'rgba(214,180,110,' + (0.08 + r() * 0.22) + ')'; c.lineWidth = 0.6 + r() * 1.8; c.beginPath(); let x = r() * w, y = 0; c.moveTo(x, y); while (y < h) { x += (r() - 0.5) * 70; y += 18 + r() * 28; c.lineTo(x, y); } c.stroke(); }
       }, { repeat: [3, 1] });
-      const wallM = new THREE.MeshStandardMaterial({ map: marbleD, roughness: 0.18, metalness: 0.1, envMap: envTex, envMapIntensity: 0.5 });
+      const wallM = new THREE.MeshStandardMaterial({ map: marbleD, roughness: 0.42, metalness: 0.05, envMap: envTex, envMapIntensity: 0.4 }); // 12/8 반짝이는 대리석에 조명이 큰 빛 덩어리로 비쳐 덜 반짝이게
       g.add(panel(16, 4.3, wallM, 0, 2.15, BACK_Z + 0.004));
       const sideM = wallM.clone(); sideM.map = marbleD.clone(); sideM.map.repeat.set(2, 1); sideM.map.needsUpdate = true;
       g.add(panel(10, 4.3, sideM, -SIDE_X + 0.01, 2.15, 3.2, Math.PI / 2), panel(10, 4.3, sideM, SIDE_X - 0.01, 2.15, 3.2, -Math.PI / 2));
-      const gold = new THREE.MeshStandardMaterial({ color: '#d9b45a', roughness: 0.22, metalness: 1, envMap: envTex, envMapIntensity: 1.1 });
+      const gold = new THREE.MeshStandardMaterial({ color: '#d9b45a', roughness: 0.4, metalness: 1, envMap: envTex, envMapIntensity: 0.8 }); // 12/8 금 테두리 끝에 조명이 맺혀 큰 빛 덩어리가 돼서 덜 반짝이게
       for (const x of [-3.6, -2.4, 2.4, 3.6]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.1, 0.1), gold); pil.position.set(x, 2.05, BACK_Z + 0.06); g.add(pil); }
       for (const y of [0.18, 3.9, 4.12]) { const b = new THREE.Mesh(new THREE.BoxGeometry(16, 0.06, 0.08), gold); b.position.set(0, y, BACK_Z + 0.05); g.add(b); }
       /* 뒷벽 가운데 금빛 아치 테두리 */
@@ -1763,7 +1816,7 @@ function buildAltar() {
       const ch = new THREE.Group();
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 40), gold); ring.rotation.x = Math.PI / 2; ch.add(ring);
       const ring2 = ring.clone(); ring2.scale.setScalar(0.6); ring2.position.y = 0.28; ch.add(ring2);
-      const glow = new THREE.MeshStandardMaterial({ color: '#fff4dc', emissive: '#ffd99a', emissiveIntensity: 1.6 });
+      const glow = new THREE.MeshStandardMaterial({ color: '#fff4dc', emissive: '#ffd99a', emissiveIntensity: 0.85 }); // 12/8 빛 번짐으로 큰 빛 덩어리가 생겨 낮춤
       const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 10, 8), glow, 16), m2 = new THREE.Matrix4();
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? 0.33 : 0.55, yy = i % 2 ? 0.33 : 0.06; m2.makeTranslation(Math.cos(a) * rr, yy, Math.sin(a) * rr); bulbs.setMatrixAt(i, m2); }
       ch.add(bulbs);
@@ -1820,6 +1873,7 @@ function buildAltar() {
       else o.m.material.color.set(T.pillar);
     });
     runner.visible = k === 'hall' || k === 'hanok';
+    hallG.visible = k === 'hall';
     if (k === 'hall') { applyBackdrop(); }
     else {
       screen.visible = false;
@@ -4691,6 +4745,7 @@ function buildGrave() {
   const api = {
     scene: scene,
     get exposure() { return exposure; },
+    sunLight: sun, // 빛살이 해 쪽에서 나오게(12/8)
     groundAt: groundAt,
     /* 휴대폰이 버거워하면 해상도(선명도)를 깎기 전에 풀 포기 수부터 줄인다. level 1: 70%, 2: 45% */
     lighten(level) { blades.count = Math.floor(NB * (level >= 2 ? 0.45 : 0.7)); },
@@ -6306,6 +6361,38 @@ const clock = new THREE.Clock();
    장지: 시간대에 맞춘 햇살 기둥·꽃가루(아침·낮), 반딧불(노을·밤), 벚꽃잎(벚나무).
    공통: 밝은 불빛만 은은히 번지는 빛 번짐, 처음 들어올 때 천천히 다가가는 입장 연출(한 번 누르면 끝).
    느린 휴대폰(LOW·lite)에서는 빛 번짐과 입자를 줄이거나 끈다. */
+/* ---------- 잘리지 않는 빛살(12/8 대표님: 며칠 걸려도 제대로) ----------
+   모양 있는 빛기둥 대신, 그려진 화면에서 '빛 근처의 밝은 곳'만 골라 빛 쪽으로 방사형으로 번지게 한다.
+   나무·화환·사람이 빛을 가리면 그 틈으로만 빛살이 새어 나온다(진짜 빛처럼). 화면 계산이라 어떤 각도에서도 잘리지 않는다.
+   1/4 해상도로 계산해 휴대폰에서도 가볍다. */
+class ShaftPass extends Pass {
+  constructor() {
+    super();
+    const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.a = rt(); this.b = rt();
+    this.u = { lp: new THREE.Vector2(0.5, 0.7), thr: 0.9, rad: 0.45, str: 0, col: new THREE.Color(1, 0.92, 0.8), asp: 1, dens: 0.92, decay: 0.955 };
+    const vs = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+    this.mMask = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, lp: { value: this.u.lp }, thr: { value: 1 }, rad: { value: 0.4 }, asp: { value: 1 } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D t;uniform vec2 lp;uniform float thr;uniform float rad;uniform float asp;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));float m=max(l-thr,0.)/(l+.001);float d=length((vUv-lp)*vec2(asp,1.));m*=1.-smoothstep(rad*.25,rad,d);gl_FragColor=vec4(min(c*m,vec3(4.)),1.);}' });
+    this.mBlur = new THREE.ShaderMaterial({ defines: { N: MOBILE || LOW ? 24 : 40 }, uniforms: { t: { value: null }, lp: { value: this.u.lp }, dens: { value: 0.92 }, decay: { value: 0.955 } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D t;uniform vec2 lp;uniform float dens;uniform float decay;varying vec2 vUv;void main(){vec2 d=(vUv-lp)*dens/float(N);vec2 tc=vUv;vec3 s=vec3(0.);float w=1.;for(int i=0;i<N;i++){tc-=d;s+=texture2D(t,clamp(tc,0.,1.)).rgb*w;w*=decay;}gl_FragColor=vec4(s/float(N)*2.2,1.);}' });
+    this.mComp = new THREE.ShaderMaterial({ uniforms: { base: { value: null }, sh: { value: null }, str: { value: 0 }, col: { value: this.u.col } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D base;uniform sampler2D sh;uniform float str;uniform vec3 col;varying vec2 vUv;void main(){vec4 b=texture2D(base,vUv);gl_FragColor=vec4(b.rgb+texture2D(sh,vUv).rgb*col*str,b.a);}' });
+    this.q = new FullScreenQuad(null);
+  }
+  setSize(w, h) { const W = Math.max(2, Math.round(w / 4)), H = Math.max(2, Math.round(h / 4)); this.a.setSize(W, H); this.b.setSize(W, H); this.u.asp = w / h; }
+  render(renderer, writeBuffer, readBuffer) {
+    const U = this.u, on = U.str > 0.003;
+    if (on) {
+      Object.assign(this.mMask.uniforms, {}); this.mMask.uniforms.t.value = readBuffer.texture; this.mMask.uniforms.thr.value = U.thr; this.mMask.uniforms.rad.value = U.rad; this.mMask.uniforms.asp.value = U.asp;
+      renderer.setRenderTarget(this.a); this.q.material = this.mMask; this.q.render(renderer);
+      this.mBlur.uniforms.t.value = this.a.texture; this.mBlur.uniforms.dens.value = U.dens; this.mBlur.uniforms.decay.value = U.decay;
+      renderer.setRenderTarget(this.b); this.q.material = this.mBlur; this.q.render(renderer);
+    }
+    this.mComp.uniforms.base.value = readBuffer.texture; this.mComp.uniforms.sh.value = this.b.texture; this.mComp.uniforms.str.value = on ? U.str : 0;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.q.material = this.mComp; this.q.render(renderer);
+  }
+}
 const FX = (() => {
   const glowT = makeTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,246,228,1)'); g.addColorStop(0.3, 'rgba(255,232,196,.5)'); g.addColorStop(1, 'rgba(255,220,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   const add = THREE.AdditiveBlending;
@@ -6340,11 +6427,12 @@ const FX = (() => {
   beam.position.set(0, 3.05, -0.42); beam.rotation.x = -0.12; beam.renderOrder = 6; A.add(beam);
   const beamMotes = motes(Math.round(160 * few), 0.035, '#fff1d6', [-0.65, 1.3, -1.0, 1.3, 2.9, 1.0]); A.add(beamMotes);
   // 개신교: 뒷벽에 십자 모양으로 빛이 새어 들어온다(빛의 교회)
-  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.785);
+  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.74); // 12/8 봉안당 납골함 벽(-1.785)에 묻혀 안 보여 앞으로
   const crossM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.32), toneMapped: false });
   cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 1.25), crossM));
   { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.09), crossM); h.position.y = 0.26; cross.add(h); }
-  const crossHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55 })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.05); cross.add(crossHalo);
+  // 12/8 카메라를 향해 도는 그림(스프라이트)이 벽을 뚫고 들어가 비스듬한 빛 경계가 생겼다 → 벽에 붙은 판으로
+  const crossHalo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55, fog: false })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.012); cross.add(crossHalo);
   const crossRay = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false, uniforms: { o: { value: 0.22 } },
     vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform float o;varying vec2 vu;void main(){float a=o*vu.y*vu.y*(1.-abs(vu.x-.5)*2.);gl_FragColor=vec4(vec3(1.,.95,.86)*a,a);}' }));
@@ -6376,6 +6464,14 @@ const FX = (() => {
     for (const x of [-2.6, -0.9, 0.9, 2.6]) g.add(shaft(V(x, 3.5, -1.75), V(x * 1.25 + 0.3, 0, 0.5), 1.0, '#fff2cf'));
     g.visible = false; A.add(g); TFX.garden = g; }
   const sparkle = motes(Math.round(120 * few), 0.05, '#ffe7a8', [-2.4, 0.4, -1.6, 4.8, 3.4, 3.4]); A.add(sparkle);
+  // 빛살이 나오는 자리: 영정 뒤 벽 위쪽의 은은한 빛(하늘에서 비추는 듯). 이 빛을 화환·꽃 제단이 가려 틈으로 빛살이 퍼진다
+  // 카메라를 따라 도는 그림(스프라이트)은 옆에서 보면 허공에 떠 보여서, 벽에 붙은 판으로 하고 비스듬히 볼수록 흐리게 한다
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT, color: new THREE.Color(1.6, 1.42, 1.15), transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: add }));
+  halo.position.set(0, 2.2, -1.3); halo.scale.set(2.6, 1.3, 1); halo.renderOrder = 2; A.add(halo);
+  const HALO = { // 테마별 빛살: 세기, 색, 영정 뒤 빛 크기·밝기
+    hall: [0.9, '#ffe2b8', 1, 1], columbarium: [0.45, '#f3f6ff', 0.8, 0.7], temple: [1.0, '#ffcf88', 1.1, 1.1], chapel: [1.1, '#fff1dc', 0.9, 1],
+    hanok: [0.8, '#ffdcae', 1, 0.95], garden: [0.55, '#fff4d6', 0.8, 0.8], vip: [1.2, '#ffd98f', 1.2, 1.2], pet: [0.7, '#fff0e6', 0.9, 0.9],
+  };
   const TLOOK = { // 테마별: 빛줄기 세기·색, 가장자리 어둠, 밝기, 색감, 반짝이
     hall:        { beam: 1, bc: '#ffe9c8', vig: 0.62, exp: 1, tint: [1, 0.98, 0.94], sp: 0 },
     columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.45, exp: 0.94, tint: [0.97, 0.99, 1.03], sp: 0 },
@@ -6383,7 +6479,7 @@ const FX = (() => {
     chapel:      { beam: 0.55, bc: '#fff4e2', vig: 0.55, exp: 0.95, tint: [0.99, 0.99, 1.0], sp: 0 },
     hanok:       { beam: 0.45, bc: '#ffe4bd', vig: 0.55, exp: 0.97, tint: [1.04, 0.99, 0.92], sp: 0 },
     garden:      { beam: 0.2, bc: '#fff6dc', vig: 0.32, exp: 0.95, tint: [1.0, 1.01, 0.97], sp: 0.4, spc: '#fff1c4' },
-    vip:         { beam: 1.35, bc: '#ffe2a8', vig: 0.72, exp: 1, tint: [1.03, 0.99, 0.92], sp: 0.8, spc: '#ffd98a' },
+    vip:         { beam: 1.35, bc: '#ffe2a8', vig: 0.72, exp: 1, tint: [1.03, 0.99, 0.92], sp: 0.35, spc: '#ffd98a' },
     pet:         { beam: 0.5, bc: '#fff0e0', vig: 0.35, exp: 0.97, tint: [1.02, 0.99, 0.97], sp: 0.6, spc: '#ffe3f0' },
   };
 
@@ -6402,7 +6498,7 @@ const FX = (() => {
     hill:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
     pine:     { fn: 0.8, ff: 0.85, fc: '#cbb98e', mix: 0.2, tint: [1.03, 1, 0.94] },
     flowers:  { fn: 1, ff: 1, fc: '#f1d6dc', mix: 0.15, tint: [1.03, 0.99, 0.99], pet: '#ffc2d6' },
-    mountain: { fn: 0.8, ff: 0.8, fc: '#dde5ee', mix: 0.22, tint: [0.97, 0.99, 1.03] },
+    mountain: { fn: 1.1, ff: 1.15, fc: '#dde5ee', mix: 0.1, tint: [0.97, 0.99, 1.03] },
     lake:     { fn: 0.8, ff: 0.85, fc: '#cfe1e9', mix: 0.3, tint: [0.97, 1, 1.03] },
     church:   { fn: 1, ff: 1, fc: '#eeeeea', mix: 0.15, tint: [1, 1, 1.01] },
     temple:   { fn: 0.75, ff: 0.8, fc: '#d9c7a2', mix: 0.25, tint: [1.03, 0.99, 0.93] },
@@ -6412,6 +6508,37 @@ const FX = (() => {
     park:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
     rainbow:  { fn: 1, ff: 1, fc: '#f3e6f2', mix: 0.15, tint: [1.02, 1, 1.02], pet: '#ffe1f0' },
   };
+  /* 12/8 카메라가 나무 속으로 들어가면 화면이 시커먼 잎 덩어리로 덮였다 → 카메라가 들어간 나무·물건은 그동안만 숨긴다 */
+  let nearList = null, nearKey = '', nearFrame = 0;
+  const _sph = new THREE.Sphere(), _hidden = new Set(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inst = new Map(), _zero = new THREE.Matrix4().makeScale(0, 0, 0), _wc = new THREE.Vector3();
+  let instList = [];
+  function nearHide() {
+    if (++nearFrame % 5) return;
+    const k = S.place + '|' + S.form;
+    if (k !== nearKey) { nearKey = k; _hidden.forEach((o) => { o.visible = true; }); _hidden.clear(); nearList = [];
+      _inst.forEach((it) => { it.im.setMatrixAt(it.i, it.m); it.im.instanceMatrix.needsUpdate = true; }); _inst.clear(); instList = [];
+      G.traverse((o) => { if (o.isInstancedMesh && o.count <= 120 && o.visible) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const m = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(ps, qq, sc); const r = o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z); if (r > 0.3 && r < 14) instList.push({ im: o, i, r, c: o.geometry.boundingSphere.center.clone().applyMatrix4(m) }); } } });
+      G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const ws = new THREE.Vector3(); o.getWorldScale(ws); const r = o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z); if (r > 0.3 && r < 14) nearList.push(o); }); }
+    for (const o of nearList) {
+      if (!_hidden.has(o) && !o.visible) continue;
+      _sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      // 카메라가 물체 안에 들어갔거나, 바로 앞(겉면까지 2.2m 안)에서 비석 쪽을 가리면 숨긴다(12/8 추모공원 큰 나무가 화면을 덮음)
+      const dc = _sph.center.distanceTo(camera.position), surf = dc - _sph.radius;
+      const toT = _v1.copy(controls.target).sub(camera.position), toO = _v2.copy(_sph.center).sub(camera.position);
+      const blocking = (surf < 1.8 || _sph.radius / dc > 0.38) && toO.dot(toT) > 0 && _sph.center.distanceTo(controls.target) > _sph.radius + 0.8; // 가깝거나 화면을 크게 가리면
+      const inside = dc < _sph.radius * 0.85 + 0.4 || blocking;
+      if (inside && o.visible) { o.visible = false; _hidden.add(o); }
+      else if (!inside && _hidden.has(o)) { o.visible = true; _hidden.delete(o); }
+    }
+    for (const it of instList) { // 여러 그루를 한 번에 그리는 나무(추모공원 향나무 등)는 그 한 그루만 0 크기로
+      _wc.copy(it.c).applyMatrix4(it.im.matrixWorld);
+      const dc = _wc.distanceTo(camera.position), surf = dc - it.r;
+      const blocking = (surf < 1.8 || it.r / dc > 0.38) && _v2.copy(_wc).sub(camera.position).dot(_v1.copy(controls.target).sub(camera.position)) > 0 && _wc.distanceTo(controls.target) > it.r + 0.8;
+      const hide = dc < it.r * 0.85 + 0.4 || blocking, key = it.im.uuid + ':' + it.i;
+      if (hide && !_inst.has(key)) { const m = new THREE.Matrix4(); it.im.getMatrixAt(it.i, m); _inst.set(key, { im: it.im, i: it.i, m }); it.im.setMatrixAt(it.i, _zero); it.im.instanceMatrix.needsUpdate = true; }
+      else if (!hide && _inst.has(key)) { const h = _inst.get(key); it.im.setMatrixAt(it.i, h.m); it.im.instanceMatrix.needsUpdate = true; _inst.delete(key); }
+    }
+  }
   let placeKey = '', fogBase = null, fogSet = null;
   function placeAir() { // 장소·시간이 바뀔 때 한 번만 안개를 맞춘다(다른 코드가 안개를 바꾸면 그걸 새 기준으로)
     const F = G.fog; if (!F) return;
@@ -6426,10 +6553,12 @@ const FX = (() => {
   }
 
   // ---- 빛 번짐 ----
-  let composer = null, rp = null, bloom = null, grade = null, on = !LOW;
+  let composer = null, rp = null, bloom = null, grade = null, shafts2 = null, on = !LOW;
   try {
     composer = new EffectComposer(renderer); rp = new RenderPass(scenes.altar.scene, camera); composer.addPass(rp);
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88);
+    shafts2 = new ShaftPass(); composer.addPass(shafts2); // 빛살: 그림 위에서 계산해서 벽·물건에 걸려 잘리지 않는다
+    composer.addPass(bloom); composer.addPass(new OutputPass());
     // 12/8 시안처럼: 가장자리는 어둠에 잠기고 가운데(영정·비석)로 눈이 모인다. 처음엔 어둠 속에서 빛이 천천히 번져 켜진다. 아주 옅은 필름 결
     grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, ex: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, vig: { value: 0.5 }, rad: { value: 1 }, lit: { value: 1 }, con: { value: 0.12 }, t: { value: 0 }, asp: { value: 1 } },
       vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -6475,6 +6604,26 @@ const FX = (() => {
       g.vig.value = act === scenes.altar ? L.vig : nite ? 0.55 : 0.32; g.con.value = act === scenes.altar ? 0.14 : 0.1;
       g.ex.value = act === scenes.altar ? L.exp : 1; if (act === scenes.altar) g.tint.value.set(...L.tint); else g.tint.value.set(...(PLOOK[S.place] || PLOOK.hill).tint);
     }
+    if (shafts2) { // 빛살 위치·세기
+      const U = shafts2.u, v = new THREE.Vector3();
+      let str = 0;
+      if (act === scenes.altar) {
+        const H = HALO[S.theme] || HALO.hall, dim = { candle: 1, soft: 0.8, bright: 0.55 }[S.light] || 0.8;
+        halo.scale.set(2.6 * H[2], 1.3 * H[2], 1); const face = THREE.MathUtils.smoothstep(camera.position.clone().sub(halo.position).normalize().z, 0.35, 0.8);
+        halo.material.opacity = H[3] * face * (FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 3000) : 1);
+        v.copy(cross.visible ? new THREE.Vector3(0, 2.98, -1.73) : halo.position);
+        str = 0; halo.visible = false; U.col.set(H[1]); // 12/8 대표님: 양옆으로 빛 잔상 → 분향소 빛살·빛 원 끔 U.thr = 1.35; U.rad = 0.3; U.dens = 0.9; U.decay = 0.955;
+      } else if (act === scenes.grave && act.sunLight) {
+        const d = act.sunLight.position.clone().normalize(); v.copy(camera.position).addScaledVector(d, 200);
+        str = 0; // 12/8 같은 방식이라 장지도 끔(잔상 위험) U.col.set({ morning: '#ffe3bf', dusk: '#ffb987' }[S.time] || '#fff4e0');
+        U.thr = 1.05; U.rad = 0.7; U.dens = 0.95; U.decay = 0.96;
+      }
+      v.project(camera);
+      const front = v.z < 1, edge = Math.max(Math.abs(v.x), Math.abs(v.y)); // 빛이 화면 뒤로 가면 끄고, 화면 밖으로 멀어질수록 약하게
+      U.lp.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
+      U.str = front ? str * (1 - THREE.MathUtils.smoothstep(edge, 1.0, 1.8)) : 0;
+      if (lite) U.str = 0;
+    }
     if (act === scenes.altar) {
       const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
       const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
@@ -6483,9 +6632,9 @@ const FX = (() => {
       beam.visible = false; // 12/8 대표님: 움직이면 빛 그래픽이 잘려 보임 → 모양이 있는 빛줄기는 쓰지 않는다
       for (const k in TFX) { const on = false; TFX[k].visible = on; if (on) TFX[k].children.forEach((m) => { m.userData.m.uniforms.o.value = (k === 'garden' ? 0.3 : k === 'hanok' ? 0.42 : 0.55) * rise * (S.light === 'bright' ? 0.7 : 1); m.userData.m.uniforms.t.value = t; }); }
       sparkle.visible = L.sp > 0 && !lite; if (sparkle.visible) { sparkle.material.color.set(L.spc); sparkle.material.opacity = L.sp * rise * (0.75 + Math.sin(t * 2.2) * 0.25); moveMotes(sparkle, t, 'drift'); }
-      beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
-      cross.visible = protestant(); if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
-      if (cross.visible) crossHalo.material.opacity = 0.45 + Math.sin(t * 0.6) * 0.08;
+      beamMotes.material.opacity = 0.55 * lift * rise * THREE.MathUtils.smoothstep(camera.position.clone().sub(halo.position).normalize().z, 0.4, 0.85); // 옆에서 보면 먼지 덩어리가 네모로 보여서 흐리게 moveMotes(beamMotes, t, 'drift');
+      cross.visible = protestant() && !['columbarium', 'garden', 'pet'].includes(S.theme); // 흰 벽 테마에서는 빛의 십자가가 안 보여 나무 십자가로(12/8) if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
+      if (cross.visible) crossHalo.material.opacity = (0.45 + Math.sin(t * 0.6) * 0.08) * ({ columbarium: 0.2, garden: 0.3, pet: 0.3, chapel: 0.7, hanok: 0.7 }[S.theme] || 1); // 밝은 벽 테마는 십자 빛 번짐을 약하게(12/8 봉안당이 하얗게 날아감)
       if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
     } else if (act === scenes.grave) {
       const sd = SUN[S.time];
@@ -6496,6 +6645,7 @@ const FX = (() => {
       pollen.visible = !nite && !lite; if (pollen.visible) { pollen.material.opacity = 0.75; moveMotes(pollen, t, 'drift'); }
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
       placeAir();
+      nearHide();
       const PL = PLOOK[S.place] || PLOOK.hill;
       const cherry = S.form === 'tree' && S.tree === 'cherry';
       petals.visible = (cherry || (!!PL.pet && !nite)) && !lite; if (petals.visible) { petals.material.color.set(cherry ? '#ffd6e2' : PL.pet); petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
