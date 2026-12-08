@@ -1648,7 +1648,7 @@ function buildAltar() {
     if (k === 'columbarium') {
       const nm = (rx, ry) => {
         const t = (n, m) => { const x = tex(n, () => nicheTex(5, m)).clone(); x.repeat.set(rx, ry); x.needsUpdate = true; return x; };
-        return new THREE.MeshStandardMaterial({ map: t('nicheC', 'color'), emissiveMap: t('nicheG', 'glow'), emissive: new THREE.Color('#fff2dc'), emissiveIntensity: 0.6,
+        return new THREE.MeshStandardMaterial({ map: t('nicheC', 'color'), emissiveMap: t('nicheG', 'glow'), emissive: new THREE.Color('#fff2dc'), emissiveIntensity: 0.35,
           metalnessMap: t('nicheM', 'metal'), roughnessMap: t('nicheR', 'rough'), metalness: 1, roughness: 1, envMap: envTex, envMapIntensity: 0.9 });
       };
       g.add(panel(16, 4.0, nm(4.7, 1.17), 0, 2.05, BACK_Z + 0.005));
@@ -1800,7 +1800,7 @@ function buildAltar() {
   /* 테마별 재질과 빛 */
   const THEME = {
     hall: { floor: () => woodTex, side: '#1a1714', pillar: '#3b2617', bg: '#0c0b0a', lift: 0 },
-    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#cfc8bb', lift: 0.45, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아가 0.45로
+    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#7d776d', lift: 0.3, expMul: 0.78, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
     pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: null, wall: '#fbf3e8', side: '#fbf3e8', pillar: '#e9d8c4', bg: '#3b3a40', lift: 0.7, noRunner: true },
@@ -2271,7 +2271,7 @@ function buildAltar() {
   }
   function applyLight() {
     const P = { candle: [18, 0.16, 0.86, 1.4], soft: [30, 0.34, 0.95, 2.0], bright: [50, 0.7, 1.05, 2.8] }[S.light];
-    key.intensity = P[0] * (1 + themeLift * 0.4); hemi.intensity = P[1] + themeLift; exposure = P[2] + themeLift * 0.12; rim.intensity = P[3];
+    key.intensity = P[0] * (1 + themeLift * 0.4); hemi.intensity = P[1] + themeLift; exposure = (P[2] + themeLift * 0.12) * ((THEME[S.theme] || {}).expMul || 1); rim.intensity = P[3];
     if (scenes && scenes.active === api) renderer.toneMappingExposure = exposure;
   }
   let exposure = 0.92;
