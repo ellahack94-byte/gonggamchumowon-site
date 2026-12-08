@@ -929,7 +929,7 @@ function buildAltar() {
     for (const pz of [-1.5, 1.6, 4.7]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.2, 0.26), pillarMat);
       p.position.set(px, 2.1, pz);
-      p.castShadow = true; p.receiveShadow = true;
+      p.castShadow = false; p.receiveShadow = true; // 12/8 기둥 그림자가 뒷벽에 비스듬한 빛줄기처럼 보여 끔
       scene.add(p); occ(p, 'pillar');
     }
   }
