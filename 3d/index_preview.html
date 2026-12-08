@@ -6498,7 +6498,7 @@ const FX = (() => {
     hill:     { fn: 1, ff: 1, fc: null, mix: 0, tint: [1, 1, 1] },
     pine:     { fn: 0.8, ff: 0.85, fc: '#cbb98e', mix: 0.2, tint: [1.03, 1, 0.94] },
     flowers:  { fn: 1, ff: 1, fc: '#f1d6dc', mix: 0.15, tint: [1.03, 0.99, 0.99], pet: '#ffc2d6' },
-    mountain: { fn: 0.8, ff: 0.8, fc: '#dde5ee', mix: 0.22, tint: [0.97, 0.99, 1.03] },
+    mountain: { fn: 1.1, ff: 1.15, fc: '#dde5ee', mix: 0.1, tint: [0.97, 0.99, 1.03] },
     lake:     { fn: 0.8, ff: 0.85, fc: '#cfe1e9', mix: 0.3, tint: [0.97, 1, 1.03] },
     church:   { fn: 1, ff: 1, fc: '#eeeeea', mix: 0.15, tint: [1, 1, 1.01] },
     temple:   { fn: 0.75, ff: 0.8, fc: '#d9c7a2', mix: 0.25, tint: [1.03, 0.99, 0.93] },
@@ -6510,18 +6510,33 @@ const FX = (() => {
   };
   /* 12/8 카메라가 나무 속으로 들어가면 화면이 시커먼 잎 덩어리로 덮였다 → 카메라가 들어간 나무·물건은 그동안만 숨긴다 */
   let nearList = null, nearKey = '', nearFrame = 0;
-  const _sph = new THREE.Sphere(), _hidden = new Set();
+  const _sph = new THREE.Sphere(), _hidden = new Set(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inst = new Map(), _zero = new THREE.Matrix4().makeScale(0, 0, 0), _wc = new THREE.Vector3();
+  let instList = [];
   function nearHide() {
     if (++nearFrame % 5) return;
     const k = S.place + '|' + S.form;
     if (k !== nearKey) { nearKey = k; _hidden.forEach((o) => { o.visible = true; }); _hidden.clear(); nearList = [];
-      G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z); if (r > 0.6 && r < 14) nearList.push(o); }); }
+      _inst.forEach((it) => { it.im.setMatrixAt(it.i, it.m); it.im.instanceMatrix.needsUpdate = true; }); _inst.clear(); instList = [];
+      G.traverse((o) => { if (o.isInstancedMesh && o.count <= 120 && o.visible) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const m = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(ps, qq, sc); const r = o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z); if (r > 0.3 && r < 14) instList.push({ im: o, i, r, c: o.geometry.boundingSphere.center.clone().applyMatrix4(m) }); } } });
+      G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const ws = new THREE.Vector3(); o.getWorldScale(ws); const r = o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z); if (r > 0.3 && r < 14) nearList.push(o); }); }
     for (const o of nearList) {
       if (!_hidden.has(o) && !o.visible) continue;
       _sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-      const inside = _sph.center.distanceTo(camera.position) < _sph.radius * 0.85 + 0.4;
+      // 카메라가 물체 안에 들어갔거나, 바로 앞(겉면까지 2.2m 안)에서 비석 쪽을 가리면 숨긴다(12/8 추모공원 큰 나무가 화면을 덮음)
+      const dc = _sph.center.distanceTo(camera.position), surf = dc - _sph.radius;
+      const toT = _v1.copy(controls.target).sub(camera.position), toO = _v2.copy(_sph.center).sub(camera.position);
+      const blocking = (surf < 1.8 || _sph.radius / dc > 0.38) && toO.dot(toT) > 0 && _sph.center.distanceTo(controls.target) > _sph.radius + 0.8; // 가깝거나 화면을 크게 가리면
+      const inside = dc < _sph.radius * 0.85 + 0.4 || blocking;
       if (inside && o.visible) { o.visible = false; _hidden.add(o); }
       else if (!inside && _hidden.has(o)) { o.visible = true; _hidden.delete(o); }
+    }
+    for (const it of instList) { // 여러 그루를 한 번에 그리는 나무(추모공원 향나무 등)는 그 한 그루만 0 크기로
+      _wc.copy(it.c).applyMatrix4(it.im.matrixWorld);
+      const dc = _wc.distanceTo(camera.position), surf = dc - it.r;
+      const blocking = (surf < 1.8 || it.r / dc > 0.38) && _v2.copy(_wc).sub(camera.position).dot(_v1.copy(controls.target).sub(camera.position)) > 0 && _wc.distanceTo(controls.target) > it.r + 0.8;
+      const hide = dc < it.r * 0.85 + 0.4 || blocking, key = it.im.uuid + ':' + it.i;
+      if (hide && !_inst.has(key)) { const m = new THREE.Matrix4(); it.im.getMatrixAt(it.i, m); _inst.set(key, { im: it.im, i: it.i, m }); it.im.setMatrixAt(it.i, _zero); it.im.instanceMatrix.needsUpdate = true; }
+      else if (!hide && _inst.has(key)) { const h = _inst.get(key); it.im.setMatrixAt(it.i, h.m); it.im.instanceMatrix.needsUpdate = true; _inst.delete(key); }
     }
   }
   let placeKey = '', fogBase = null, fogSet = null;
