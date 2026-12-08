@@ -1800,7 +1800,7 @@ function buildAltar() {
   /* 테마별 재질과 빛 */
   const THEME = {
     hall: { floor: () => woodTex, side: '#1a1714', pillar: '#3b2617', bg: '#0c0b0a', lift: 0 },
-    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#6f6a61', lift: 0.25, expMul: 0.7, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
+    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#5b564f', lift: 0.15, expMul: 0.56, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
     pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: null, wall: '#fbf3e8', side: '#fbf3e8', pillar: '#e9d8c4', bg: '#3b3a40', lift: 0.7, noRunner: true },
@@ -6348,7 +6348,7 @@ const FX = (() => {
   const crossRay = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false, uniforms: { o: { value: 0.22 } },
     vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform float o;varying vec2 vu;void main(){float a=o*vu.y*vu.y*(1.-abs(vu.x-.5)*2.);gl_FragColor=vec4(vec3(1.,.95,.86)*a,a);}' }));
-  crossRay.rotation.x = -1.18; crossRay.position.set(0, -1.15, 1.8); cross.add(crossRay);
+  crossRay.rotation.x = -1.18; crossRay.position.set(0, -1.15, 1.8); crossRay.visible = false; cross.add(crossRay); // 잘려 보여서 끔(12/8)
   cross.visible = false; A.add(cross);
   // 테마마다 빛이 들어오는 곳이 다르다(12/8 대표님: 장소별·테마별로 제대로)
   const slantMat = (color) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false,
@@ -6452,8 +6452,8 @@ const FX = (() => {
       const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
       const L = TLOOK[S.theme] || TLOOK.hall;
       beam.material.uniforms.o.value = 0.34 * lift * rise * L.beam; beam.material.uniforms.t.value = t; beam.material.uniforms.c.value.set(L.bc);
-      beam.visible = L.beam > 0.05;
-      for (const k in TFX) { const on = k === S.theme && !lite; TFX[k].visible = on; if (on) TFX[k].children.forEach((m) => { m.userData.m.uniforms.o.value = (k === 'garden' ? 0.3 : k === 'hanok' ? 0.42 : 0.55) * rise * (S.light === 'bright' ? 0.7 : 1); m.userData.m.uniforms.t.value = t; }); }
+      beam.visible = false; // 12/8 대표님: 움직이면 빛 그래픽이 잘려 보임 → 모양이 있는 빛줄기는 쓰지 않는다
+      for (const k in TFX) { const on = false; TFX[k].visible = on; if (on) TFX[k].children.forEach((m) => { m.userData.m.uniforms.o.value = (k === 'garden' ? 0.3 : k === 'hanok' ? 0.42 : 0.55) * rise * (S.light === 'bright' ? 0.7 : 1); m.userData.m.uniforms.t.value = t; }); }
       sparkle.visible = L.sp > 0 && !lite; if (sparkle.visible) { sparkle.material.color.set(L.spc); sparkle.material.opacity = L.sp * rise * (0.75 + Math.sin(t * 2.2) * 0.25); moveMotes(sparkle, t, 'drift'); }
       beamMotes.material.opacity = 0.55 * lift * rise; moveMotes(beamMotes, t, 'drift');
       cross.visible = protestant(); if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
@@ -6461,7 +6461,7 @@ const FX = (() => {
       if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
     } else if (act === scenes.grave) {
       const sd = SUN[S.time];
-      shafts.visible = !!sd && S.time !== 'dusk' && !lite;
+      shafts.visible = false; // 12/8: 모양 있는 빛기둥은 움직이면 잘려 보여서 끔
       if (shafts.visible) { const d = new THREE.Vector3(...sd).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
         shafts.children.forEach((m) => { m.quaternion.copy(q); m.position.set(m.userData.off[0], 0, m.userData.off[1]).add(d.clone().multiplyScalar(8)); });
         sm.uniforms.o.value = S.time === 'morning' ? 0.24 : 0.14; sm.uniforms.t.value = t; }
