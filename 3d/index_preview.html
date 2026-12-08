@@ -831,7 +831,7 @@ function buildAltar() {
 
   const hemi = new THREE.HemisphereLight('#f4e8d4', '#1b130d', 0.25);
   scene.add(hemi);
-  const key = new THREE.SpotLight('#fff0da', 30, 0, 0.7, 1, 2); // 12/8 벽에 비친 조명 테두리가 비스듬한 빛줄기처럼 보여 가장자리를 끝까지 부드럽게
+  const key = new THREE.SpotLight('#fff0da', 30, 0, 1.0, 1, 2); // 12/8 벽에 비친 조명 테두리가 비스듬한 빛줄기처럼 보여 가장자리를 끝까지 부드럽게
   key.position.set(0.6, 3.9, 3.3);
   key.target.position.set(0, 1.2, -0.7);
   key.castShadow = true;
