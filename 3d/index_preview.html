@@ -6431,7 +6431,8 @@ const FX = (() => {
   const crossM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.32), toneMapped: false });
   cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 1.25), crossM));
   { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.09), crossM); h.position.y = 0.26; cross.add(h); }
-  const crossHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55 })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.05); cross.add(crossHalo);
+  // 12/8 카메라를 향해 도는 그림(스프라이트)이 벽을 뚫고 들어가 비스듬한 빛 경계가 생겼다 → 벽에 붙은 판으로
+  const crossHalo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowT, blending: add, depthWrite: false, transparent: true, opacity: 0.55, fog: false })); crossHalo.scale.set(2.6, 3.2, 1); crossHalo.position.set(0, 0.1, 0.012); cross.add(crossHalo);
   const crossRay = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add, side: THREE.DoubleSide, fog: false, uniforms: { o: { value: 0.22 } },
     vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform float o;varying vec2 vu;void main(){float a=o*vu.y*vu.y*(1.-abs(vu.x-.5)*2.);gl_FragColor=vec4(vec3(1.,.95,.86)*a,a);}' }));
