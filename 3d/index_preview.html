@@ -6508,7 +6508,7 @@ renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   frameNo++;
-  ftAvg += (Math.min(raw * 1000, 100) - ftAvg) * 0.05;
+  if (raw < 0.2) ftAvg += (raw * 1000 - ftAvg) * 0.05; // 화면이 가려졌다 돌아온 긴 틈은 느린 것으로 치지 않는다(그걸로 화질이 영영 내려가던 문제)
   const now = performance.now();
   if (!HQ && now - lastPrCheck > 1000 && now - loopStart > 3000 && !document.hidden) {
     lastPrCheck = now;

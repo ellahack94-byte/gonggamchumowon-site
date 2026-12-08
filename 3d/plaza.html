@@ -929,7 +929,7 @@ const startAt = performance.now();
 function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 renderer.setAnimationLoop(() => {
   const nowT = performance.now();
-  ftAvg += (Math.min(nowT - frameAt, 100) - ftAvg) * 0.05;
+  if (nowT - frameAt < 200) ftAvg += (nowT - frameAt - ftAvg) * 0.05; // 가려졌다 돌아온 긴 틈은 빼고 잰다
   frameAt = nowT; frameNo++;
   if (nowT - lastQ > 1000 && nowT - startAt > 3000 && !document.hidden) { // 처음 3초(그림 불러오기)는 재지 않는다
     lastQ = nowT;
