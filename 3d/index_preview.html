@@ -941,6 +941,38 @@ function buildAltar() {
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(9, 10), sideMat);
   ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 4.3, 3.2);
   scene.add(ceil); occ(ceil, 'ceil');
+  /* 12/8 기본 분향소 다시 만들기: 맨 벽·맨 천장이던 방에 실제 장례식장 분향실처럼
+     옆벽 나무 징두리(아래쪽 나무판)·몰딩, 벽등과 벽에 번지는 불빛, 제단을 감싸는 나무 틀, 천장 우물반자(격자 들보)를 단다. 다른 테마에서는 숨긴다 */
+  const hallG = new THREE.Group(); scene.add(hallG);
+  {
+    const washT = makeTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, h / 2); g.addColorStop(0, 'rgba(255,240,215,1)'); g.addColorStop(0.35, 'rgba(255,225,185,.45)'); g.addColorStop(1, 'rgba(255,215,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const walnut = new THREE.MeshStandardMaterial({ color: '#2b1d14', roughness: 0.42, metalness: 0.05 });
+    const trim = new THREE.MeshStandardMaterial({ color: '#4a3220', roughness: 0.38 });
+    const boxG = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+    for (const sx of [-1, 1]) {
+      const X = sx * 4.37, parts = [], trims = [];
+      parts.push(boxG(0.04, 1.0, 9.6, X, 0.5, 3.0)); // 징두리 판
+      trims.push(boxG(0.07, 0.06, 9.6, X - sx * 0.02, 1.03, 3.0)); // 띠 몰딩
+      trims.push(boxG(0.06, 0.13, 9.6, X - sx * 0.015, 0.065, 3.0)); // 걸레받이
+      trims.push(boxG(0.08, 0.1, 9.6, X - sx * 0.02, 4.05, 3.0)); // 천장 몰딩
+      for (let z = -1.6; z <= 7.6; z += 0.92) trims.push(boxG(0.055, 0.86, 0.05, X - sx * 0.02, 0.52, z)); // 판 사이 세로대
+      const pm = new THREE.Mesh(mergeGeometries(parts), walnut), tm = new THREE.Mesh(mergeGeometries(trims), trim);
+      pm.receiveShadow = tm.receiveShadow = true; hallG.add(pm, tm);
+      // 벽등: 기둥 사이마다. 갓은 은은히 빛나고, 위아래 벽으로 빛이 번진다(벽에 붙은 판이라 잘리지 않는다)
+      for (const z of [0.05, 3.15]) {
+        const br = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.09), trim); br.position.set(X - sx * 0.04, 2.35, z); hallG.add(br);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#f3e2c4', emissive: '#ffcf94', emissiveIntensity: 1.6, roughness: 0.8, side: THREE.DoubleSide }));
+        shade.position.set(X - sx * 0.17, 2.42, z); hallG.add(shade);
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.3), new THREE.MeshBasicMaterial({ map: washT, color: '#ffc98a', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        wash.position.set(X - sx * 0.008, 2.4, z); wash.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2; hallG.add(wash);
+      }
+    }
+    // 제단을 감싸는 나무 틀(양옆 기둥과 위 상인방)
+    const fr = [boxG(0.22, 4.0, 0.12, -2.45, 2.0, -1.72), boxG(0.22, 4.0, 0.12, 2.45, 2.0, -1.72), boxG(5.12, 0.24, 0.14, 0, 3.98, -1.71), boxG(5.3, 0.06, 0.18, 0, 3.84, -1.7)];
+    const frame = new THREE.Mesh(mergeGeometries(fr), trim); frame.castShadow = true; frame.receiveShadow = true; hallG.add(frame);
+    // 천장 우물반자: 세로 들보 두 줄(카메라와 제단 사이에 오면 다른 들보처럼 흐려진다)
+    for (const bx of [-1.45, 1.45]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 9.6), pillarMat); b.position.set(bx, 4.2, 3.0); hallG.add(b); occ(b, 'beam'); }
+  }
   function fadeOccluders(dt) {
     const c = camera.position, t = controls.target;
     const dx = t.x - c.x, dz = t.z - c.z, L2 = dx * dx + dz * dz || 1;
@@ -1821,6 +1853,7 @@ function buildAltar() {
       else o.m.material.color.set(T.pillar);
     });
     runner.visible = k === 'hall' || k === 'hanok';
+    hallG.visible = k === 'hall';
     if (k === 'hall') { applyBackdrop(); }
     else {
       screen.visible = false;
