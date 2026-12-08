@@ -6408,7 +6408,6 @@ const FX = (() => {
     if (composer && on && !lite && !HQ) { rp.scene = scenes.active.scene; if (composer.renderer.getPixelRatio() !== composer._pixelRatio) size(); composer.render(); }
     else renderer.render(scenes.active.scene, camera);
   }
-  window.__fx = { shafts, pollen, fireflies, beam, scenes, camera, THREE, get on() { return on; } }; // TEMP 점검용
   return { frame, render, intro, slow() { on = false; }, get on() { return on; } };
 })();
 { const _set = setScene; setScene = (name) => { _set(name); FX.intro(name); }; FX.intro(S.scene); }
