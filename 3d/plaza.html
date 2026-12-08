@@ -87,7 +87,9 @@ const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 /* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 해상도는 최대 2배로 그리고, 버벅이면 ① 그림자를 더 드물게 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다 */
-const MAX_PR = Math.min(devicePixelRatio || 1, 2);
+/* 12/8 대표님: 앱(휴대폰)에서 끊김. 휴대폰은 해상도 1.5배까지만, 버벅이면 빨리(45장 아래) 낮추고, 한 번 낮춘 뒤에는 다시 올렸다 내렸다 하지 않는다(그 왕복이 끊김을 만든다) */
+const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const MAX_PR = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2);
 let prNow = MAX_PR;
 renderer.setPixelRatio(prNow);
 renderer.setSize(innerWidth, innerHeight);
@@ -95,7 +97,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // 그림자는 매 장면이 아니라 몇 장면에 한 번만 다시 그린다(사람 그림자가 늦는 것은 눈에 안 띈다)
 renderer.shadowMap.needsUpdate = true;
 document.body.prepend(renderer.domElement);
@@ -922,18 +924,23 @@ function atmosFrame(t, dt) {
 const clock = new THREE.Clock();
 let nearKey = '';
 let frameAt = performance.now();
-let frameNo = 0, ftAvg = 16, lastQ = 0, shadowEvery = 3;
+let frameNo = 0, ftAvg = 16, lastQ = 0, shadowEvery = MOBILE ? 5 : 3, qStep = 0, prCap = MAX_PR, fastChecks = 0;
+const startAt = performance.now();
+function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 renderer.setAnimationLoop(() => {
   const nowT = performance.now();
   ftAvg += (Math.min(nowT - frameAt, 100) - ftAvg) * 0.05;
   frameAt = nowT; frameNo++;
-  if (nowT - lastQ > 1200) {
+  if (nowT - lastQ > 1000 && nowT - startAt > 3000 && !document.hidden) { // 처음 3초(그림 불러오기)는 재지 않는다
     lastQ = nowT;
-    const floorPR = Math.min(MAX_PR, 1.25);
-    if (ftAvg > 30 && bloomOn && composer) bloomOn = false; // 느리면 빛 번짐부터 끈다
-    else if (ftAvg > 30 && shadowEvery < 8) shadowEvery += 2;
-    else if (ftAvg > 30 && prNow > floorPR) { prNow = Math.max(floorPR, prNow - 0.25); renderer.setPixelRatio(prNow); if (composer) composer.setPixelRatio(prNow); }
-    else if (ftAvg < 18 && prNow < MAX_PR) { prNow = Math.min(MAX_PR, prNow + 0.25); renderer.setPixelRatio(prNow); if (composer) composer.setPixelRatio(prNow); }
+    if (ftAvg > 21) { // 45장 아래면 한 단계씩 가볍게: 그림자 → 해상도 → 빛 번짐 → 해상도
+      fastChecks = 0; qStep++;
+      if (qStep === 1) shadowEvery = Math.max(shadowEvery, 8);
+      else if (qStep === 2) { prCap = Math.min(prCap, 1.25); setPR(Math.min(prNow, prCap)); }
+      else if (qStep === 3 && bloomOn && composer) bloomOn = false;
+      else if (qStep >= 4) { prCap = Math.max(MOBILE ? 0.85 : 1, prNow - 0.25); setPR(prCap); }
+    } else if (ftAvg < 13 && prNow < prCap) { if (++fastChecks >= 5) { fastChecks = 0; setPR(Math.min(prCap, prNow + 0.25)); } }
+    else fastChecks = 0;
   }
   if (frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
