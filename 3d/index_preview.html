@@ -1800,7 +1800,7 @@ function buildAltar() {
   /* 테마별 재질과 빛 */
   const THEME = {
     hall: { floor: () => woodTex, side: '#1a1714', pillar: '#3b2617', bg: '#0c0b0a', lift: 0 },
-    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#cfc8bb', lift: 1.0, noRunner: true },
+    columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#cfc8bb', lift: 0.45, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아가 0.45로
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
     pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: null, wall: '#fbf3e8', side: '#fbf3e8', pillar: '#e9d8c4', bg: '#3b3a40', lift: 0.7, noRunner: true },
@@ -6378,7 +6378,7 @@ const FX = (() => {
   const sparkle = motes(Math.round(120 * few), 0.05, '#ffe7a8', [-2.4, 0.4, -1.6, 4.8, 3.4, 3.4]); A.add(sparkle);
   const TLOOK = { // 테마별: 빛줄기 세기·색, 가장자리 어둠, 밝기, 색감, 반짝이
     hall:        { beam: 1, bc: '#ffe9c8', vig: 0.62, exp: 1, tint: [1, 0.98, 0.94], sp: 0 },
-    columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.4, exp: 0.8, tint: [0.97, 0.99, 1.03], sp: 0 },
+    columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.45, exp: 0.94, tint: [0.97, 0.99, 1.03], sp: 0 },
     temple:      { beam: 1.1, bc: '#ffd79a', vig: 0.6, exp: 0.97, tint: [1.04, 0.98, 0.9], sp: 0.55, spc: '#ffcf7a' },
     chapel:      { beam: 0.55, bc: '#fff4e2', vig: 0.55, exp: 0.95, tint: [0.99, 0.99, 1.0], sp: 0 },
     hanok:       { beam: 0.45, bc: '#ffe4bd', vig: 0.55, exp: 0.97, tint: [1.04, 0.99, 0.92], sp: 0 },
@@ -6420,12 +6420,19 @@ const FX = (() => {
   function intro(name) {
     if (seen[name] || reduceMotion || HQ) return; seen[name] = true;
     const c = scenes[name].cam, end = c.pos.clone(), tg = c.target.clone();
-    const back = end.clone().sub(tg).multiplyScalar(name === 'altar' ? 1.55 : 1.8); back.y += name === 'altar' ? 0.9 : 5;
-    const start = tg.clone().add(back);
     const ez = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-    const tw = { at: performance.now() / 1000, dur: name === 'altar' ? 5.5 : 6, fn: (k) => { camera.position.lerpVectors(start, end, ez(k)); camera.lookAt(tg); } };
+    const bf = () => (camera.aspect < 0.8 ? 52 : 40); // 기본 화각(화면 비율 따라)
+    let start, tw;
+    if (name === 'altar') {
+      /* 12/8 대표님 영상: 분향소 밖(천장 위)에서 날아 들어오며 벽·천장이 잘려 보였다. 분향소는 자리는 그대로 두고 화각만 좁혔다가 천천히 넓힌다(방 밖으로 안 나간다) */
+      start = end.clone().add(new THREE.Vector3(0, 0.12, 0));
+      tw = { at: performance.now() / 1000, dur: 5, fn: (k) => { const e = ez(k); camera.position.lerpVectors(start, end, e); camera.fov = bf() * (0.58 + 0.42 * e); camera.updateProjectionMatrix(); camera.lookAt(tg); } };
+    } else {
+      const back = end.clone().sub(tg).multiplyScalar(1.8); back.y += 5; start = tg.clone().add(back);
+      tw = { at: performance.now() / 1000, dur: 6, fn: (k) => { camera.position.lerpVectors(start, end, ez(k)); camera.lookAt(tg); } };
+    }
     camera.position.copy(start); camTweens.push(tw);
-    const stop = () => { const i = camTweens.indexOf(tw); if (i >= 0) { camTweens.splice(i, 1); camera.position.copy(end); } };
+    const stop = () => { const i = camTweens.indexOf(tw); if (i >= 0) { camTweens.splice(i, 1); camera.position.copy(end); } camera.fov = bf(); camera.updateProjectionMatrix(); };
     controls.addEventListener('start', stop, { once: true });
     FX.introAt = performance.now();
   }
