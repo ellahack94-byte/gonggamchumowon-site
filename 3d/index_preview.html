@@ -434,6 +434,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
@@ -6361,10 +6362,19 @@ const FX = (() => {
   const petals = motes(Math.round(140 * few), 0.09, '#ffd6e2', [-8, 0, -6, 16, 7, 12]); petals.material.blending = THREE.NormalBlending; G.add(petals);
 
   // ---- 빛 번짐 ----
-  let composer = null, rp = null, bloom = null, on = !LOW;
+  let composer = null, rp = null, bloom = null, grade = null, on = !LOW;
   try {
     composer = new EffectComposer(renderer); rp = new RenderPass(scenes.altar.scene, camera); composer.addPass(rp);
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+    // 12/8 시안처럼: 가장자리는 어둠에 잠기고 가운데(영정·비석)로 눈이 모인다. 처음엔 어둠 속에서 빛이 천천히 번져 켜진다. 아주 옅은 필름 결
+    grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, vig: { value: 0.5 }, rad: { value: 1 }, lit: { value: 1 }, con: { value: 0.12 }, t: { value: 0 }, asp: { value: 1 } },
+      vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform sampler2D tDiffuse;uniform float vig;uniform float rad;uniform float lit;uniform float con;uniform float t;uniform float asp;varying vec2 vu;' +
+        'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}' +
+        'void main(){vec4 c=texture2D(tDiffuse,vu);vec2 d=(vu-vec2(.5,.56))*vec2(asp,1.);float r=length(d);' +
+        'float v=1.-vig*smoothstep(.28*rad,.95*rad,r);float reveal=mix(smoothstep(.62*rad,.05,r),1.,lit);' +
+        'vec3 k=c.rgb*v*mix(.06,1.,reveal);k=mix(k,k*k*(3.-2.*k),con);k+=(h(vu*1000.+t)-.5)*.018;gl_FragColor=vec4(k,c.a);}' });
+    composer.addPass(grade);
   } catch (e) { composer = null; }
   function size() { if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); } }
   size(); addEventListener('resize', size);
@@ -6386,6 +6396,12 @@ const FX = (() => {
 
   function frame(t) {
     const act = scenes.active, nite = S.time === 'night' || S.time === 'dusk';
+    if (grade) { // 입장: 처음 4.5초 동안 어둠 속에서 가운데부터 빛이 퍼진다
+      const g = grade.uniforms, e = FX.introAt ? (performance.now() - FX.introAt) / 1000 : 99;
+      const k = Math.min(1, Math.max(0, (e - 0.4) / 4.5)), ez = k * k * (3 - 2 * k);
+      g.lit.value = ez; g.rad.value = 0.55 + ez * 0.45; g.t.value = t % 10; g.asp.value = innerWidth / innerHeight;
+      g.vig.value = act === scenes.altar ? 0.62 : nite ? 0.55 : 0.32; g.con.value = act === scenes.altar ? 0.14 : 0.1;
+    }
     if (act === scenes.altar) {
       const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
       const rise = FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 4000) : 1;
