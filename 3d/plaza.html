@@ -88,7 +88,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 /* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 해상도는 최대 2배로 그리고, 버벅이면 ① 그림자를 더 드물게 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다 */
 /* 12/8 대표님: 앱(휴대폰)에서 끊김. 휴대폰은 해상도 1.5배까지만, 버벅이면 빨리(45장 아래) 낮추고, 한 번 낮춘 뒤에는 다시 올렸다 내렸다 하지 않는다(그 왕복이 끊김을 만든다) */
-const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const MOBILE = new URLSearchParams(location.search).get('app') === '1'; // 휴대폰 브라우저는 이미 부드러워서(대표님 12/8) 앱 안에서만 가볍게
 const MAX_PR = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2);
 let prNow = MAX_PR;
 renderer.setPixelRatio(prNow);
@@ -933,7 +933,7 @@ renderer.setAnimationLoop(() => {
   frameAt = nowT; frameNo++;
   if (nowT - lastQ > 1000 && nowT - startAt > 3000 && !document.hidden) { // 처음 3초(그림 불러오기)는 재지 않는다
     lastQ = nowT;
-    if (ftAvg > 21) { // 45장 아래면 한 단계씩 가볍게: 그림자 → 해상도 → 빛 번짐 → 해상도
+    if (ftAvg > (MOBILE ? 21 : 30)) { // 45장 아래면 한 단계씩 가볍게: 그림자 → 해상도 → 빛 번짐 → 해상도
       fastChecks = 0; qStep++;
       if (qStep === 1) shadowEvery = Math.max(shadowEvery, 8);
       else if (qStep === 2) { prCap = Math.min(prCap, 1.25); setPR(Math.min(prNow, prCap)); }

@@ -630,8 +630,8 @@ try {
 const HQ = new URLSearchParams(location.search).get('hq') === '1';
 const LOW = !HQ && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
 /* 12/8 대표님: 앱에서 끊김. 휴대폰은 1.5배까지만 그리고, 해상도를 자주 바꾸지 않는다(바꿀 때마다 화면 버퍼를 새로 만들어 끊긴다) */
-const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const MAX_PR = HQ ? (window.devicePixelRatio || 1) : Math.min(window.devicePixelRatio || 1, LOW ? 1.25 : MOBILE ? 1.5 : 2);
+const MOBILE = !!window.ChumowonApp || /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // 앱 안에서만 가볍게(휴대폰 브라우저는 이미 부드러움, 12/8)
+const MAX_PR = HQ ? (window.devicePixelRatio || 1) : Math.min(window.devicePixelRatio || 1, MOBILE ? (LOW ? 1.25 : 1.5) : LOW ? 1.5 : 2);
 let prTarget = MAX_PR, prNow = MAX_PR;
 renderer.setPixelRatio(prNow);
 ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4); // 비스듬히 보이는 바닥·벽 무늬를 또렷하게
@@ -6457,7 +6457,7 @@ renderer.setAnimationLoop(() => {
     /* 12/7 대표님: 휴대폰에서 더 부드럽고 또렷하게. 버벅이면 ① 풀을 먼저 줄이고 ② 그다음 해상도를 내리되 1.25 아래로는 안 내린다(흐려 보임).
        ③ 그래도 초당 25장이 안 되면 가벼운 모드: 풀을 더 줄이고 그림자를 드물게, 해상도 하한 1 */
     const prFloor = Math.min(MAX_PR, lite ? 0.85 : 1);
-    const slow = ftAvg > 21; // 초당 45장 아래면 한 단계씩 가볍게
+    const slow = ftAvg > (MOBILE ? 21 : 30); // 초당 45장 아래면 한 단계씩 가볍게
     if (slow) fastChecks = 0;
     if (slow && !thinned && scenes.active.lighten) { thinned = true; scenes.active.lighten(1); }
     else if (slow && shadowEvery < 24 && scenes.active !== scenes.grave) shadowEvery += 8;
