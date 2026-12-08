@@ -6427,7 +6427,7 @@ const FX = (() => {
   beam.position.set(0, 3.05, -0.42); beam.rotation.x = -0.12; beam.renderOrder = 6; A.add(beam);
   const beamMotes = motes(Math.round(160 * few), 0.035, '#fff1d6', [-0.65, 1.3, -1.0, 1.3, 2.9, 1.0]); A.add(beamMotes);
   // 개신교: 뒷벽에 십자 모양으로 빛이 새어 들어온다(빛의 교회)
-  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.785);
+  const cross = new THREE.Group(); cross.position.set(0, 2.72, -1.74); // 12/8 봉안당 납골함 벽(-1.785)에 묻혀 안 보여 앞으로
   const crossM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.32), toneMapped: false });
   cross.add(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 1.25), crossM));
   { const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.09), crossM); h.position.y = 0.26; cross.add(h); }
