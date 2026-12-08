@@ -6633,7 +6633,7 @@ const FX = (() => {
       for (const k in TFX) { const on = false; TFX[k].visible = on; if (on) TFX[k].children.forEach((m) => { m.userData.m.uniforms.o.value = (k === 'garden' ? 0.3 : k === 'hanok' ? 0.42 : 0.55) * rise * (S.light === 'bright' ? 0.7 : 1); m.userData.m.uniforms.t.value = t; }); }
       sparkle.visible = L.sp > 0 && !lite; if (sparkle.visible) { sparkle.material.color.set(L.spc); sparkle.material.opacity = L.sp * rise * (0.75 + Math.sin(t * 2.2) * 0.25); moveMotes(sparkle, t, 'drift'); }
       beamMotes.material.opacity = 0.55 * lift * rise * THREE.MathUtils.smoothstep(camera.position.clone().sub(halo.position).normalize().z, 0.4, 0.85); // 옆에서 보면 먼지 덩어리가 네모로 보여서 흐리게 moveMotes(beamMotes, t, 'drift');
-      cross.visible = protestant(); if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
+      cross.visible = protestant() && !['columbarium', 'garden', 'pet'].includes(S.theme); // 흰 벽 테마에서는 빛의 십자가가 안 보여 나무 십자가로(12/8) if (act.woodCross) act.woodCross.visible = S.religion === 'ki' && !cross.visible; // 개신교는 나무 십자가 대신 빛의 십자가
       if (cross.visible) crossHalo.material.opacity = (0.45 + Math.sin(t * 0.6) * 0.08) * ({ columbarium: 0.2, garden: 0.3, pet: 0.3, chapel: 0.7, hanok: 0.7 }[S.theme] || 1); // 밝은 벽 테마는 십자 빛 번짐을 약하게(12/8 봉안당이 하얗게 날아감)
       if (bloom) { bloom.threshold = 1.6; bloom.strength = 0.22 + 0.1 * lift; } // 흰 국화·화환이 번지지 않게 촛불·빛줄기만
     } else if (act === scenes.grave) {
