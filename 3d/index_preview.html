@@ -1806,7 +1806,7 @@ function buildAltar() {
       g.add(panel(16, 4.3, wallM, 0, 2.15, BACK_Z + 0.004));
       const sideM = wallM.clone(); sideM.map = marbleD.clone(); sideM.map.repeat.set(2, 1); sideM.map.needsUpdate = true;
       g.add(panel(10, 4.3, sideM, -SIDE_X + 0.01, 2.15, 3.2, Math.PI / 2), panel(10, 4.3, sideM, SIDE_X - 0.01, 2.15, 3.2, -Math.PI / 2));
-      const gold = new THREE.MeshStandardMaterial({ color: '#d9b45a', roughness: 0.22, metalness: 1, envMap: envTex, envMapIntensity: 1.1 });
+      const gold = new THREE.MeshStandardMaterial({ color: '#d9b45a', roughness: 0.4, metalness: 1, envMap: envTex, envMapIntensity: 0.8 }); // 12/8 금 테두리 끝에 조명이 맺혀 큰 빛 덩어리가 돼서 덜 반짝이게
       for (const x of [-3.6, -2.4, 2.4, 3.6]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.1, 0.1), gold); pil.position.set(x, 2.05, BACK_Z + 0.06); g.add(pil); }
       for (const y of [0.18, 3.9, 4.12]) { const b = new THREE.Mesh(new THREE.BoxGeometry(16, 0.06, 0.08), gold); b.position.set(0, y, BACK_Z + 0.05); g.add(b); }
       /* 뒷벽 가운데 금빛 아치 테두리 */
