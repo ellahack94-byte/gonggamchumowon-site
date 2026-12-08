@@ -435,6 +435,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
@@ -4691,6 +4692,7 @@ function buildGrave() {
   const api = {
     scene: scene,
     get exposure() { return exposure; },
+    sunLight: sun, // 빛살이 해 쪽에서 나오게(12/8)
     groundAt: groundAt,
     /* 휴대폰이 버거워하면 해상도(선명도)를 깎기 전에 풀 포기 수부터 줄인다. level 1: 70%, 2: 45% */
     lighten(level) { blades.count = Math.floor(NB * (level >= 2 ? 0.45 : 0.7)); },
@@ -6306,6 +6308,38 @@ const clock = new THREE.Clock();
    장지: 시간대에 맞춘 햇살 기둥·꽃가루(아침·낮), 반딧불(노을·밤), 벚꽃잎(벚나무).
    공통: 밝은 불빛만 은은히 번지는 빛 번짐, 처음 들어올 때 천천히 다가가는 입장 연출(한 번 누르면 끝).
    느린 휴대폰(LOW·lite)에서는 빛 번짐과 입자를 줄이거나 끈다. */
+/* ---------- 잘리지 않는 빛살(12/8 대표님: 며칠 걸려도 제대로) ----------
+   모양 있는 빛기둥 대신, 그려진 화면에서 '빛 근처의 밝은 곳'만 골라 빛 쪽으로 방사형으로 번지게 한다.
+   나무·화환·사람이 빛을 가리면 그 틈으로만 빛살이 새어 나온다(진짜 빛처럼). 화면 계산이라 어떤 각도에서도 잘리지 않는다.
+   1/4 해상도로 계산해 휴대폰에서도 가볍다. */
+class ShaftPass extends Pass {
+  constructor() {
+    super();
+    const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.a = rt(); this.b = rt();
+    this.u = { lp: new THREE.Vector2(0.5, 0.7), thr: 0.9, rad: 0.45, str: 0, col: new THREE.Color(1, 0.92, 0.8), asp: 1, dens: 0.92, decay: 0.955 };
+    const vs = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+    this.mMask = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, lp: { value: this.u.lp }, thr: { value: 1 }, rad: { value: 0.4 }, asp: { value: 1 } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D t;uniform vec2 lp;uniform float thr;uniform float rad;uniform float asp;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));float m=max(l-thr,0.)/(l+.001);float d=length((vUv-lp)*vec2(asp,1.));m*=1.-smoothstep(rad*.25,rad,d);gl_FragColor=vec4(min(c*m,vec3(4.)),1.);}' });
+    this.mBlur = new THREE.ShaderMaterial({ defines: { N: MOBILE || LOW ? 24 : 40 }, uniforms: { t: { value: null }, lp: { value: this.u.lp }, dens: { value: 0.92 }, decay: { value: 0.955 } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D t;uniform vec2 lp;uniform float dens;uniform float decay;varying vec2 vUv;void main(){vec2 d=(vUv-lp)*dens/float(N);vec2 tc=vUv;vec3 s=vec3(0.);float w=1.;for(int i=0;i<N;i++){tc-=d;s+=texture2D(t,clamp(tc,0.,1.)).rgb*w;w*=decay;}gl_FragColor=vec4(s/float(N)*2.2,1.);}' });
+    this.mComp = new THREE.ShaderMaterial({ uniforms: { base: { value: null }, sh: { value: null }, str: { value: 0 }, col: { value: this.u.col } }, vertexShader: vs,
+      fragmentShader: 'uniform sampler2D base;uniform sampler2D sh;uniform float str;uniform vec3 col;varying vec2 vUv;void main(){vec4 b=texture2D(base,vUv);gl_FragColor=vec4(b.rgb+texture2D(sh,vUv).rgb*col*str,b.a);}' });
+    this.q = new FullScreenQuad(null);
+  }
+  setSize(w, h) { const W = Math.max(2, Math.round(w / 4)), H = Math.max(2, Math.round(h / 4)); this.a.setSize(W, H); this.b.setSize(W, H); this.u.asp = w / h; }
+  render(renderer, writeBuffer, readBuffer) {
+    const U = this.u, on = U.str > 0.003;
+    if (on) {
+      Object.assign(this.mMask.uniforms, {}); this.mMask.uniforms.t.value = readBuffer.texture; this.mMask.uniforms.thr.value = U.thr; this.mMask.uniforms.rad.value = U.rad; this.mMask.uniforms.asp.value = U.asp;
+      renderer.setRenderTarget(this.a); this.q.material = this.mMask; this.q.render(renderer);
+      this.mBlur.uniforms.t.value = this.a.texture; this.mBlur.uniforms.dens.value = U.dens; this.mBlur.uniforms.decay.value = U.decay;
+      renderer.setRenderTarget(this.b); this.q.material = this.mBlur; this.q.render(renderer);
+    }
+    this.mComp.uniforms.base.value = readBuffer.texture; this.mComp.uniforms.sh.value = this.b.texture; this.mComp.uniforms.str.value = on ? U.str : 0;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.q.material = this.mComp; this.q.render(renderer);
+  }
+}
 const FX = (() => {
   const glowT = makeTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,246,228,1)'); g.addColorStop(0.3, 'rgba(255,232,196,.5)'); g.addColorStop(1, 'rgba(255,220,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   const add = THREE.AdditiveBlending;
@@ -6376,6 +6410,13 @@ const FX = (() => {
     for (const x of [-2.6, -0.9, 0.9, 2.6]) g.add(shaft(V(x, 3.5, -1.75), V(x * 1.25 + 0.3, 0, 0.5), 1.0, '#fff2cf'));
     g.visible = false; A.add(g); TFX.garden = g; }
   const sparkle = motes(Math.round(120 * few), 0.05, '#ffe7a8', [-2.4, 0.4, -1.6, 4.8, 3.4, 3.4]); A.add(sparkle);
+  // 빛살이 나오는 자리: 영정 뒤 벽 위쪽의 은은한 빛(하늘에서 비추는 듯). 이 빛을 화환·꽃 제단이 가려 틈으로 빛살이 퍼진다
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: new THREE.Color(2.4, 2.1, 1.7), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  halo.position.set(0, 2.85, -1.74); halo.scale.set(2.2, 1.7, 1); halo.renderOrder = 2; A.add(halo);
+  const HALO = { // 테마별 빛살: 세기, 색, 영정 뒤 빛 크기·밝기
+    hall: [0.9, '#ffe2b8', 1, 1], columbarium: [0.45, '#f3f6ff', 0.8, 0.7], temple: [1.0, '#ffcf88', 1.1, 1.1], chapel: [1.1, '#fff1dc', 0.9, 1],
+    hanok: [0.8, '#ffdcae', 1, 0.95], garden: [0.55, '#fff4d6', 0.8, 0.8], vip: [1.2, '#ffd98f', 1.2, 1.2], pet: [0.7, '#fff0e6', 0.9, 0.9],
+  };
   const TLOOK = { // 테마별: 빛줄기 세기·색, 가장자리 어둠, 밝기, 색감, 반짝이
     hall:        { beam: 1, bc: '#ffe9c8', vig: 0.62, exp: 1, tint: [1, 0.98, 0.94], sp: 0 },
     columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.45, exp: 0.94, tint: [0.97, 0.99, 1.03], sp: 0 },
@@ -6426,10 +6467,12 @@ const FX = (() => {
   }
 
   // ---- 빛 번짐 ----
-  let composer = null, rp = null, bloom = null, grade = null, on = !LOW;
+  let composer = null, rp = null, bloom = null, grade = null, shafts2 = null, on = !LOW;
   try {
     composer = new EffectComposer(renderer); rp = new RenderPass(scenes.altar.scene, camera); composer.addPass(rp);
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88);
+    shafts2 = new ShaftPass(); composer.addPass(shafts2); // 빛살: 그림 위에서 계산해서 벽·물건에 걸려 잘리지 않는다
+    composer.addPass(bloom); composer.addPass(new OutputPass());
     // 12/8 시안처럼: 가장자리는 어둠에 잠기고 가운데(영정·비석)로 눈이 모인다. 처음엔 어둠 속에서 빛이 천천히 번져 켜진다. 아주 옅은 필름 결
     grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, ex: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, vig: { value: 0.5 }, rad: { value: 1 }, lit: { value: 1 }, con: { value: 0.12 }, t: { value: 0 }, asp: { value: 1 } },
       vertexShader: 'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -6474,6 +6517,25 @@ const FX = (() => {
       const L = TLOOK[S.theme] || TLOOK.hall;
       g.vig.value = act === scenes.altar ? L.vig : nite ? 0.55 : 0.32; g.con.value = act === scenes.altar ? 0.14 : 0.1;
       g.ex.value = act === scenes.altar ? L.exp : 1; if (act === scenes.altar) g.tint.value.set(...L.tint); else g.tint.value.set(...(PLOOK[S.place] || PLOOK.hill).tint);
+    }
+    if (shafts2) { // 빛살 위치·세기
+      const U = shafts2.u, v = new THREE.Vector3();
+      let str = 0;
+      if (act === scenes.altar) {
+        const H = HALO[S.theme] || HALO.hall, dim = { candle: 1, soft: 0.8, bright: 0.55 }[S.light] || 0.8;
+        halo.scale.set(2.2 * H[2], 1.7 * H[2], 1); halo.material.opacity = H[3] * (FX.introAt ? Math.min(1, (performance.now() - FX.introAt) / 3000) : 1);
+        v.copy(cross.visible ? new THREE.Vector3(0, 2.98, -1.73) : halo.position);
+        str = H[0] * dim; U.col.set(H[1]); U.thr = 1.0; U.rad = 0.55; U.dens = 0.9; U.decay = 0.955;
+      } else if (act === scenes.grave && act.sunLight) {
+        const d = act.sunLight.position.clone().normalize(); v.copy(camera.position).addScaledVector(d, 200);
+        str = { morning: 0.85, day: 0.5, dusk: 0.9, night: 0 }[S.time] || 0; U.col.set({ morning: '#ffe3bf', dusk: '#ffb987' }[S.time] || '#fff4e0');
+        U.thr = 1.05; U.rad = 0.7; U.dens = 0.95; U.decay = 0.96;
+      }
+      v.project(camera);
+      const front = v.z < 1, edge = Math.max(Math.abs(v.x), Math.abs(v.y)); // 빛이 화면 뒤로 가면 끄고, 화면 밖으로 멀어질수록 약하게
+      U.lp.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
+      U.str = front ? str * (1 - THREE.MathUtils.smoothstep(edge, 1.0, 1.8)) : 0;
+      if (lite) U.str = 0;
     }
     if (act === scenes.altar) {
       const lift = { candle: 1, soft: 0.75, bright: 0.45 }[S.light] || 0.8; // 어두운 분향소일수록 빛줄기가 또렷하다
