@@ -1726,7 +1726,7 @@ function buildAltar() {
         const br = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.09), o.trim); br.position.set(X - sx * 0.04, o.sconceY || 2.35, z); side.add(br);
         let lamp;
         if (o.sconce === 'lantern') lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: '#f6ead0', emissive: '#ffcf8a', emissiveIntensity: 0.6, roughness: 0.9 }));
-        else if (o.sconce === 'globe') lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff6e6', emissive: '#ffe2b0', emissiveIntensity: 0.55, roughness: 0.7 }));
+        else if (o.sconce === 'globe') lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff6e6', emissive: '#ffe2b0', emissiveIntensity: 0.28, roughness: 0.7 })); // 빛 번짐으로 동그란 빛 덩어리가 되지 않게 낮게
         else lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: o.shadeColor || '#f3e2c4', emissive: '#ffcf94', emissiveIntensity: o.shadeGlow || 0.55, roughness: 0.8, side: THREE.DoubleSide }));
         lamp.position.set(X - sx * 0.17, (o.sconceY || 2.35) + 0.07, z); side.add(lamp);
       }
