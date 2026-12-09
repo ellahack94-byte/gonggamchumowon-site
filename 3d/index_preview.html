@@ -989,8 +989,46 @@ function buildAltar() {
     strip(9, 0.6, 0.35, 0, 4.0, -1.79 + 0.006, 0, 0);                   // 뒷벽 위(천장과 만나는 곳)
     // 제단 아래 그늘
     const blobT = makeTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(0.6, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.55, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.4), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.35, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.005, -0.3); blob.renderOrder = 1; scene.add(blob);
+  }
+  /* 12/9 ③ 빛·그림자 굽기: 방이 바뀔 때(테마·화환·장식) 한 번만, 바닥 바로 위에서 위를 올려다보는 카메라로
+     바닥 가까이 있는 물건(제단·화환·기둥·화분·벽 장식 밑동)을 찍어 부드럽게 번진 그늘 그림을 만들어 바닥에 깐다.
+     매 순간 계산하지 않아 휴대폰에서도 가볍고, 바닥에 붙은 그림이라 돌려도 잘리거나 잔상이 생기지 않는다 */
+  var contactDirty = true, contactWait = 0;
+  const CW = 8.8, CH = 10, CAM_H = 1.6;
+  const cRT = new THREE.WebGLRenderTarget(256, 288), cRT2 = new THREE.WebGLRenderTarget(256, 288);
+  cRT.texture.generateMipmaps = cRT2.texture.generateMipmaps = false;
+  const cGroup = new THREE.Group(); cGroup.position.set(0, 0.006, 3.2); scene.add(cGroup);
+  const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: cRT.texture, transparent: true, opacity: 0.62, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  cPlane.scale.y = -1; cPlane.renderOrder = 1; cPlane.visible = false; cGroup.add(cPlane);
+  const cCam = new THREE.OrthographicCamera(-CW / 2, CW / 2, CH / 2, -CH / 2, 0, CAM_H); cCam.rotation.x = Math.PI / 2; cGroup.add(cCam);
+  const cDepth = new THREE.MeshDepthMaterial(); cDepth.depthTest = false; cDepth.depthWrite = false;
+  cDepth.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );', 'gl_FragColor = vec4( vec3( 0.0 ), pow( 1.0 - fragCoordZ, 1.6 ) );'); };
+  const cBlur = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 dir; varying vec2 vUv; void main(){ float w0=0.227027, w1=0.1945946, w2=0.1216216, w3=0.054054, w4=0.016216; vec4 s = texture2D(tDiffuse, vUv) * w0; s += (texture2D(tDiffuse, vUv + dir) + texture2D(tDiffuse, vUv - dir)) * w1; s += (texture2D(tDiffuse, vUv + 2.0*dir) + texture2D(tDiffuse, vUv - 2.0*dir)) * w2; s += (texture2D(tDiffuse, vUv + 3.0*dir) + texture2D(tDiffuse, vUv - 3.0*dir)) * w3; s += (texture2D(tDiffuse, vUv + 4.0*dir) + texture2D(tDiffuse, vUv - 4.0*dir)) * w4; gl_FragColor = s; }' });
+  const cQuad = new FullScreenQuad(cBlur);
+  function bakeContact() {
+    if (!renderer) return;
+    const hide = [];
+    scene.traverse((o) => {
+      if (!o.visible) return;
+      const m = o.material, glow = m && !Array.isArray(m) && m.transparent && m.depthWrite === false;
+      if (o.isPoints || o.isSprite || o.isLine || o.isLight === undefined && glow) { o.visible = false; hide.push(o); }
+    });
+    if (AV && AV.root.visible) { AV.root.visible = false; hide.push(AV.root); }
+    const bgS = scene.background, fogS = scene.fog, rtS = renderer.getRenderTarget(), ac = renderer.getClearAlpha(), cc = new THREE.Color(); renderer.getClearColor(cc);
+    scene.background = null; scene.fog = null; scene.overrideMaterial = cDepth; cPlane.visible = false;
+    renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(cRT); renderer.clear(); renderer.render(scene, cCam);
+    scene.overrideMaterial = null; scene.background = bgS; scene.fog = fogS;
+    for (const [r, n] of [[2.2, 2], [1.0, 1]]) for (let i = 0; i < n; i++) {
+      cBlur.uniforms.tDiffuse.value = cRT.texture; cBlur.uniforms.dir.value.set(r / 256, 0); renderer.setRenderTarget(cRT2); cQuad.render(renderer);
+      cBlur.uniforms.tDiffuse.value = cRT2.texture; cBlur.uniforms.dir.value.set(0, r / 288); renderer.setRenderTarget(cRT); cQuad.render(renderer);
+    }
+    renderer.setRenderTarget(rtS); renderer.setClearColor(cc, ac);
+    for (const o of hide) o.visible = true;
+    cPlane.visible = true; contactDirty = false;
   }
   function fadeOccluders(dt) {
     for (const h of hallSides) h.g.visible = camera.position.x * h.sx < 3.2;
@@ -1332,6 +1370,7 @@ function buildAltar() {
   }
   const wreathSpots = [];
   function setWreaths(list) {
+    contactDirty = true; contactWait = 0;
     if (Array.isArray(list)) wreathList = list.slice(0, 16);
     while (wreathGroup.children.length) wreathGroup.remove(wreathGroup.children[0]);
     // 공개 추모관은 실제 분향소처럼 양옆이 화환으로 가득 차 보이게, 보낸 화환이 적으면 공감 추모원 화환으로 채운다
@@ -1450,6 +1489,7 @@ function buildAltar() {
   }
   Object.values(adeco).forEach((o) => { o.visible = false; scene.add(o); });
   function applyAdeco() {
+    contactDirty = true; contactWait = 0;
     const on = Array.isArray(S.adeco) ? S.adeco : [];
     // 기독교·천주교 분향소에는 제사 과일을 올리지 않는다
     Object.keys(adeco).forEach((k) => { adeco[k].visible = on.includes(k) && !(k === 'gunjo' && S.pet) && !(k === 'fruit' && S.religion === 'ki'); });
@@ -1933,6 +1973,7 @@ function buildAltar() {
   };
   let themeLift = 0;
   function applyTheme() {
+    contactDirty = true; contactWait = 0;
     const k = THEME[S.theme] ? S.theme : 'hall', T = THEME[k];
     Object.keys(themeGroups).forEach((n) => { themeGroups[n].visible = false; });
     if (k !== 'hall') (themeGroups[k] || (themeGroups[k] = buildTheme(k))).visible = true;
@@ -2594,6 +2635,7 @@ function buildAltar() {
   function update(t, dt) {
     avatarStep(t, dt);
     fadeOccluders(dt);
+    if (contactDirty && ++contactWait > 4) { try { bakeContact(); } catch (e) { contactDirty = false; } }
     for (let i = riteAnims.length - 1; i >= 0; i--) {
       const a = riteAnims[i], el = performance.now() / 1000 - a.at;
       if (el < 0) continue;
