@@ -129,7 +129,7 @@ sun.position.set(36, 14, 44);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3; // 12/9 나무 그림자가 너무 날카롭고 진해 가장자리를 부드럽게
 scene.add(sun);
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
@@ -238,6 +238,64 @@ const flames = [0, 1, 2].map((i) => { const sp = new THREE.Sprite(new THREE.Spri
 const fireGlow = glow(0, 3.1, 0, 5.5);
 const fireLight = new THREE.PointLight('#ffad5c', 40, 22, 1.6); fireLight.position.set(0, 3.2, 0); scene.add(fireLight);
 label('추모의 불', null, 0, 4.7, 0, 0.45);
+let CANDLE_FL = null;
+/* 12/9 광장 다시 만들기(대표님: "더 디테일하고 멋지게")
+   ① 돌바닥 무늬(짙은 화강석 띠 두 줄과 여덟 갈래 줄) ② 추모의 불 둘레: 청동 띠, 촛불 24개, 흰 국화 다발
+   ③ 둘레 돌 벤치 넷 ④ 둘레 화단 여덟(낮은 회양목과 작은 꽃). 모두 바닥에 붙어 있거나 낮아 시야를 가리지 않는다 */
+{
+  const B = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  const dark = M('#5d5955', { map: tex('assets/tex/granite_grey.webp', 3), roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1 });
+  for (const [r0, r1] of [[5.5, 5.85], [10.4, 10.75], [14.35, 14.6]]) { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), dark); m.rotation.x = -Math.PI / 2; m.position.y = 0.036; m.receiveShadow = true; scene.add(m); }
+  { const gs = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4, g = new THREE.PlaneGeometry(0.22, 4.55); g.rotateX(-Math.PI / 2); g.translate(0, 0, 8.12); g.rotateY(a); gs.push(g); }
+    const m = new THREE.Mesh(mergeGeometries(gs), dark); m.position.y = 0.037; m.receiveShadow = true; scene.add(m); }
+  // ② 추모의 불 둘레
+  const bronze = M('#8c6a3c', { metalness: 0.6, roughness: 0.42 });
+  // 팔각 단의 옆면에 꼭 붙는 팔각 청동 띠(둥근 고리는 팔각 모서리 밖으로 떠 보여서)
+  for (const [r, y] of [[2.445, 0.64], [3.245, 0.3]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.006, 0.06, 8, 1, true), bronze); b.position.y = y; scene.add(b); }
+  const N = 24, cup = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.06, 0.13, 10), M('#f2ead8', { roughness: 0.5 }), N);
+  const fl = new THREE.InstancedMesh(new THREE.ConeGeometry(0.025, 0.08, 6), new THREE.MeshStandardMaterial({ color: '#ffd28a', emissive: '#ffb050', emissiveIntensity: 2.2 }), N);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + 0.13, r = 2.95, x = Math.cos(a) * r, z = Math.sin(a) * r; m4.makeTranslation(x, 0.42, z); cup.setMatrixAt(i, m4); m4.makeTranslation(x, 0.53, z); fl.setMatrixAt(i, m4); }
+  cup.castShadow = true; scene.add(cup, fl); CANDLE_FL = fl;
+  // 흰 국화 다발 여덟(윗단 가장자리): 초록 잎 받침 위에 흰 꽃송이
+  const mumG = new THREE.IcosahedronGeometry(0.075, 1), leafG = new THREE.IcosahedronGeometry(0.12, 0);
+  const mums = new THREE.InstancedMesh(mumG, M('#f6f3ea', { roughness: 0.8 }), 8 * 9), leaves = new THREE.InstancedMesh(leafG, M('#4c6b3a', { roughness: 0.8 }), 8 * 3);
+  let k = 0, kl = 0;
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + Math.PI / 8, r = 2.15, cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    for (let j = 0; j < 3; j++) { m4.makeTranslation(cx + Math.cos(j * 2.1) * 0.1, 0.78, cz + Math.sin(j * 2.1) * 0.1); leaves.setMatrixAt(kl++, m4); }
+    for (let j = 0; j < 9; j++) { const aa = j * 2.4, rr = j ? 0.06 + (j % 3) * 0.045 : 0; m4.makeTranslation(cx + Math.cos(aa) * rr, 0.86 + (j ? 0 : 0.05) + (j % 2) * 0.02, cz + Math.sin(aa) * rr); mums.setMatrixAt(k++, m4); }
+  }
+  mums.castShadow = leaves.castShadow = true; scene.add(mums, leaves);
+  // ③ 돌 벤치 넷(대각선, 광장 안쪽을 바라본다)
+  const wood = M('#7a5234', { map: tex('assets/tex/japanese_cedar_planks_diff.jpg', 1), roughness: 0.7 });
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + i * Math.PI / 2, r = 12.2, g = new THREE.Group();
+    g.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r); g.rotation.y = -a - Math.PI / 2; scene.add(g);
+    for (const x of [-0.85, 0.85]) add(new THREE.BoxGeometry(0.22, 0.42, 0.5), granite, x, 0.21, 0, g);
+    add(new THREE.BoxGeometry(2.2, 0.08, 0.52), wood, 0, 0.46, 0, g);
+    add(new THREE.BoxGeometry(2.2, 0.36, 0.06), wood, 0, 0.72, -0.24, g).rotation.x = -0.12;
+    for (const x of [-0.85, 0.85]) add(new THREE.BoxGeometry(0.08, 0.36, 0.08), granite, x, 0.62, -0.27, g);
+    for (const s of [-0.8, 0, 0.8]) { const p = g.localToWorld(new THREE.Vector3(s, 0, 0)); OBST.push({ x: p.x, z: p.z, r: 0.42 }); }
+  }
+  // ④ 둘레 화단 여덟(길이 나는 동서남북과 석등 자리는 피한다)
+  const curb = M('#9a958e', { map: tex('assets/tex/granite_grey.webp', 1), roughness: 0.6 });
+  const box = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 8, 6), M('#3f5d34', { roughness: 0.9 }), 8 * 7);
+  const fls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 0), M('#ffffff', { roughness: 0.8 }), 8 * 24);
+  const col = new THREE.Color(), pal = ['#f4f1ea', '#f2b8c6', '#f6d36c', '#c9b6e8'];
+  let kb = 0, kf = 0;
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI / 8 + i * Math.PI / 4 + (i % 2 ? 0.1 : -0.1), r = 13.9, g = new THREE.Group();
+    g.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r); g.rotation.y = -a - Math.PI / 2; scene.add(g); g.updateMatrixWorld();
+    add(new THREE.BoxGeometry(2.6, 0.32, 0.12), curb, 0, 0.16, 0.36, g); add(new THREE.BoxGeometry(2.6, 0.32, 0.12), curb, 0, 0.16, -0.36, g);
+    add(new THREE.BoxGeometry(0.12, 0.32, 0.84), curb, -1.24, 0.16, 0, g); add(new THREE.BoxGeometry(0.12, 0.32, 0.84), curb, 1.24, 0.16, 0, g);
+    add(new THREE.BoxGeometry(2.4, 0.04, 0.62), M('#4a3a2c', { roughness: 1 }), 0, 0.28, 0, g);
+    for (let j = 0; j < 7; j++) { const p = g.localToWorld(new THREE.Vector3(-1.02 + j * 0.34, 0.42, (j % 2 ? 0.08 : -0.08))); m4.compose(p, new THREE.Quaternion(), new THREE.Vector3(1, 0.75 + (j % 3) * 0.08, 0.9)); box.setMatrixAt(kb++, m4); }
+    for (let j = 0; j < 24; j++) { const p = g.localToWorld(new THREE.Vector3(-1.08 + (j * 0.093), 0.62 + ((j * 7) % 5) * 0.025, ((j * 37) % 9 - 4) * 0.05)); m4.makeTranslation(p.x, p.y, p.z); fls.setMatrixAt(kf, m4); fls.setColorAt(kf++, col.set(pal[(j + i) % pal.length])); }
+    for (const s of [-0.9, 0, 0.9]) { const p = g.localToWorld(new THREE.Vector3(s, 0, 0)); OBST.push({ x: p.x, z: p.z, r: 0.5 }); }
+  }
+  box.castShadow = box.receiveShadow = true; scene.add(box, fls);
+}
 
 /* 공개 분향소 거리: 한옥 지붕 분향소들 */
 const roofMat = M('#30353b', { roughness: 0.62 });
@@ -821,7 +879,7 @@ $('#cam-me').addEventListener('click', () => { const o = camera.position.clone()
    느린 휴대폰에서는 빛 번짐부터 끈다. */
 const TOD = {
   dawn:  { n: '새벽', sky: 'morning', env: 0.55, hemi: ['#dfe2f2', '#2a2530', 0.45], sun: ['#ffc7a2', 1.5, [-40, 9, -30]], fog: ['#a7a1b2', 30, 120], exp: 1.0, lamp: 0.9, wall: 0.35, glow: 0.7, pillar: 0.28, fire: 1, fly: 0.2, bloom: 0.45, bg: 0.85 },
-  day:   { n: '낮', sky: 'day', env: 0.9, hemi: ['#e6efff', '#3a3528', 0.7], sun: ['#fff3e0', 2.9, [30, 42, 22]], fog: ['#c4d0da', 55, 170], exp: 1.0, lamp: 0.25, wall: 0.12, glow: 0.18, pillar: 0.1, fire: 0.8, fly: 0, bloom: 0.25, bg: 1 },
+  day:   { n: '낮', sky: 'day', env: 0.9, hemi: ['#e6efff', '#4a4535', 0.95], sun: ['#fff3e0', 2.9, [30, 42, 22]], fog: ['#c4d0da', 55, 170], exp: 1.0, lamp: 0.25, wall: 0.12, glow: 0.18, pillar: 0.1, fire: 0.8, fly: 0, bloom: 0.25, bg: 1 },
   dusk:  { n: '노을', sky: 'dusk', env: 0.7, hemi: ['#ffd9b5', '#2a2530', 0.55], sun: ['#ffb27c', 2.4, [36, 14, 44]], fog: ['#8a7c7a', 38, 125], exp: 1.1, lamp: 1.2, wall: 0.28, glow: 0.85, pillar: 0.38, fire: 1, fly: 0.45, bloom: 0.5, bg: 1 },
   night: { n: '밤', sky: 'night', env: 0.32, hemi: ['#4a5a86', '#0b0b12', 0.24], sun: ['#a8bcff', 0.5, [-30, 40, 20]], fog: ['#121828', 24, 105], exp: 1.12, lamp: 1.5, wall: 0.45, glow: 0.8, pillar: 0.55, fire: 1.2, fly: 1, bloom: 0.62, bg: 0.22 },
 };
