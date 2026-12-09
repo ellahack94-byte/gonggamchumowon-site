@@ -999,12 +999,12 @@ function buildAltar() {
   const CW = 8.8, CH = 10, CAM_H = 1.6;
   const cRT = new THREE.WebGLRenderTarget(256, 288), cRT2 = new THREE.WebGLRenderTarget(256, 288);
   cRT.texture.generateMipmaps = cRT2.texture.generateMipmaps = false;
-  const cGroup = new THREE.Group(); cGroup.position.set(0, 0.006, 3.2); scene.add(cGroup);
-  const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: cRT.texture, transparent: true, opacity: 0.62, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  cPlane.scale.y = -1; cPlane.renderOrder = 1; cPlane.visible = false; cGroup.add(cPlane);
+  const cGroup = new THREE.Group(); cGroup.position.set(0, -0.02, 3.2); scene.add(cGroup); const _cb = new THREE.Box3(); // 바닥 살짝 아래에서 올려다봐야 바닥에 닿은 기둥·상자 밑면이 찍힌다
+  const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: cRT.texture, transparent: true, opacity: 0.5, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  cPlane.scale.y = -1; cPlane.position.y = 0.026; cPlane.renderOrder = 1; cPlane.visible = false; cGroup.add(cPlane);
   const cCam = new THREE.OrthographicCamera(-CW / 2, CW / 2, CH / 2, -CH / 2, 0, CAM_H); cCam.rotation.x = Math.PI / 2; cGroup.add(cCam);
   const cDepth = new THREE.MeshDepthMaterial(); cDepth.depthTest = false; cDepth.depthWrite = false;
-  cDepth.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );', 'gl_FragColor = vec4( vec3( 0.0 ), pow( 1.0 - fragCoordZ, 1.6 ) );'); };
+  cDepth.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );', 'gl_FragColor = vec4( vec3( 0.0 ), min( 1.0, 3.0 * pow( 1.0 - fragCoordZ, 1.6 ) ) );'); };
   const cBlur = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 dir; varying vec2 vUv; void main(){ float w0=0.227027, w1=0.1945946, w2=0.1216216, w3=0.054054, w4=0.016216; vec4 s = texture2D(tDiffuse, vUv) * w0; s += (texture2D(tDiffuse, vUv + dir) + texture2D(tDiffuse, vUv - dir)) * w1; s += (texture2D(tDiffuse, vUv + 2.0*dir) + texture2D(tDiffuse, vUv - 2.0*dir)) * w2; s += (texture2D(tDiffuse, vUv + 3.0*dir) + texture2D(tDiffuse, vUv - 3.0*dir)) * w3; s += (texture2D(tDiffuse, vUv + 4.0*dir) + texture2D(tDiffuse, vUv - 4.0*dir)) * w4; gl_FragColor = s; }' });
@@ -1015,14 +1015,16 @@ function buildAltar() {
     scene.traverse((o) => {
       if (!o.visible) return;
       const m = o.material, glow = m && !Array.isArray(m) && m.transparent && m.depthWrite === false;
-      if (o.isPoints || o.isSprite || o.isLine || o.isLight === undefined && glow) { o.visible = false; hide.push(o); }
+      let flat = false; // 바닥 자체와 바닥에 깔린 것(카펫·띠·그늘)은 빼고 찍는다
+      if (o.isMesh && !o.isInstancedMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _cb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); flat = _cb.max.y < 0.03; }
+      if (o.isPoints || o.isSprite || o.isLine || flat || o.isLight === undefined && glow) { o.visible = false; hide.push(o); }
     });
     if (AV && AV.root.visible) { AV.root.visible = false; hide.push(AV.root); }
     const bgS = scene.background, fogS = scene.fog, rtS = renderer.getRenderTarget(), ac = renderer.getClearAlpha(), cc = new THREE.Color(); renderer.getClearColor(cc);
     scene.background = null; scene.fog = null; scene.overrideMaterial = cDepth; cPlane.visible = false;
     renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(cRT); renderer.clear(); renderer.render(scene, cCam);
     scene.overrideMaterial = null; scene.background = bgS; scene.fog = fogS;
-    for (const [r, n] of [[2.2, 2], [1.0, 1]]) for (let i = 0; i < n; i++) {
+    for (const [r, n] of [[1.8, 1], [0.9, 1]]) for (let i = 0; i < n; i++) {
       cBlur.uniforms.tDiffuse.value = cRT.texture; cBlur.uniforms.dir.value.set(r / 256, 0); renderer.setRenderTarget(cRT2); cQuad.render(renderer);
       cBlur.uniforms.tDiffuse.value = cRT2.texture; cBlur.uniforms.dir.value.set(0, r / 288); renderer.setRenderTarget(cRT); cQuad.render(renderer);
     }
