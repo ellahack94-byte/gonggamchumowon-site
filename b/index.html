@@ -178,7 +178,10 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   const ml = (msgs || []).map((m) => `<li data-id="${esc(m.id || '')}"><div class="who">${esc(m.name)}${m.rel ? `<em>${esc(m.rel)}</em>` : ''}${m.id ? `<button class="rep" type="button" aria-label="${esc(m.name)}님 글 신고">신고</button>` : ''}</div><p>${esc(m.text)}</p></li>`).join('');
   const place = [b.hall, b.room].filter(Boolean).join(' ');
   const q = encodeURIComponent(b.addr || b.hall || '');
-  const chief = (b.chief || []).map((c) => `<div><span>${esc(c.rel)}</span>${esc(c.name)}${c.tel ? `<a class="call" href="tel:${esc(c.tel)}" aria-label="${esc(c.name)}님께 전화">전화</a>` : ''}</div>`).join('');
+  // 상주가 많으면(10명 넘게) 처음엔 8명만 보이고 '모두 보기'로 펼친다
+  const many = (b.chief || []).length > 10;
+  const chief = (b.chief || []).map((c, i) => `<div${many && i >= 8 ? ' class="more" hidden' : ''}><span>${esc(c.rel)}</span>${esc(c.name)}${c.tel ? `<a class="call" href="tel:${esc(c.tel)}" aria-label="${esc(c.name)}님께 전화">전화</a>` : ''}</div>`).join('')
+    + (many ? `<div style="grid-column:1/-1"><button class="btn" type="button" id="chief-all" style="width:100%">상주 모두 보기 (${b.chief.length}명)</button></div>` : '');
   const accts = (b.accounts || []).map((a) => `<div class="acct"><div class="t"><div class="who">${esc(a.who)}</div><div class="num">${esc([a.bank, a.num].filter(Boolean).join(' '))}</div></div><button data-num="${esc(a.num)}" data-full="${esc([a.bank, a.num].filter(Boolean).join(' '))}">복사</button></div>`).join('');
   $('#main').innerHTML = `
   ${b.thanks ? `<section class="thanks"><b>감사 인사 드립니다</b><p>${esc(b.thanks)}</p></section>` : ''}
@@ -209,6 +212,7 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   </article>
   <section class="safe" aria-label="안전 안내"><b>공감 추모원 공식 부고장</b><p>이 부고는 gonggamchumowon.co.kr 에서만 열려요. 공감 추모원은 부고장에서 앱 설치, 로그인, 인증번호, 개인정보 입력을 절대 요구하지 않아요. 그런 요청을 받으면 열지 마시고 신고해 주세요.</p><button type="button" id="rep-page">이 부고장 신고하기</button><div id="rep-page-f"></div></section>
   <aside class="make"><b>이 부고장은 공감 추모원에서 무료로 만들었어요</b>상을 당하셨을 때 휴대폰으로 바로 부고장을 만들어 카카오톡으로 보낼 수 있어요. 앱 설치나 가입 없이도 돼요. 지금 필요하지 않으시면 지나치셔도 괜찮아요.<div class="make-a"><a href="/bugo/?from=bugo">무료로 부고장 만들기</a><a href="/?from=bugo">공감 추모원 알아보기</a></div></aside>`;
+  { const ca = $('#chief-all'); if (ca) ca.onclick = () => { document.querySelectorAll('.chief .more').forEach((el) => { el.hidden = false; }); ca.parentElement.remove(); }; }
   { const ac = $('#addr-copy'); if (ac) ac.onclick = async () => { try { await navigator.clipboard.writeText(b.addr); toast('주소를 복사했어요'); } catch (e) { toast('주소를 길게 눌러 복사해 주세요'); } }; }
   { const rw = $('#rw-copy'); if (rw) rw.onclick = async () => { try { await navigator.clipboard.writeText(rw.dataset.full); toast('빈소 정보를 복사했어요'); } catch (e) { toast('복사가 안 되면 위 빈소 정보를 보고 적어 주세요'); } }; }
   document.querySelectorAll('.acct button').forEach((btn) => { btn.onclick = () => copy(btn.dataset.full); });

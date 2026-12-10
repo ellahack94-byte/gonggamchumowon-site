@@ -64,8 +64,8 @@
         </div>
         <div class="fieldset">
           <h2>상주</h2>
-          <p>관계와 성함을 적어 주세요. 연락처를 적으면 못 오시는 분이 눌러서 전화할 수 있어요(선택).</p>
-          <datalist id="rels"><option>아들</option><option>딸</option><option>장남</option><option>차남</option><option>장녀</option><option>차녀</option><option>배우자</option><option>며느리</option><option>사위</option><option>손자</option><option>손녀</option></datalist>
+          <p>관계와 성함을 적어 주세요(30명까지). 연락처를 적으면 못 오시는 분이 눌러서 전화할 수 있어요(선택).</p>
+          <datalist id="rels"><option>아들</option><option>딸</option><option>장남</option><option>차남</option><option>삼남</option><option>장녀</option><option>차녀</option><option>삼녀</option><option>배우자</option><option>며느리</option><option>사위</option><option>손자</option><option>손녀</option><option>외손자</option><option>외손녀</option><option>손자며느리</option><option>손녀사위</option><option>형</option><option>오빠</option><option>누나</option><option>언니</option><option>동생</option><option>형제</option><option>자매</option><option>조카</option><option>조카며느리</option><option>조카사위</option></datalist>
           <div class="rows" id="chief"></div>
           <button class="addrow" type="button" id="addChief">+ 상주 더하기</button>
         </div>
@@ -149,7 +149,7 @@
   let id = /^[a-z0-9]{10}$/.test(qs.get('id') || '') ? qs.get('id') : '';
   const msg = (t, e) => { $('#msg').textContent = t; $('#msg').classList.toggle('err', !!e); };
   const row = (box, html) => { const d = document.createElement('div'); d.className = 'rrow'; d.innerHTML = html + '<button class="delrow" type="button">빼기</button>'; box.appendChild(d); d.querySelector('.delrow').onclick = () => d.remove(); return d; };
-  const addChief = (rel = '', name = '', tel = '') => { if ($('#chief').children.length >= 12) return; const d = row($('#chief'), `<div class="field"><input type="text" maxlength="8" placeholder="관계(아들)" aria-label="관계" class="c-rel" list="rels"></div><div class="field"><input type="text" maxlength="20" placeholder="성함" aria-label="상주 성함" class="c-name"></div><div class="field"><input type="tel" maxlength="20" placeholder="연락처(선택)" aria-label="상주 연락처" class="c-tel"></div>`); d.querySelector('.c-rel').value = rel; d.querySelector('.c-name').value = name; d.querySelector('.c-tel').value = tel; };
+  const addChief = (rel = '', name = '', tel = '') => { if ($('#chief').children.length >= 30) return; const d = row($('#chief'), `<div class="field"><input type="text" maxlength="8" placeholder="관계(아들)" aria-label="관계" class="c-rel" list="rels"></div><div class="field"><input type="text" maxlength="20" placeholder="성함" aria-label="상주 성함" class="c-name"></div><div class="field"><input type="tel" maxlength="20" placeholder="연락처(선택)" aria-label="상주 연락처" class="c-tel"></div>`); d.querySelector('.c-rel').value = rel; d.querySelector('.c-name').value = name; d.querySelector('.c-tel').value = tel; };
   const addAcct = (who = '', bank = '', num = '') => { if ($('#accts').children.length >= 4) return; const d = row($('#accts'), `<div class="field"><input type="text" maxlength="20" placeholder="받는 분(상주 홍길동)" aria-label="받는 분" class="a-who"></div><div class="field"><input type="text" maxlength="12" placeholder="은행" aria-label="은행" class="a-bank"></div><div class="field"><input type="text" maxlength="30" placeholder="계좌번호" aria-label="계좌번호" class="a-num" inputmode="numeric"></div>`); d.querySelector('.a-who').value = who; d.querySelector('.a-bank').value = bank; d.querySelector('.a-num').value = num; };
   $('#addChief').onclick = () => addChief(); $('#addAcct').onclick = () => addAcct();
 
