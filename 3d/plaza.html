@@ -52,6 +52,36 @@ canvas{display:block;touch-action:none}
 .music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <script src="/js/figs.js"></script>
+<script>
+/* 12/10 장애 뒤 안전장치: 광장이 시작하지 못하거나 오류가 나면 앱에 알리고 '다시 시도' 안내를 띄운다 */
+(function () {
+  var sent = 0;
+  function rep(kind, msg) {
+    if (sent++ > 6) return;
+    try {
+      var o = JSON.stringify({ t: 'webError', type: 'webError', kind: kind, msg: String(msg || '').slice(0, 300), page: 'plaza.html', ua: navigator.userAgent.slice(0, 150) });
+      /* 예전 앱(0.9.51 이하)은 모르는 메시지를 받으면 광장을 닫으므로, 새 앱이 주소에 err=1을 붙였을 때만 보낸다 */
+      var ch = /[?&]err=1/.test(location.search) && (window.ChumowonPlaza || window.ChumowonApp);
+      if (ch && ch.postMessage) ch.postMessage(o);
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window) rep('load', (t.src || t.href || t.tagName || '') + '');
+    else rep('js', (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; rep('promise', (r && (r.message || r)) || ''); });
+  setTimeout(function () {
+    if (window.__ready) return;
+    rep('start', 'plaza not started in 25s');
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#101216;color:#eef0f4;font:16px/1.6 sans-serif;text-align:center;padding:24px';
+    d.innerHTML = '<div>추모 광장을 불러오지 못했어요.</div><button style="padding:10px 22px;border-radius:22px;border:1px solid #c9a45a;background:#22252c;color:#eef0f4;font-size:15px" onclick="location.reload()">다시 시도</button>';
+    document.body.appendChild(d);
+  }, 25000);
+})();
+</script>
+
 <script type="importmap">
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>

@@ -417,6 +417,37 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
   <div class="fallback" id="fallback" hidden>이 기기에서는 3D 화면을 열 수 없습니다. 최신 브라우저에서 다시 열어 주세요.</div>
 </div>
 
+<script>
+/* 12/10 장애(앱 안에 3D 부품 파일이 빠져 검은 화면) 뒤 넣은 안전장치:
+   3D가 시작하지 못하거나 오류가 나면 ① 앱에 알려 서버로 보고하고 ② 검은 화면 대신 '다시 시도' 안내를 띄운다 */
+(function () {
+  var sent = 0;
+  function rep(kind, msg) {
+    if (sent++ > 6) return;
+    try {
+      var o = JSON.stringify({ type: 'webError', kind: kind, msg: String(msg || '').slice(0, 300), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) });
+      if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(o);
+    } catch (e) {}
+  }
+  window.__rep3d = rep;
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window) rep('load', (t.src || t.href || t.tagName || '') + '');
+    else rep('js', (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; rep('promise', (r && (r.message || r)) || ''); });
+  setTimeout(function () {
+    if (window.__3dStarted) return;
+    rep('start', '3D not started in 25s');
+    var d = document.createElement('div');
+    d.id = 'fail3d';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0c0b;color:#f3ead9;font:16px/1.6 sans-serif;text-align:center;padding:24px';
+    d.innerHTML = '<div>3D 추모공간을 불러오지 못했어요.<br>기록은 안전하게 보관되어 있어요.</div><button style="padding:10px 22px;border-radius:22px;border:1px solid #c9a45a;background:#2a241c;color:#f3ead9;font-size:15px" onclick="location.reload()">다시 시도</button>';
+    document.body.appendChild(d);
+  }, 25000);
+})();
+</script>
+
 <script type="importmap">
 { "imports": {
   "three": "./lib/three/three.module.js",
@@ -6858,4 +6889,5 @@ renderer.setAnimationLoop(() => {
   FX.render();
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
+window.__3dStarted = true; // 끝까지 실행됐다는 표시(안전장치가 본다)
 </script>
