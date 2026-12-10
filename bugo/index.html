@@ -14,6 +14,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/style.css?v=30">
+<style>
+/* 어르신·어린이도 쓰기 쉽게: 큰 글씨·큰 칸 */
+#f { font-size: 18px; }
+#f .field label, #f .lab { font-size: 17px; font-weight: 600; }
+#f input, #f textarea, #f select { font-size: 18px; min-height: 54px; }
+#f .fieldset h2 { font-size: 24px; }
+#f .chips label span { font-size: 17px; padding: 12px 16px; }
+#f .addrow, #f .delrow { font-size: 17px; min-height: 48px; }
+#f #go, #f #pv { min-height: 60px; font-size: 19px; }
+.btn-find { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 18px; border-radius: 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 17px/1 inherit; cursor: pointer; margin: 4px 0 12px; }
+.hits { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.hits button { width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; line-height: 1.5; }
+.hits b { font-size: 17px; }
+.saved { font-size: 14px; opacity: .7; margin: 6px 0 0; min-height: 1em; }
+</style>
 </head>
 <body>
 <div id="site-top"></div>
@@ -49,18 +64,23 @@
         </div>
         <div class="fieldset">
           <h2>상주</h2>
-          <p>관계와 성함을 적어 주세요. 예: 아들 홍길동, 딸 홍영희</p>
+          <p>관계와 성함을 적어 주세요. 연락처를 적으면 못 오시는 분이 눌러서 전화할 수 있어요(선택).</p>
+          <datalist id="rels"><option>아들</option><option>딸</option><option>장남</option><option>차남</option><option>장녀</option><option>차녀</option><option>배우자</option><option>며느리</option><option>사위</option><option>손자</option><option>손녀</option></datalist>
           <div class="rows" id="chief"></div>
           <button class="addrow" type="button" id="addChief">+ 상주 더하기</button>
         </div>
         <div class="fieldset">
           <h2>빈소와 일정</h2>
+          <div class="field"><label for="hq">장례식장 찾기 <span class="hint">(이름을 적고 찾기를 누르면 주소·전화가 채워져요)</span></label>
+            <div style="display:flex;gap:8px"><input type="search" id="hq" maxlength="40" placeholder="예: 서울대병원 장례식장" style="flex:1;min-width:0"><button class="btn-find" type="button" id="findHall" style="margin:0">찾기</button></div></div>
+          <ul class="hits" id="hits" hidden></ul>
           <div class="row2">
             <div class="field"><label for="hall">장례식장</label><input type="text" id="hall" maxlength="40" placeholder="예: 서울대학교병원 장례식장"></div>
             <div class="field"><label for="room">호실</label><input type="text" id="room" maxlength="20" placeholder="예: 3호실"></div>
           </div>
           <div class="field"><label for="addr">주소</label><input type="text" id="addr" maxlength="80" placeholder="받는 분이 지도로 찾아갈 수 있게 적어 주세요"></div>
           <div class="field"><label for="tel">장례식장 전화 <span class="hint">(선택)</span></label><input type="tel" id="tel" maxlength="20"></div>
+          <div class="field"><label for="visit">조문 시작 <span class="hint">(선택)</span></label><input type="datetime-local" id="visit"></div>
           <div class="row2">
             <div class="field"><label for="coffin">입관 일시 <span class="hint">(선택)</span></label><input type="datetime-local" id="coffin"></div>
             <div class="field"><label for="leave">발인 일시</label><input type="datetime-local" id="leave"></div>
@@ -79,7 +99,10 @@
           <div class="field" id="thanksf" hidden><label for="thanks">장례를 마친 뒤 답례 인사</label><textarea id="thanks" maxlength="400" placeholder="장례를 마친 뒤 적으면 부고장 맨 위에 보여요."></textarea></div>
         </div>
         <input type="hidden" id="code">
+        <button class="btn line block" type="button" id="pv">미리 보기 (받는 분 화면)</button>
+        <div style="height:10px"></div>
         <button class="btn gold block" type="submit" id="go">부고장 만들기</button>
+        <p class="saved" id="saved"></p>
         <p class="msg" id="msg" role="status"></p>
       </form>
       <aside class="aside">
@@ -126,7 +149,7 @@
   let id = /^[a-z0-9]{10}$/.test(qs.get('id') || '') ? qs.get('id') : '';
   const msg = (t, e) => { $('#msg').textContent = t; $('#msg').classList.toggle('err', !!e); };
   const row = (box, html) => { const d = document.createElement('div'); d.className = 'rrow'; d.innerHTML = html + '<button class="delrow" type="button">빼기</button>'; box.appendChild(d); d.querySelector('.delrow').onclick = () => d.remove(); return d; };
-  const addChief = (rel = '', name = '') => { if ($('#chief').children.length >= 12) return; const d = row($('#chief'), `<div class="field"><input type="text" maxlength="8" placeholder="관계(아들)" aria-label="관계" class="c-rel"></div><div class="field"><input type="text" maxlength="20" placeholder="성함" aria-label="상주 성함" class="c-name"></div>`); d.querySelector('.c-rel').value = rel; d.querySelector('.c-name').value = name; };
+  const addChief = (rel = '', name = '', tel = '') => { if ($('#chief').children.length >= 12) return; const d = row($('#chief'), `<div class="field"><input type="text" maxlength="8" placeholder="관계(아들)" aria-label="관계" class="c-rel" list="rels"></div><div class="field"><input type="text" maxlength="20" placeholder="성함" aria-label="상주 성함" class="c-name"></div><div class="field"><input type="tel" maxlength="20" placeholder="연락처(선택)" aria-label="상주 연락처" class="c-tel"></div>`); d.querySelector('.c-rel').value = rel; d.querySelector('.c-name').value = name; d.querySelector('.c-tel').value = tel; };
   const addAcct = (who = '', bank = '', num = '') => { if ($('#accts').children.length >= 4) return; const d = row($('#accts'), `<div class="field"><input type="text" maxlength="20" placeholder="받는 분(상주 홍길동)" aria-label="받는 분" class="a-who"></div><div class="field"><input type="text" maxlength="12" placeholder="은행" aria-label="은행" class="a-bank"></div><div class="field"><input type="text" maxlength="30" placeholder="계좌번호" aria-label="계좌번호" class="a-num" inputmode="numeric"></div>`); d.querySelector('.a-who').value = who; d.querySelector('.a-bank').value = bank; d.querySelector('.a-num').value = num; };
   $('#addChief').onclick = () => addChief(); $('#addAcct').onclick = () => addAcct();
 
@@ -138,9 +161,9 @@
       const { bugo: b, accountsClosed } = await GG.get({ b: id });
       $('#name').value = b.name || ''; $('#title').value = b.title || ''; $('#age').value = b.age || ''; $('#died').value = b.died || '';
       const t = document.querySelector(`input[name=term][value="${b.term || '별세'}"]`); if (t) t.checked = true;
-      (b.chief || []).forEach((c) => addChief(c.rel, c.name));
+      (b.chief || []).forEach((c) => addChief(c.rel, c.name, c.tel || ''));
       ['hall', 'room', 'addr', 'tel', 'burial'].forEach((k) => { $('#' + k).value = b[k] || ''; });
-      $('#coffin').value = b.coffin || ''; $('#leave').value = b.leave || '';
+      $('#coffin').value = b.coffin || ''; $('#leave').value = b.leave || ''; $('#visit').value = b.visit || '';
       (b.accounts || []).forEach((a) => addAcct(a.who, a.bank, a.num));
       if (accountsClosed) $('#accts').insertAdjacentHTML('beforebegin', '<p class="warn">계좌는 이미 가려진 상태라 다시 보이지 않아요.</p>');
       $('#msgt').value = b.msg || ''; $('#thanks').value = b.thanks || ''; $('#code').value = b.code || '';
@@ -158,12 +181,53 @@
   const collect = () => ({
     name: $('#name').value.trim(), title: $('#title').value.trim(), age: $('#age').value, died: $('#died').value,
     term: (document.querySelector('input[name=term]:checked') || {}).value || '별세',
-    chief: [...$('#chief').children].map((d) => ({ rel: d.querySelector('.c-rel').value.trim(), name: d.querySelector('.c-name').value.trim() })).filter((c) => c.name),
+    chief: [...$('#chief').children].map((d) => ({ rel: d.querySelector('.c-rel').value.trim(), name: d.querySelector('.c-name').value.trim(), tel: d.querySelector('.c-tel').value.trim() })).filter((c) => c.name),
     hall: $('#hall').value.trim(), room: $('#room').value.trim(), addr: $('#addr').value.trim(), tel: $('#tel').value.trim(),
-    coffin: $('#coffin').value, leave: $('#leave').value, burial: $('#burial').value.trim(),
+    coffin: $('#coffin').value, leave: $('#leave').value, visit: $('#visit').value, burial: $('#burial').value.trim(),
     accounts: [...$('#accts').children].map((d) => ({ who: d.querySelector('.a-who').value.trim(), bank: d.querySelector('.a-bank').value.trim(), num: d.querySelector('.a-num').value.trim() })).filter((a) => a.num),
     msg: $('#msgt').value.trim(), thanks: $('#thanks').value.trim(), code: $('#code').value, photo: !!window._hadPhoto,
   });
+  // ---------- 쓰는 동안 저절로 저장(이 브라우저에) ----------
+  const DK = 'bugoDraft_' + (id || 'new');
+  let dirty = false, tmr = null;
+  const fill = (b) => {
+    ['name', 'title', 'age', 'died', 'hall', 'room', 'addr', 'tel', 'burial', 'coffin', 'leave', 'visit'].forEach((k) => { if (b[k] != null) $('#' + k).value = b[k]; });
+    const t = document.querySelector(`input[name=term][value="${b.term || '별세'}"]`); if (t) t.checked = true;
+    $('#chief').innerHTML = ''; (b.chief || []).forEach((c) => addChief(c.rel, c.name, c.tel || '')); if (!$('#chief').children.length) addChief();
+    $('#accts').innerHTML = ''; (b.accounts || []).forEach((a) => addAcct(a.who, a.bank, a.num));
+    $('#msgt').value = b.msg || ''; if (b.thanks != null) $('#thanks').value = b.thanks;
+  };
+  try {
+    const raw = localStorage.getItem(DK);
+    if (raw) { const d = JSON.parse(raw); if (d && d.b && (d.b.name || d.b.hall)) { fill(d.b); $('#saved').textContent = '쓰던 내용을 불러왔어요.'; } }
+  } catch (e) {}
+  const saveDraft = () => { try { localStorage.setItem(DK, JSON.stringify({ b: collect(), at: Date.now() })); $('#saved').textContent = '쓰던 내용은 이 브라우저에 저절로 저장돼요.'; } catch (e) {} };
+  $('#hq').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#findHall').click(); } });
+  $('#f').addEventListener('input', (e) => { if (e.target.id === 'hq') return; dirty = true; clearTimeout(tmr); tmr = setTimeout(saveDraft, 700); });
+  $('#f').addEventListener('click', (e) => { if (e.target.closest('.delrow, .addrow')) { dirty = true; setTimeout(saveDraft, 100); } });
+  window.addEventListener('beforeunload', (e) => { if (dirty) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------- 미리 보기: 받는 분 화면 그대로(저장하지 않음) ----------
+  $('#pv').onclick = () => {
+    const b = collect();
+    if (!b.name) { msg('고인 성함을 적어 주세요.', true); $('#name').focus(); return; }
+    try { sessionStorage.setItem('bugoPreview', JSON.stringify({ bugo: { ...b, age: parseInt(b.age, 10) || 0 } })); } catch (e) {}
+    window.open('/b/?preview=1', '_blank');
+  };
+
+  // ---------- 장례식장 찾기 ----------
+  $('#findHall').onclick = async () => {
+    const q = $('#hq').value.trim();
+    if (q.length < 2) { $('#hq').focus(); return; }
+    const box = $('#hits'); box.hidden = false; box.innerHTML = '<li>찾는 중이에요…</li>';
+    try {
+      const r = await GG.call('placeHelper', { op: 'search', q: q.trim() });
+      const items = (r.items || []).filter((x) => x.name);
+      box.innerHTML = items.length ? items.map((x, i) => `<li><button type="button" data-i="${i}"><b>${GG.esc ? GG.esc(x.name) : x.name.replace(/[<>&]/g, '')}</b><br>${(x.address || '').replace(/[<>&]/g, '')}${x.phone ? ' · ' + x.phone.replace(/[<>&]/g, '') : ''}</button></li>`).join('') : '<li>찾는 곳이 없어요. 직접 적어 주세요.</li>';
+      box.querySelectorAll('button').forEach((bt) => { bt.onclick = () => { const x = items[+bt.dataset.i]; $('#hall').value = x.name; $('#addr').value = x.address || ''; if (x.phone) $('#tel').value = x.phone; box.hidden = true; dirty = true; saveDraft(); }; });
+    } catch (e) { box.innerHTML = `<li>찾지 못했어요. ${String(e.message || '').replace(/[<>&]/g, '')}</li>`; }
+  };
+
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const b = collect();
@@ -182,6 +246,7 @@
         window._hadPhoto = true; $('#photo').value = '';
       }
       msg('');
+      dirty = false; try { localStorage.removeItem(DK); localStorage.removeItem('bugoDraft_' + id); } catch (e) {}
       const link = 'https://b.gonggamchumowon.co.kr/' + id;
       $('#link').textContent = link; $('#view').href = link;
       $('#done').hidden = false; $('#f').hidden = true;
