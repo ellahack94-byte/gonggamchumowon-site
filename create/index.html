@@ -99,8 +99,19 @@
 <script src="/js/site.js?v=31"></script>
 <script>
 (async () => {
-  await GG.requireMember();
+  // 12/11: 먼저 적고, '모시기'를 누를 때 로그인한다. 적은 내용은 이 브라우저에 두었다가 로그인하고 돌아오면 그대로 채운다.
+  await GG.user();
   const $ = (s) => document.querySelector(s);
+  const DK = 'createDraft';
+  const ids = ['name', 'title', 'born', 'died'], checks = ['lunar', 'open', 'listed'];
+  const keep = () => { try { const d = {}; ids.forEach((k) => { d[k] = $('#' + k).value; }); checks.forEach((k) => { d[k] = $('#' + k).checked; }); d.target = (document.querySelector('input[name=target]:checked') || {}).value; d.religion = (document.querySelector('input[name=religion]:checked') || {}).value; localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} };
+  try {
+    const d = JSON.parse(localStorage.getItem(DK) || 'null');
+    if (d && d.name) {
+      ids.forEach((k) => { if (d[k] != null) $('#' + k).value = d[k]; }); checks.forEach((k) => { $('#' + k).checked = !!d[k]; });
+      ['target', 'religion'].forEach((n) => { const r = d[n] && document.querySelector(`input[name=${n}][value="${d[n]}"]`); if (r) r.checked = true; });
+    }
+  } catch (e) {}
   const val = (n) => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
   const sync = () => {
     const pet = val('target') === 'pet';
@@ -124,6 +135,11 @@
     const name = $('#name').value.trim();
     if (!name) { msg('성함을 적어 주세요.', true); $('#name').focus(); return; }
     if ($('#born').value && $('#died').value && $('#born').value > $('#died').value) { msg('태어나신 날이 떠나신 날보다 늦어요. 날짜를 확인해 주세요.', true); return; }
+    if (!GG.isMember(GG.auth.currentUser)) {
+      keep(); msg('추모관은 가족이 함께 지키도록 계정에 모셔요. 로그인 화면으로 갈게요. 적은 내용은 그대로 있어요.');
+      setTimeout(() => { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); }, 1800);
+      return;
+    }
     const pet = val('target') === 'pet';
     $('#go').disabled = true; msg('모시는 중이에요…');
     try {
@@ -135,7 +151,7 @@
           break;
         } catch (e) { if (!/이미 다른 분|지운 지/.test(e.message) || i === 3) throw e; }
       }
-      msg('');
+      msg(''); try { localStorage.removeItem(DK); } catch (e) {}
       $('#f').hidden = true;
       $('#done').hidden = false;
       $('#code').textContent = code;

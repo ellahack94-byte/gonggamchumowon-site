@@ -27,6 +27,9 @@
 .hits { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
 .hits button { width: 100%; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; line-height: 1.5; }
 .hits b { font-size: 17px; }
+.gate { margin-top: 14px; padding: 18px; border: 1px solid currentColor; border-radius: 14px; }
+.gate b { font-size: 19px; }
+.gate p { font-size: 16px; line-height: 1.6; margin: 6px 0 14px; }
 .saved { font-size: 14px; opacity: .7; margin: 6px 0 0; min-height: 1em; }
 </style>
 </head>
@@ -104,6 +107,13 @@
         <button class="btn gold block" type="submit" id="go">부고장 만들기</button>
         <p class="saved" id="saved"></p>
         <p class="msg" id="msg" role="status"></p>
+        <div class="gate" id="gate" hidden>
+          <b>어떻게 보낼까요?</b>
+          <p>로그인하면 다른 휴대폰·컴퓨터에서도 부고장을 고치고 조의 말씀을 모아 볼 수 있어요. 급하시면 로그인 없이 바로 보내도 돼요(이 브라우저에서만 고칠 수 있어요).</p>
+          <button class="btn gold block" type="button" id="gate-login">로그인하고 보내기</button>
+          <div style="height:8px"></div>
+          <button class="btn line block" type="button" id="gate-now">로그인 없이 바로 보내기</button>
+        </div>
       </form>
       <aside class="aside">
         <div class="panel" id="done" hidden>
@@ -143,7 +153,9 @@
 <script src="/js/site.js?v=31"></script>
 <script>
 (async () => {
-  await GG.requireMember();
+  // 12/11: 먼저 쓰고, 보낼 때 로그인할지 고른다(급한 분은 로그인 없이). 쓰던 내용은 이 브라우저에 저절로 저장돼 로그인하고 돌아와도 그대로다.
+  await GG.user();
+  let skipLogin = false;
   const $ = (s) => document.querySelector(s);
   const qs = new URLSearchParams(location.search);
   let id = /^[a-z0-9]{10}$/.test(qs.get('id') || '') ? qs.get('id') : '';
@@ -228,10 +240,20 @@
     } catch (e) { box.innerHTML = `<li>찾지 못했어요. ${String(e.message || '').replace(/[<>&]/g, '')}</li>`; }
   };
 
+  $('#gate-login').onclick = () => {
+    saveDraft(); dirty = false;
+    const go = () => { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); };
+    if ($('#photo').files[0]) { msg('로그인하고 돌아오면 영정 사진만 다시 골라 주세요. 나머지는 그대로 있어요.'); setTimeout(go, 2500); } else go();
+  };
+  $('#gate-now').onclick = () => { skipLogin = true; $('#f').requestSubmit(); };
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const b = collect();
     if (!b.name) { msg('고인 성함을 적어 주세요.', true); $('#name').focus(); return; }
+    if (!skipLogin && !GG.isMember(GG.auth.currentUser)) {
+      saveDraft(); $('#gate').hidden = false; $('#gate').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+    }
+    $('#gate').hidden = true;
     $('#go').disabled = true; msg('저장하는 중이에요…');
     try {
       const r = await GG.call('saveBugo', { bugo: b, id: id || undefined });
