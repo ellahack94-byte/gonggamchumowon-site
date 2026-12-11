@@ -211,7 +211,7 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
     </section>
   </article>
   <section class="safe" aria-label="안전 안내"><b>공감 추모원 공식 부고장</b><p>이 부고는 gonggamchumowon.co.kr 에서만 열려요. 공감 추모원은 부고장에서 앱 설치, 로그인, 인증번호, 개인정보 입력을 절대 요구하지 않아요. 그런 요청을 받으면 열지 마시고 신고해 주세요.</p><button type="button" id="rep-page">이 부고장 신고하기</button><div id="rep-page-f"></div></section>
-  <aside class="make"><b>이 부고장은 공감 추모원에서 무료로 만들었어요</b>상을 당하셨을 때 휴대폰으로 바로 부고장을 만들어 카카오톡으로 보낼 수 있어요. 앱 설치나 가입 없이도 돼요. 지금 필요하지 않으시면 지나치셔도 괜찮아요.<div class="make-a"><a href="/bugo/?from=bugo">무료로 부고장 만들기</a><a href="/?from=bugo">공감 추모원 알아보기</a></div></aside>`;
+  <aside class="make"><b>이 부고장은 공감 추모원에서 무료로 만들었어요</b>상을 당하셨을 때 휴대폰으로 바로 부고장을 만들어 카카오톡으로 보낼 수 있어요. 장례를 마친 뒤에는 사진과 날짜만으로 가족 추모관도 2분 만에 무료로 모실 수 있어요. 지금 필요하지 않으시면 지나치셔도 괜찮아요.<div class="make-a"><a href="/bugo/?from=bugo">무료로 부고장 만들기</a><a href="${/iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'https://apps.apple.com/kr/app/id6843130282' : 'https://play.google.com/store/apps/details?id=com.chumowon.app'}" target="_blank" rel="noopener">가족 추모관 무료로 모시기</a><a href="/?from=bugo">공감 추모원 알아보기</a></div></aside>`;
   { const ca = $('#chief-all'); if (ca) ca.onclick = () => { document.querySelectorAll('.chief .more').forEach((el) => { el.hidden = false; }); ca.parentElement.remove(); }; }
   { const ac = $('#addr-copy'); if (ac) ac.onclick = async () => { try { await navigator.clipboard.writeText(b.addr); toast('주소를 복사했어요'); } catch (e) { toast('주소를 길게 눌러 복사해 주세요'); } }; }
   { const rw = $('#rw-copy'); if (rw) rw.onclick = async () => { try { await navigator.clipboard.writeText(rw.dataset.full); toast('빈소 정보를 복사했어요'); } catch (e) { toast('복사가 안 되면 위 빈소 정보를 보고 적어 주세요'); } }; }
