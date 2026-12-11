@@ -498,7 +498,7 @@ function render(v) {
     <p>공감 추모원 앱에서는 가족이 함께 ${pet ? '무지개 정원' : '분향소와 장지'}를 꾸미고, 기일과 생신 알림을 받을 수 있어요. 앱에서 아래 추모원 번호를 넣어 주세요.</p>
     <div><span class="code">${esc(v.code)}</span><button class="copy" id="cp">번호 복사</button></div>
     <p style="margin:14px 0 0"><button class="btn line" id="cplink" type="button" style="width:100%">추모관 링크 복사 · 카카오톡에 붙여 넣기</button></p>
-    <p style="margin:14px 0 0"><a class="btn line" href="https://play.google.com/store/apps/details?id=com.chumowon.app" target="_blank" rel="noopener" style="width:100%">앱 받기 (Google Play)</a></p>
+    <p style="margin:14px 0 0;display:flex;gap:8px"><a class="btn line" href="https://play.google.com/store/apps/details?id=com.chumowon.app" target="_blank" rel="noopener" style="flex:1">Google Play</a><a class="btn line" href="https://apps.apple.com/kr/app/id6843130282" target="_blank" rel="noopener" style="flex:1">App Store</a></p>
   </section>`;
   const f = $('#f');
   const open = () => { f.classList.add('on'); $('#who').focus(); };
