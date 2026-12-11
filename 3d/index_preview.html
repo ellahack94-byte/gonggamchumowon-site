@@ -4204,6 +4204,7 @@ function buildGrave() {
     }
   }, { repeat: [90, 90] });
   const water = new THREE.Mesh(new THREE.CircleGeometry(1, 128), new THREE.MeshStandardMaterial({ map: waveTex, color: '#7fb0c6', roughness: 0.32, metalness: 0.15 }));
+  water.name = 'graveWater';
   water.rotation.x = -Math.PI / 2; water.receiveShadow = true; water.visible = false;
   scene.add(water);
   const sandMat = new THREE.MeshStandardMaterial({ color: '#d8c7a0', roughness: 1 });
@@ -5222,7 +5223,7 @@ function chips(key, label, list, disabled) {
 const GRAVE = {
   form: [['tree', '수목장'], ['mound', '봉분 묘소'], ['natural', '자연장'], ['flat', '평장', 4900], ['christian', '기독교 묘', 4900], ['memorial', '추모비', 4900],
     ['urn', '봉안묘', 9900], ['stupa', '불교 승탑', 9900], ['family', '가족묘', 14900], ['royal', '왕릉', 49000]],
-  place: [['hill', '잔디 언덕'], ['pine', '소나무 숲'], ['flowers', '꽃동산', 4900], ['mountain', '산 중턱 명당', 9900], ['lake', '호숫가', 9900],
+  place: [['hill', '잔디 언덕'], ['pine', '소나무 숲'], ['flowers', '꽃동산', 4900], ['mountain', '산 중턱 명당', 9900], ['lake', '호숫가'], /* 호숫가는 12/11부터 무료 */
     ['church', '기독교 추모공원', 9900], ['temple', '산사', 9900], ['seaside', '바다 언덕', 14900], ['island', '작은 섬', 19900], ['royal', '왕릉 숲', 29900], ['park', '추모공원 단지', 9900]],
   size: [['s', '작게'], ['m', '보통'], ['l', '크게', 4900], ['xl', '아주 크게 · 능 규모', 14900]],
   tsize: [['xs', '어린 나무'], ['s', '작은 나무'], ['m', '중간 나무', 990], ['l', '큰 나무', 1900], ['xl', '아주 큰 나무', 2900]],
@@ -5254,7 +5255,7 @@ const QS = new URLSearchParams(location.search);
 let PLAN = QS.get('public') === '1' ? 'lifetime' : (QS.get('plan') || 'free');
 const FREE_PRICE_X = 2;
 /* 분향소·추모목·돌 꾸미기 가격(정가). 첫 번째 기본값은 무료. 멤버십은 모두 포함, 무료는 2배 가격으로 산다. */
-const EXTRA = { theme: { columbarium: 4900, temple: 4900, chapel: 4900, hanok: 4900, garden: 4900 }, frame: { gold: 1900, wood: 1900 }, flower: { mix: 990, purple: 990, rose: 1900 }, backdrop: { hanji: 1900, marble: 2900, night: 2900 },
+const EXTRA = { theme: { columbarium: 4900, temple: 4900, hanok: 4900, garden: 4900 }, /* 예배당은 12/11부터 무료 */ frame: { gold: 1900, wood: 1900 }, flower: { mix: 990, purple: 990, rose: 1900 }, backdrop: { hanji: 1900, marble: 2900, night: 2900 },
   light: { soft: 990, bright: 990 }, tree: { jat: 990, jumok: 990, hyang: 990, oak: 990, zelkova: 990, cherry: 1900, maple: 1900 }, stone: { granite: 1900, marble: 2900 },
   adeco: { gunjo: 1900, banner: 2900, fruit: 1900, orchid: 1900, lilypot: 1900, table: 990 } };
 const ADECO = [['gunjo', '謹弔 근조기'], ['banner', '분향소 현수막'], ['fruit', '제사상 과일'], ['orchid', '호접란 화분'], ['lilypot', '백합 화병'], ['table', '돗자리']];
@@ -6637,6 +6638,14 @@ const FX = (() => {
   const pollen = motes(Math.round(220 * few), 0.13, '#fff3d0', [-9, 0.3, -7, 18, 5, 14]); G.add(pollen);
   const fireflies = motes(Math.round(160 * few), 0.16, '#e6ffa8', [-11, 0.4, -9, 22, 3, 18]); G.add(fireflies);
   const petals = motes(Math.round(140 * few), 0.09, '#ffd6e2', [-8, 0, -6, 16, 7, 12]); petals.material.blending = THREE.NormalBlending; G.add(petals);
+  // 12/11 호숫가: 노을·밤에 물 위로 작은 등불이 천천히 떠다닌다(시안 '고요한 연못')
+  const lanterns = new THREE.Group(); G.add(lanterns); lanterns.visible = false;
+  const lanternT = makeTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,226,170,1)'); g.addColorStop(0.16, 'rgba(255,176,90,.8)'); g.addColorStop(0.5, 'rgba(255,140,50,.18)'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  for (let i = 0; i < (LOW ? 8 : 14); i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: lanternT, transparent: true, depthWrite: false, blending: add, opacity: 0, fog: false }));
+    sp.scale.setScalar(0.55 + Math.random() * 0.25); sp.userData = { a: Math.random() * 6.28, r: 2 + Math.random() * 6.5, sp: (0.012 + Math.random() * 0.016) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6.28 };
+    lanterns.add(sp);
+  }
   /* 12/8 장지 장소마다 공기가 다르다(모양 있는 빛 없이: 안개 거리·안개 색·화면 색감·떠다니는 것만)
      fn·ff: 안개 시작·끝 배수(작을수록 짙다), mix: 안개 색을 그 장소 색으로 얼마나, tint: 화면 색감, pet: 꽃잎 색 */
   const PLOOK = {
@@ -6791,6 +6800,8 @@ const FX = (() => {
       fireflies.visible = nite && !lite; if (fireflies.visible) { fireflies.material.opacity = (S.time === 'night' ? 0.95 : 0.5) * (0.7 + Math.sin(t * 2.6) * 0.3); moveMotes(fireflies, t, 'fly'); }
       placeAir();
       nearHide();
+      { const w = G.getObjectByName('graveWater'); lanterns.visible = S.place === 'lake' && nite && !!w && w.visible && !lite;
+        if (lanterns.visible) lanterns.children.forEach((sp) => { const u = sp.userData; u.a += u.sp * 0.016; sp.position.set(w.position.x + Math.cos(u.a) * u.r, w.position.y + 0.18, w.position.z + Math.sin(u.a) * u.r * 0.85); sp.material.opacity = (S.time === 'night' ? 0.95 : 0.7) * (0.8 + Math.sin(t * 2.1 + u.ph) * 0.2); }); }
       const PL = PLOOK[S.place] || PLOOK.hill;
       const cherry = S.form === 'tree' && S.tree === 'cherry';
       petals.visible = (cherry || (!!PL.pet && !nite)) && !lite; if (petals.visible) { petals.material.color.set(cherry ? '#ffd6e2' : PL.pet); petals.material.opacity = 0.85; moveMotes(petals, t, 'fall'); }
