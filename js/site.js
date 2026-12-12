@@ -119,7 +119,10 @@ window.figBrowser = (box, figs, card, opts) => {
 // 부고장·추모관 아래 '무료로 만들기'로 들어온 방문을 한 번만 센다(숫자만, 개인 정보 없음)
 (() => {
   try {
-    const f = new URLSearchParams(location.search).get('from');
+    const qs = new URLSearchParams(location.search);
+    let f = qs.get('from');
+    // 네이버 검색광고는 소재 주소를 고치지 않아도 n_media·n_query(자동 추적 URL 파라미터)나 광고 이동 주소(adcr)로 알아본다
+    if (!f && (qs.get('n_media') || qs.get('n_query') || qs.get('n_ad') || /adcr\.naver\.com|ad\.search\.naver\.com/.test(document.referrer || ''))) f = 'nad';
     if (!['bugo', 'memo', 'qr', 'blog', 'nad'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
     sessionStorage.setItem('ref-' + f, '1');
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
