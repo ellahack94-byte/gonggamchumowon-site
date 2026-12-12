@@ -226,6 +226,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .in-app .gallery{padding-top:60px}
 .public #actions-altar{grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg button{white-space:nowrap}
+#views.four button{padding:0 9px;font-size:13px}
 .bar .place button{white-space:nowrap;padding:0 6px;font-size:13.5px}
 .sheet.open ~ .zoom,.app.sheet-open .zoom{display:none}
 .sheet{gap:10px}
@@ -260,6 +261,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
       <button role="tab" aria-selected="true" data-view="hall" id="tab-hall">추모관</button>
       <button role="tab" aria-selected="false" data-view="gallery" id="tab-gallery">추모갤러리</button>
       <button role="tab" aria-selected="false" data-view="guest" id="tab-guest">방명록 <small id="tab-guest-n"></small></button>
+      <button type="button" id="tab-place" hidden>모신 곳</button>
     </div>
   </header>
 
@@ -5932,6 +5934,9 @@ document.querySelectorAll('#place button').forEach((b) => b.addEventListener('cl
 
 /* ---------- views: 추모관 and 추모갤러리 ---------- */
 let view = 'hall';
+// 12/12: 앱에서 가족이 보는 실제 추모관이면 '모신 곳'(장지·봉안당 정보·찾아뵌 기록)을 맨 위 탭에 바로 보인다. 누르면 앱 화면이 열린다.
+window.chumowonPlaceTab = () => { const b = $('#tab-place'); if (b) { b.hidden = false; $('#views').classList.add('four'); } };
+$('#tab-place').addEventListener('click', () => toApp({ type: 'place' }));
 window.chumowonView = (v) => { if (['hall', 'gallery', 'guest'].includes(v)) setView(v); }; // 앱의 '시작하기' 안내에서 추모갤러리로 바로 데려갈 때
 function setView(v) {
   view = v;
@@ -5946,7 +5951,7 @@ function setView(v) {
   $('#hint').classList.add('gone');
   if (v === 'gallery') renderGallery();
 }
-document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('#views button[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
 /* ---------- 추모갤러리 ---------- */
 function exampleImage(seed, sky, land, sunY) {
