@@ -220,6 +220,7 @@ footer a { color: var(--sub); }
 .btn.goldline { background: transparent; color: var(--gold-soft); border: 1px solid var(--gold); }
 @media (prefers-reduced-motion: reduce) { .lit .smoke { animation: none; opacity: .5; transform: translate(-50%, -30px); } .mum.new { animation: none; } }
 
+.placebox .kv{display:grid;grid-template-columns:5.5em 1fr;gap:6px 12px;margin:10px 0 14px}.placebox .kv dt{color:var(--sub,#8a8378)}.placebox .kv dd{margin:0}
 </style>
 </head>
 <body>
@@ -406,6 +407,24 @@ async function wreathReturn() {
     if (r.wreaths) setTimeout(() => showWreaths(r.wreaths, r.id), 1500);
   } catch (x) { toast((x.message || '결제를 마치지 못했어요.') + ' 돈이 빠져나갔다면 주문번호 ' + (q.get('orderId') || '') + '를 알려 주세요.'); }
 }
+// 모신 곳(12/12 대표님: 홈페이지에서도 바로 보이게). 가족(로그인한 회원)에게만, 앱에서 적은 장지·봉안당 정보를 보인다
+const PLACE_KIND = { grave: '묘지(장지)', charnel: '봉안당(납골당)', natural: '수목장·자연장', sea: '바다(해양장)', etc: '기타' };
+async function placeInfo(v) {
+  const sec = $('#place-sec');
+  if (!sec) return;
+  try {
+    const u = await GG.user();
+    if (!GG.isMember(u)) return;
+    const d = await firebase.firestore().doc('memorials/' + v.code + '/place/info').get();
+    sec.hidden = false;
+    if (!d.exists) { $('#place-box').innerHTML = '<p class="lt-note">앱의 추모관 맨 위 <b>모신 곳</b>에서 장지·봉안당과 여는 시간을 적어 두면 여기에도 보여요.</p>'; return; }
+    const p = d.data();
+    const row = (k, t) => (t ? `<dt>${k}</dt><dd>${t}</dd>` : '');
+    const tel = (p.phone || '').replace(/[^0-9+]/g, '');
+    const map = 'https://map.kakao.com/link/search/' + encodeURIComponent(p.address || p.facility || '');
+    $('#place-box').innerHTML = `<dl class="kv">${row('시설', esc(p.facility))}${row('종류', esc(PLACE_KIND[p.kind] || ''))}${row('모신 자리', esc(p.spot))}${row('주소', esc(p.address))}${row('여는 시간', esc(p.hours))}${row('쉬는 날', esc(p.closed))}${row('전화', tel ? `<a href="tel:${tel}">${esc(p.phone)}</a>` : '')}${row('메모', esc(p.note))}</dl>${p.address || p.facility ? `<a class="btn line wide" href="${map}" target="_blank" rel="noopener">카카오맵에서 길 찾기</a>` : ''}`;
+  } catch (e) { /* 가족이 아니거나 아직 없음: 보이지 않는다 */ }
+}
 async function letters(v) {
   const box = $('#lt-box');
   const u = await GG.user();
@@ -464,6 +483,10 @@ function render(v) {
     <div class="err" id="err"></div>
     <div class="btns"><button type="button" class="btn line" id="cancel">닫기</button><button type="submit" class="btn gold" id="send">올리기</button></div>
   </form>
+  <section class="placebox" id="place-sec" aria-labelledby="pl" hidden>
+    <div class="count"><h2 id="pl">모신 곳</h2><span>가족만 보여요</span></div>
+    <div id="place-box"></div>
+  </section>
   <section class="letters" aria-labelledby="lt">
     <div class="count"><h2 id="lt">하늘 편지</h2><span>나만 보는 편지</span></div>
     <p class="lt-note">${pet ? esc(v.name) + '에게' : '고인께'} 하고 싶은 말을 편지로 남겨요. 가족도 볼 수 없고, 나만 다시 읽을 수 있어요. 앱과 같은 계정이면 앱에서도 이어서 봐요.</p>
@@ -536,6 +559,7 @@ function render(v) {
   };
   if ($('#wr-list')) $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
+  placeInfo(v);
   $('#cancel').onclick = () => f.classList.remove('on');
   $('#cp').onclick = () => copy(v.code);
   $('#cplink').onclick = () => copy('https://b.gonggamchumowon.co.kr/m/' + v.code);
