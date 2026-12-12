@@ -20,6 +20,7 @@
 .way.on{background:#eff5ee;border-color:#b9d3bc;color:#2f5f39}
 button.way{background:none;cursor:pointer;font:inherit;font-weight:600;color:inherit}
 button.way:focus-visible{outline:2px solid #8a6a33;outline-offset:2px}
+.bdel { flex-basis: 100%; display: grid; gap: 8px; justify-items: start; } .bdel[hidden] { display: none; } .bdel p { margin: 0; color: var(--mum-sub); font-size: 14.5px; line-height: 1.6; } .bmsg { font-size: 14px; color: var(--mum-sub); }
 </style>
 </head>
 <body>
@@ -143,7 +144,18 @@ button.way:focus-visible{outline:2px solid #8a6a33;outline-offset:2px}
     const box = document.getElementById('bugos');
     if (!items || !items.length) { box.innerHTML = '<p class="empty">보낸 부고장이 없어요.</p>'; return; }
     box.innerHTML = items.map((b) => `<div class="item"><div class="t"><b>故 ${esc(b.name)} 님 부고</b><span>${b.at ? new Date(b.at).toLocaleDateString('ko-KR') + ' 만듦' : ''} · 조의 말씀 ${b.msgs || 0}개 · ${new Date(b.expires).toLocaleDateString('ko-KR')}까지 보관</span></div>
-      <div class="go"><a class="btn line sm" href="/b/?id=${encodeURIComponent(b.id)}">부고장 보기</a><a class="btn line sm" href="/bugo/?id=${encodeURIComponent(b.id)}">고치기·보내기</a></div></div>`).join('');
+      <div class="go"><a class="btn line sm" href="/b/?id=${encodeURIComponent(b.id)}">부고장 보기</a><a class="btn line sm" href="/bugo/?id=${encodeURIComponent(b.id)}">고치기·보내기</a><button class="btn line sm" type="button" data-bdel="${esc(b.id)}" data-bname="${esc(b.name)}">지우기</button></div>
+      <div class="bdel" data-bbox="${esc(b.id)}" hidden><p>故 ${esc(b.name)} 님 부고장을 지울까요? 받으신 분들이 링크를 열면 "부고를 찾지 못했어요"로 나오고, 영정사진과 조의 말씀도 함께 지워져요. 되살릴 수 없어요. 추모관은 그대로 있어요.</p><button class="btn sm" type="button" data-bok="${esc(b.id)}">지우기</button> <button class="btn line sm" type="button" data-bno="${esc(b.id)}">그대로 두기</button> <span class="bmsg"></span></div></div>`).join('');
+    // 12/12 대표님: 예시로 만든 부고장을 지울 수 없었다 → 만든 분이 지운다(되묻고)
+    const q = (a, id) => box.querySelector(`[${a}="${CSS.escape(id)}"]`);
+    box.querySelectorAll('[data-bdel]').forEach((x) => x.addEventListener('click', () => { const bx = q('data-bbox', x.dataset.bdel); bx.hidden = !bx.hidden; }));
+    box.querySelectorAll('[data-bno]').forEach((x) => x.addEventListener('click', () => { q('data-bbox', x.dataset.bno).hidden = true; }));
+    box.querySelectorAll('[data-bok]').forEach((x) => x.addEventListener('click', async () => {
+      const id = x.dataset.bok, bx = q('data-bbox', id), msg = bx.querySelector('.bmsg');
+      x.disabled = true; msg.textContent = '지우는 중이에요…';
+      try { await GG.call('deleteBugo', { id }); bx.parentElement.remove(); if (!box.querySelector('.item')) box.innerHTML = '<p class="empty">보낸 부고장이 없어요.</p>'; }
+      catch (e) { msg.textContent = '지우지 못했어요. ' + e.message; x.disabled = false; }
+    }));
   }).catch((e) => { document.getElementById('bugos').innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
 
   document.getElementById('out').onclick = async () => { await GG.auth.signOut(); location.href = '/'; };
