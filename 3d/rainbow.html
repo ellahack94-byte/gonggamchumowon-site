@@ -145,17 +145,18 @@ setTimeout(function () {
 <div class="sheet" id="s-pet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sp-t">
   <button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="sp-t">우리 아이와 함께 걷기</h2>
-  <p>이름과 모습을 고르면 우리 아이가 곁에서 따라 걸어요. 이 휴대폰에만 저장돼요.</p>
-  <label class="f" for="p-name">아이 이름</label><input class="in" id="p-name" maxlength="8" placeholder="예: 콩이">
+  <p>아이를 누르면 바로 곁에서 함께 걸어요. 사진으로 만든 3D가 있으면 그 모습 그대로예요.</p>
   <label class="f" for="p-call">아이가 나를 부르는 말</label><input class="in" id="p-call" maxlength="6" placeholder="예: 엄마, 아빠, 누나, 집사">
-  <label class="f">내 반려동물 추모관에서 고르기</label><div id="p-mine"><p>불러오는 중…</p></div>
-  <label class="f" style="margin-top:14px">또는 직접 꾸미기</label>
+  <label class="f">내 아이</label><div id="p-mine"><p>불러오는 중…</p></div>
+  <details id="p-custom" style="margin-top:12px"><summary style="cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0">추모관이 없거나 3D가 없으면: 직접 모습 고르기</summary>
+  <label class="f" for="p-name">아이 이름</label><input class="in" id="p-name" maxlength="8" placeholder="예: 콩이">
   <label class="f">어떤 아이인가요</label><div class="grid" id="p-kind"></div>
   <label class="f">털 색</label><div class="grid" id="p-fur"></div>
   <div id="p-cat-only"><label class="f">무늬</label><div class="grid" id="p-pat"></div>
   <label class="f">귀</label><div class="grid" id="p-ears"></div></div>
   <label class="f">크기</label><div class="grid" id="p-size"></div>
-  <button class="btn main" id="p-save" style="width:100%">함께 걷기</button>
+  <button class="btn main" id="p-save" style="width:100%">이 모습으로 함께 걷기</button>
+  </details>
 </div></div>
 
 <!-- 출석 발도장 -->
@@ -697,15 +698,22 @@ async function renderMine() {
   if (mineCache === undefined) { try { mineCache = await loadMine(); } catch (e) { mineCache = 'error'; } }
   const L = mineCache;
   if (L === 'login') { el.innerHTML = `<p>로그인하면 내 반려동물 추모관이 여기에 보여요. 고르면 그 아이 이름으로 함께 걷고, 사진으로 3D도 만들 수 있어요.</p><a class="btn main" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/login/?next=${encodeURIComponent('/3d/rainbow.html')}">로그인하고 우리 아이 불러오기</a>`; return; }
-  if (L === 'oldapp') { el.innerHTML = '<p>앱을 최신으로 업데이트하면 내 아이를 바로 고르고 사진으로 3D도 만들 수 있어요.</p>'; return; }
+  if (L === 'oldapp') { el.innerHTML = '<p>앱의 "무지개 정원 → 3D 별빛 동산 들어가기"로 들어오면 내 아이가 여기에 보여요. (앱을 최신으로 업데이트해 주세요)</p>'; $('#p-custom').open = true; return; }
   if (L === 'error') { el.innerHTML = '<p>불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!L.length) { el.innerHTML = '<p>아직 반려동물 추모관이 없어요. 추모관을 만들면 이 동산에 자리가 생기고, 사진으로 3D도 만들 수 있어요.</p><button class="btn main" style="width:100%" data-mk>우리 아이 추모관 만들기</button>'; el.querySelector('[data-mk]').onclick = makeSeat; return; }
-  el.innerHTML = '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = draft.code === m.code;
+  el.innerHTML = '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = pal && pal.code === m.code;
     return `<div class="mrow${on ? ' on' : ''}" data-row="${esc(m.code)}"><div class="h"><span>🐾</span><b>${esc(m.name || (it && it.name) || m.code)}</b>${it && it.m3d ? '<small>3D 있음</small>' : ''}</div>
       <div class="r"><button class="main" data-walk="${esc(m.code)}">${on ? '함께 걷는 중' : '이 아이와 걷기'}</button><button data-up="${esc(m.code)}">${it && it.m3d ? '사진으로 3D 다시 만들기' : '사진으로 3D 만들기'}</button></div><div class="up" data-upbox="${esc(m.code)}" hidden></div></div>`; }).join('') + '</div>';
   el.onclick = async (e) => {
     const w = e.target.closest('[data-walk]'), u = e.target.closest('[data-up]'), go = e.target.closest('[data-go]');
-    if (w) { const m = L.find((x) => x.code === w.dataset.walk); draft.code = m.code; if (!$('#p-name').value.trim() || $('#p-name').value === (pal && pal.name)) $('#p-name').value = m.name; renderMine(); }
+    if (w) { // 12/14 대표님: 누르면 바로 곁에서 걷고 창이 닫힌다(아래 단추를 따로 누르지 않게)
+      const m = L.find((x) => x.code === w.dataset.walk), call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
+      const same = pal && pal.code === m.code && pet.obj && pet.obj.type === 'm3d';
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call };
+      store.set('pal', pal); draft.code = m.code; $('#s-pet').hidden = true;
+      if (!same) await spawnPet();
+      say(`${call}, 나 ${pal.name}야! 같이 걷자`, 3800); send(); return;
+    }
     if (u) {
       const code = u.dataset.up;
       if (APP) { try { window.ChumowonPlaza.postMessage(JSON.stringify({ t: 'pet3d', code })); } catch (err) {} return; } // 새 앱: 앱의 3D 만들기 화면으로
@@ -727,6 +735,8 @@ async function renderMine() {
 }
 /* 12/13 대표님: "3D를 만들었는데 왜 다른 캐릭터냐" → 내 아이 중 3D가 있으면 따로 고르지 않아도 그 아이가 곁에서 걷는다.
    (내가 고른 아이가 3D 있는 아이면 그대로 둔다. ?c=번호로 들어오면 그 아이를 먼저) */
+// 앱(0.9.64~)이 동산을 열 때 내 아이 목록(번호~이름|…)을 넣어 준다. 광장을 거쳐 들어와도 내 아이가 보이게
+window.chumowonMine = (q) => { try { const L = String(q || '').split('|').filter(Boolean).map((x) => { const [c, n] = x.split('~'); return { code: (c || '').toUpperCase(), name: n || '' }; }).filter((x) => /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x.code)); mineCache = L; autoMine(); if (!$('#s-pet').hidden) renderMine(); } catch (e) {} };
 async function autoMine() {
   try {
     if (APP && MINE_Q === null) return; // 옛 앱은 내 아이 목록을 모른다
