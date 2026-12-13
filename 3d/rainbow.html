@@ -676,7 +676,11 @@ function goSeat(s) { const fx = s.x - Math.sin(s.rot) * -1.6, fz = s.z - Math.co
 function walk(p, dt, t) {
   let moving = false;
   if (p.target) { const d = p.target.clone().sub(p.root.position); d.y = 0; const len = d.length();
-    if (len < 0.12) p.target = null; else { moving = true; p.root.position.addScaledVector(d.normalize(), Math.min(len, p.speed * dt)); let diff = Math.atan2(d.x, d.z) - p.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.root.rotation.y += diff * Math.min(1, dt * 10); } }
+    if (len < 0.12) p.target = null; else { moving = true; const stepL = Math.min(len, p.speed * dt); p.root.position.addScaledVector(d.normalize(), stepL);
+      // 12/14 연못 위를 걷지 않게: 연못 둘레(5.8m)를 따라 돌아간다. 목적지가 연못 안이면 둘레에서 멈춘다
+      { const P = p.root.position, R = 5.8, r = Math.hypot(P.x, P.z) || 0.001;
+        const tr = Math.hypot(p.target.x, p.target.z); if (tr < R) p.target.set(p.target.x / (tr || 1) * R, 0, p.target.z / (tr || 1) * R);
+        if (r < R) { const nx = P.x / r, nz = P.z / r, tx = -nz, tz = nx, sg = (p.target.x * tx + p.target.z * tz) >= 0 ? 1 : -1; P.x = nx * R + tx * sg * stepL * 0.5; P.z = nz * R + tz * sg * stepL * 0.5; } } let diff = Math.atan2(d.x, d.z) - p.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.root.rotation.y += diff * Math.min(1, dt * 10); } }
   const sw = moving ? Math.sin(t * 10 + p.phase) * 0.55 : 0;
   p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw; p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
   if (p.bow >= 0) { p.bow += dt / 2; const k = Math.min(1, p.bow); p.upper.rotation.x = 0.5 * Math.sin(Math.PI * k); if (k >= 1) { p.bow = -1; p.upper.rotation.x = 0; } }
@@ -954,7 +958,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { me, pet, camera, controls }; // 화면 점검용
+if (QS.get('shot')) window.__rb = { me, pet, camera, controls, M3D, SEATS, get pal() { return pal; } }; // 화면 점검용
 window.__ready = true;
 </script>
 </body>
