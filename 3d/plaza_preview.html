@@ -50,6 +50,13 @@ canvas{display:block;touch-action:none}
 .music{color:var(--ink);font:600 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .music[aria-pressed="true"]{color:var(--gold)}
 .music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.letter{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}
+.letter[hidden]{display:none}
+.letter>div{width:100%;max-width:480px;background:#16181c;color:#f2ede3;border-radius:18px 18px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+.letter h2{margin:0 0 6px;font-size:20px}.letter p{margin:0 0 12px;color:#c9c2b4;font-size:14px;line-height:1.5}
+.letter textarea{width:100%;box-sizing:border-box;min-height:140px;border-radius:12px;border:1px solid #3a3d44;background:#0f1013;color:#f2ede3;font:16px/1.6 inherit;padding:12px}
+.letter .r{display:flex;gap:8px;margin-top:12px}.letter button{flex:1;min-height:48px;border-radius:12px;border:1px solid #3a3d44;background:transparent;color:#f2ede3;font:inherit;font-weight:700}
+.letter button.k{background:#e8d3a2;color:#1a1612;border-color:#e8d3a2}
 </style>
 <script src="/js/figs.js"></script>
 <script>
@@ -104,6 +111,12 @@ canvas{display:block;touch-action:none}
   <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 10h14"/></svg>홈</a>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="letter" id="letter" hidden><div role="dialog" aria-labelledby="letter-h">
+  <h2 id="letter-h">하늘로 보내는 편지</h2>
+  <p>그리운 분께 하고 싶은 말을 적어 보세요. 편지는 풍등이 되어 하늘로 올라가요. 쓴 글은 어디에도 저장되지 않고, 다른 분들 화면에는 풍등만 보여요.</p>
+  <textarea id="letter-t" maxlength="500" placeholder="보고 싶어요. 오늘은…"></textarea>
+  <div class="r"><button type="button" id="letter-x">닫기</button><button type="button" class="k" id="letter-go">풍등 날리기</button></div>
+</div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -804,6 +817,8 @@ function upsert(key, v) {
   else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
+  if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(v.x, v.z); o.lastL = v.l; }
+  if (v.g && v.g !== o.lastG) { if (o.lastG !== undefined) ringBell(true); o.lastG = v.g; }
   showCount();
 }
 function remove(key) { const o = LIVE.others.get(key); if (o) { scene.remove(o.root); LIVE.others.delete(key); showCount(); } }
@@ -874,6 +889,75 @@ function walk(p, dt, t) {
   return moving;
 }
 
+/* 12/13 별꾹 참고: 광장 남쪽 길에 '하늘 우체통'(편지 → 풍등)과 '기억의 종' */
+const POST = new THREE.Vector3(-4.8, 0, 21), BELL = new THREE.Vector3(4.8, 0, 21);
+{
+  const g = new THREE.Group(); g.position.copy(POST); g.rotation.y = Math.PI / 2; scene.add(g);
+  add(new THREE.CylinderGeometry(0.07, 0.09, 1.0, 12), M('#2e2f33'), 0, 0.5, 0, g);
+  add(new THREE.BoxGeometry(0.62, 0.78, 0.5), M('#c4423a', { roughness: 0.45 }), 0, 1.38, 0, g);
+  const top = add(new THREE.CylinderGeometry(0.31, 0.31, 0.5, 24, 1, false, 0, Math.PI), M('#b03a32', { roughness: 0.45 }), 0, 1.77, 0, g); top.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  add(new THREE.BoxGeometry(0.36, 0.04, 0.02), M('#1a1612'), 0, 1.52, 0.26, g);
+  OBST.push({ x: POST.x, z: POST.z, r: 0.45 });
+  label('하늘 우체통', '편지를 쓰면 풍등이 되어 올라가요', POST.x, 3.0, POST.z, 0.5);
+}
+const bellG = new THREE.Group();
+{
+  const g = new THREE.Group(); g.position.copy(BELL); scene.add(g);
+  const wood = M('#5b3a26', { roughness: 0.8 });
+  add(new THREE.BoxGeometry(0.22, 3.0, 0.22), wood, -1.0, 1.5, 0, g); add(new THREE.BoxGeometry(0.22, 3.0, 0.22), wood, 1.0, 1.5, 0, g);
+  add(new THREE.BoxGeometry(2.6, 0.24, 0.34), wood, 0, 3.05, 0, g);
+  const roof = add(new THREE.ConeGeometry(1.9, 0.9, 4), M('#3b4048', { roughness: 0.7 }), 0, 3.6, 0, g); roof.rotation.y = Math.PI / 4;
+  bellG.position.set(0, 2.9, 0); g.add(bellG);
+  const prof = [[0, -1.25], [0.62, -1.2], [0.6, -1.0], [0.5, -0.6], [0.42, -0.2], [0.36, 0], [0.2, 0.08], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y));
+  add(new THREE.LatheGeometry(prof, 32), M('#8a6a3a', { metalness: 0.85, roughness: 0.35 }), 0, 0, 0, bellG);
+  OBST.push({ x: BELL.x, z: BELL.z, r: 1.25 });
+  label('기억의 종', '울리면 광장의 모든 분께 들려요', BELL.x, 4.6, BELL.z, 0.5);
+}
+let bellSwing = 0;
+let audioCtx = null;
+function bellSound(vol = 1) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime, out = audioCtx.createGain(); out.gain.value = 0.22 * vol; out.connect(audioCtx.destination);
+    [[196, 1, 6], [392.5, 0.5, 4.5], [523, 0.3, 3], [784, 0.18, 2], [1046, 0.1, 1.4]].forEach(([f, a, d]) => {
+      const o = audioCtx.createOscillator(), gn = audioCtx.createGain(); o.frequency.value = f; o.type = 'sine';
+      gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(a, t0 + 0.01); gn.gain.exponentialRampToValueAtTime(0.0008, t0 + d);
+      o.connect(gn); gn.connect(out); o.start(t0); o.stop(t0 + d + 0.1);
+    });
+  } catch (e) {}
+}
+function ringBell(fromOther) { bellSwing = 1; bellSound(fromOther ? 0.5 : 1); }
+// 풍등: 아래가 따뜻하게 빛나는 종이 등이 천천히 흔들리며 하늘로 올라간다
+const LANTERNS = [];
+const lanternGeo = new THREE.CylinderGeometry(0.34, 0.24, 0.62, 12, 1, true);
+function launchLantern(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 1.6, z); scene.add(g);
+  add(lanternGeo, new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ff9a3c', emissiveIntensity: 1.4, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }), 0, 0, 0, g);
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: '#ffc27a' })); gl.scale.setScalar(2.2); g.add(gl);
+  LANTERNS.push({ g, t: 0, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.25, vz: (Math.random() - 0.5) * 0.25 });
+  if (LANTERNS.length > 40) { const o = LANTERNS.shift(); scene.remove(o.g); }
+}
+function lanternFrame(dt, t) {
+  for (let i = LANTERNS.length - 1; i >= 0; i--) {
+    const L = LANTERNS[i]; L.t += dt;
+    L.g.position.y += dt * (0.55 + Math.min(1, L.t / 4) * 0.5);
+    L.g.position.x += (L.vx + Math.sin(t * 0.6 + L.ph) * 0.15) * dt; L.g.position.z += (L.vz + Math.cos(t * 0.5 + L.ph) * 0.15) * dt;
+    L.g.rotation.z = Math.sin(t * 1.2 + L.ph) * 0.08;
+    if (L.t > 45) { scene.remove(L.g); LANTERNS.splice(i, 1); }
+  }
+  if (bellSwing > 0.001) { bellSwing *= Math.pow(0.35, dt); bellG.rotation.x = Math.sin(t * 6) * 0.35 * bellSwing; } else bellG.rotation.x = 0;
+}
+const letterBox = $('#letter');
+$('#letter-x').addEventListener('click', () => { letterBox.hidden = true; });
+$('#letter-go').addEventListener('click', () => {
+  const v = $('#letter-t').value.trim();
+  if (!v) { $('#letter-t').focus(); return; }
+  $('#letter-t').value = ''; letterBox.hidden = true;
+  const p = me.root.position; launchLantern(p.x, p.z);
+  send({ l: LIVE.d ? LIVE.d.serverTimestamp() : 0 });
+  toast('편지가 풍등이 되어 올라가요');
+});
+
 /* 가까운 곳과 '들어가기' */
 const SPOTS = [
   { name: '추모의 불', sub: '광장 한가운데 · 함께 묵념해요', pos: new THREE.Vector3(0, 0, 3.8), act: 'bow', btn: '묵념하기' },
@@ -881,6 +965,8 @@ const SPOTS = [
   { name: '장지 동산', sub: '봉분 · 수목장 · 봉안당에 열두 분을 모셨어요', pos: new THREE.Vector3(27, 0, 2), act: 'walk', btn: '올라가기' },
   ...graveSpots.map((g) => ({ ...g, act: 'grave', btn: '들어가기' })),
   { name: '무지개 별빛 동산', sub: '반려동물 1관 500자리 · 아이와 함께 걷기', pos: new THREE.Vector3(-25, 0, 1), act: 'pet', btn: '들어가기' },
+  { name: '하늘 우체통', sub: '그리운 분께 편지를 써서 풍등으로 날려요', pos: POST.clone().add(new THREE.Vector3(1.2, 0, 0)), act: 'letter', btn: '편지 쓰기' },
+  { name: '기억의 종', sub: '한 번 울리면 광장의 모든 분께 들려요', pos: BELL.clone().add(new THREE.Vector3(-1.9, 0, 0)), act: 'bell', btn: '종 울리기' },
   { name: '우리 가족 추모관', sub: '가족만 들어가는 추모관 · 내 추모관', pos: MY_GATE, act: 'my', btn: '들어가기' }
 ];
 let near = SPOTS[0];
@@ -890,6 +976,8 @@ $('#go').addEventListener('click', () => {
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
   else if (near.act === 'pet') location.href = '/3d/rainbow.html' + (MOBILE ? '?app=1&err=1' : ''); // 12/13 무지개 별빛 동산(3D)
   else if (near.act === 'my') location.href = '/my/';
+  else if (near.act === 'letter') { letterBox.hidden = false; setTimeout(() => $('#letter-t').focus(), 50); }
+  else if (near.act === 'bell') { ringBell(false); send({ g: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('기억의 종이 울려요. 함께 계신 분들께도 들려요'); }
   else if (near.act === 'grave') location.href = '/m/?c=' + encodeURIComponent(near.code) + '&scene=grave';
   else if (near.act === 'walk') { me.target = new THREE.Vector3(HILL.x - 3, 0, HILL.z + 0.5); send(); }
 });
@@ -974,6 +1062,7 @@ const stopIntro = () => { if (!intro.on) return; intro.on = false; camera.positi
 ['pointerdown', 'wheel', 'keydown'].forEach((ev) => addEventListener(ev, stopIntro, { once: true }));
 const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 function atmosFrame(t, dt) {
+  lanternFrame(dt, t);
   const T = ATMOS.k, C = ATMOS.cur, a = Math.min(1, dt * 0.8);
   // 시간대가 바뀌면 몇 초에 걸쳐 부드럽게 넘어간다
   for (const k of ['env', 'exp', 'lamp', 'wall', 'glow', 'pillar', 'fire', 'fly', 'bloom', 'bg']) C[k] += (T[k] - C[k]) * a;
