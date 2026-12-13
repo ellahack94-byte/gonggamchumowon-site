@@ -980,6 +980,60 @@ me.root.position.set((Math.random() - 0.5) * 6, 0, 9 + Math.random() * 3); me.ro
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#e8d3a2', transparent: true, opacity: 0.85 }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; me.root.add(ring);
 
+
+/* 12/14 고품질 사람 모형(Tripo로 만든 검은 정장·검은 원피스·흰 한복·평상복). 뼈대와 서기·걷기 동작이 들어 있다.
+   모형이 늦게 오거나 못 오면 기존 간단한 사람 모양 그대로 둔다 */
+const LOOK_KINDS = ['man', 'woman', 'elder', 'girl'];
+const lookCache = {};
+const loadLook = (k) => lookCache[k] || (lookCache[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb`, ok, undefined, no)));
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = new THREE.Vector3();
+function turnBoneWorld(bone, axisW, ang) { // 세상 기준 축으로 뼈를 돌린다
+  bone.parent.getWorldQuaternion(_q2); _q.setFromAxisAngle(axisW, ang);
+  bone.quaternion.premultiply(_q2.clone().invert().multiply(_q).multiply(_q2));
+}
+function skin(p, kind) {
+  if (!LOOK_KINDS.includes(kind) || p.kind === kind) return;
+  p.kind = kind;
+  loadLook(kind).then((g) => {
+    if (p.kind !== kind) return;
+    if (p.model) p.root.remove(p.model);
+    const obj = SkeletonUtils.clone(g.scene);
+    obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 1; } } });
+    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.scale.setScalar(1.74 / 0.98); wrap.add(obj); p.root.add(wrap); p.model = wrap;
+    const mixer = new THREE.AnimationMixer(obj), A = {};
+    g.animations.forEach((c) => { A[c.name] = mixer.clipAction(c); A[c.name].play(); });
+    if (A.walk) { A.walk.setEffectiveWeight(0); A.walk.timeScale = 1.45; }
+    if (A.idle) { A.idle.setEffectiveWeight(1); A.idle.time = Math.random() * 10; }
+    p.mixer = mixer; p.acts = A; p.ww = 0;
+    p.bones = {}; obj.traverse((o) => { if (o.isBone && ['Hip', 'Spine01', 'Spine02', 'Head', 'R_Hand', 'L_Hand'].includes(o.name)) p.bones[o.name] = o; });
+    if (p.bones.Hip) p.hip0 = p.bones.Hip.position.clone();
+    // 기존 간단한 몸은 숨긴다(꾸미기 물건은 손·가슴 뼈에 단다)
+    p.legs.forEach((l) => { l.visible = false; }); p.upper.children.forEach((c) => { c.visible = false; });
+    if (p === me && typeof wearPZ === 'function') setTimeout(wearPZ, 0);
+  }).catch(() => {});
+}
+function skinTick(p, dt, moving) {
+  if (!p.mixer) return;
+  p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
+  if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww);
+  if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
+  p.mixer.update(reduceMotion ? 0 : dt);
+  // 걷기 동작이 앞으로 밀고 나가지 않게 엉덩이를 제자리에 둔다(위아래 출렁임만 남긴다)
+  if (p.hip0) { const h = p.bones.Hip.position; h.x = p.hip0.x; h.z = p.hip0.z; }
+  if (p.bow >= 0 && p.bones.Spine01) {
+    const k = Math.min(1, p.bow), a = 0.55 * Math.sin(Math.PI * k);
+    _ax.set(1, 0, 0).applyQuaternion(p.root.quaternion);
+    p.root.updateMatrixWorld(true);
+    turnBoneWorld(p.bones.Spine01, _ax, a * 0.6); p.bones.Spine02.updateMatrixWorld(true);
+    if (p.bones.Spine02) turnBoneWorld(p.bones.Spine02, _ax, a * 0.4);
+    if (p.bones.Head) { p.bones.Head.updateMatrixWorld(true); turnBoneWorld(p.bones.Head, _ax, a * 0.3); }
+  }
+}
+window.meHand = () => me.bones && me.bones.R_Hand;
+window.meChest = () => me.bones && me.bones.Spine02;
+window.applyLook = (k) => { skin(me, k); send(); };
+{ let k0 = 'man'; try { const v = JSON.parse(localStorage.getItem('pz_look')); if (LOOK_KINDS.includes(v)) k0 = v; } catch (e) {} skin(me, k0); }
+
 /* 카메라: 나를 따라간다 */
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -998,7 +1052,7 @@ const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toStr
 const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
 function myState(extra = {}) {
   const p = me.root.position, tg = me.target || p;
-  return { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...extra };
+  return { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(me.kind ? { k: me.kind } : {}), ...extra };
 }
 function send(extra) { if (LIVE.ref) LIVE.d.set(LIVE.ref, myState(extra)).catch(() => {}); }
 function showCount() {
@@ -1012,6 +1066,7 @@ function upsert(key, v) {
   if (!o) { o = person(); o.root.position.set(v.x, 0, v.z); o.root.scale.setScalar(0.01); o.born = 0; LIVE.others.set(key, o); }
   else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
+  skin(o, LOOK_KINDS.includes(v.k) ? v.k : 'man');
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(v.x, v.z, v.lc | 0); o.lastL = v.l; }
   if (v.r && v.r !== o.lastR) { if (o.lastR !== undefined) tieRibbon(Math.max(0, Math.min(5, v.rc | 0)), true); o.lastR = v.r; }
@@ -1081,7 +1136,9 @@ function walk(p, dt, t) {
   p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
   p.arms[0].rotation.x = -sw * 0.8; p.arms[1].rotation.x = sw * 0.8;
   p.upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(t * 10 + p.phase)) * 0.035 : Math.sin(t * 1.4 + p.phase) * 0.006);
-  if (p.bow >= 0) { p.bow += dt / 2.4; const k = Math.min(1, p.bow); p.upper.rotation.x = 0.65 * Math.sin(Math.PI * k); if (k >= 1) { p.bow = -1; p.upper.rotation.x = 0; } }
+  if (p.bow >= 0) { p.bow += dt / 2.4; const k = Math.min(1, p.bow); p.upper.rotation.x = p.mixer ? 0 : 0.65 * Math.sin(Math.PI * k); }
+  skinTick(p, dt, moving);
+  if (p.bow >= 1) { p.bow = -1; p.upper.rotation.x = 0; }
   if (p.born !== undefined && p.born < 1) { p.born = Math.min(1, p.born + dt / 0.6); p.root.scale.setScalar(Math.max(0.01, p.born)); }
   return moving;
 }
@@ -1435,8 +1492,10 @@ function wearPZ() {
   if (handObj) handObj.removeFromParent(); if (chestObj) chestObj.removeFromParent(); handObj = chestObj = null;
   if (worn.hand === 'chrys') { const g = new THREE.Group(); add(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 6), M('#4e7a3a'), 0, 0.16, 0, g); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(new THREE.SphereGeometry(0.03, 6, 5), M('#f8f6ef', { emissive: '#ffffff', emissiveIntensity: 0.15 }), Math.cos(a) * 0.04, 0.33, Math.sin(a) * 0.04, g); } handObj = g; }
   if (worn.hand === 'candle') { const g = new THREE.Group(); add(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 10), M('#f4efe6'), 0, 0.08, 0, g); const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffc06a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); f.position.y = 0.2; f.scale.setScalar(0.22); g.add(f); handObj = g; }
-  if (handObj) { handObj.position.set(0, -0.5, 0.06); handObj.rotation.x = -0.4; host.add(handObj); }
-  if (worn.chest === 'ribbon') { const g = new THREE.Group(); add(new THREE.BoxGeometry(0.06, 0.1, 0.01), M('#111'), 0, 0, 0, g); add(new THREE.BoxGeometry(0.04, 0.04, 0.012), M('#fff'), 0, 0.03, 0.002, g); chestObj = g; const ch = (window.meChest && window.meChest()) || me.upper; g.position.set(0.09, ch === me.upper ? 0.5 : 0, 0.17); ch.add(g); }
+  const boneHost = !!(window.meHand && window.meHand());
+  if (handObj) { if (boneHost) { me.root.updateMatrixWorld(true); const ws = host.getWorldScale(new THREE.Vector3()).x || 1; handObj.scale.setScalar(1 / ws); handObj.position.set(0, 0.08 / ws, 0); } else { handObj.position.set(0, -0.5, 0.06); handObj.rotation.x = -0.4; } host.add(handObj); }
+  if (worn.chest === 'ribbon') { const g = new THREE.Group(); add(new THREE.BoxGeometry(0.06, 0.1, 0.01), M('#111'), 0, 0, 0, g); add(new THREE.BoxGeometry(0.04, 0.04, 0.012), M('#fff'), 0, 0.03, 0.002, g); chestObj = g; const ch = (window.meChest && window.meChest()) || me.upper; if (ch === me.upper) g.position.set(0.09, 0.5, 0.17); else { me.root.updateMatrixWorld(true); const ws = ch.getWorldScale(new THREE.Vector3()).x || 1; g.scale.setScalar(1 / ws); }
+    ch.add(g); }
 }
 setTimeout(wearPZ, 500);
 // --- 향 올리기: 고른 분 추모관에 실제로 향이 올라가고, 내 앞에서 향 연기가 오른다
