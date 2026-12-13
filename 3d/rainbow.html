@@ -394,6 +394,10 @@ function m3dFrame(dt, t) {
     const wx = m.g.position.x, wz = m.g.position.z, near = Math.hypot(wx - me.root.position.x, wz - me.root.position.z) < 28;
     if (!m.obj && !m.loading && near && loaded < 12) { m.loading = true; loadM3d(m3dUrl(m.it), 0.95).then((o) => { m.obj = o; m.g.add(o.root); }).catch(() => {}); }
     if (!m.obj) continue;
+    // 12/14 대표님: 나를 따라오는 아이가 자기 집 앞에도 또 있었다 → 지금 함께 걷는 아이는 집 앞에서 숨긴다
+    const walkingWithMe = pal && pal.code === m.it.code && pet.obj && pet.obj.type === 'm3d';
+    m.obj.root.visible = !walkingWithMe;
+    if (walkingWithMe) continue;
     // 6초 걷고 3초 쉬기를 되풀이한다. 앞마당(집 앞 1.2~2.0)에서 작은 타원을 그린다
     const cyc = (t + m.a * 2) % 9, walking = cyc < 6 && !reduceMotion;
     if (walking) m.a += dt * 0.32;
@@ -461,7 +465,8 @@ function skin(p, kind = 'girl') {
     if (p.model) p.root.remove(p.model);
     const obj = SkeletonUtils.clone(g.scene); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.scale.setScalar(1.7 / 0.98); wrap.add(obj); p.root.add(wrap); p.model = wrap;
-    const mixer = new THREE.AnimationMixer(obj), A = {}; g.animations.forEach((c) => { A[c.name] = mixer.clipAction(c); A[c.name].play(); });
+    const mixer = new THREE.AnimationMixer(obj), A = {}; // 12/14 대표님 '움직이면 사람이 떨린다': 걷기 동작에 엉덩이가 앞으로 나갔다 돌아오는 이동이 섞여 있어 매 걸음 튀었다 → 위치 움직임은 빼고 관절 회전만 쓴다
+    g.animations.forEach((c) => { c.tracks = c.tracks.filter((t) => !t.name.endsWith('.position')); A[c.name] = mixer.clipAction(c); A[c.name].play(); });
     if (A.walk) { A.walk.setEffectiveWeight(0); A.walk.timeScale = 1.45; } if (A.idle) A.idle.time = Math.random() * 10;
     p.mixer = mixer; p.acts = A; p.ww = 0; obj.traverse((o) => { if (o.isBone && o.name === 'Hip') { p.hipB = o; p.hip0 = o.position.clone(); } });
     p.legs.forEach((l) => { l.visible = false; }); p.upper.children.forEach((c) => { c.visible = false; });
@@ -472,7 +477,7 @@ function skinTick(p, dt, moving) {
   p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
   if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww); if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
   p.mixer.update(reduceMotion ? 0 : dt);
-  if (p.hip0) { p.hipB.position.x = p.hip0.x; p.hipB.position.z = p.hip0.z; }
+  if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
 }
 const me = person();
 skin(me, 'girl');
