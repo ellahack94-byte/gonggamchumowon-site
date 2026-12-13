@@ -70,6 +70,7 @@ canvas{display:block;touch-action:none}
 .panel .in{width:100%;border-radius:12px;border:1px solid #3a3d44;background:#0f1013;color:#f2ede3;font:16px/1.5 inherit;padding:10px 12px}
 .panel .btn{width:100%;min-height:48px;border-radius:12px;border:1px solid #3a3d44;background:none;color:#f2ede3;font:600 15px 'IBM Plex Sans KR',sans-serif;cursor:pointer;margin-top:8px;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .panel .btn.k{background:var(--gold);color:#1a1612;border-color:var(--gold)}
+.figone{display:flex;gap:14px;align-items:flex-start}.figone img{width:96px;height:128px;object-fit:cover;border-radius:8px;border:3px solid #111;flex:none}.figone h2{margin:0 0 4px}.figone p{margin:2px 0}.figbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.figbtns .btn{margin:0}
 .hlist{max-height:42vh;overflow:auto;margin:10px 0}.hrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #2c2f36}.hrow .no{min-width:44px;text-align:center;font-weight:700;color:var(--gold)}.hrow b{flex:1;min-width:0;font-weight:600}.hrow b small{display:block;color:#a9a59b;font-weight:400;font-size:12.5px}.hrow button{min-height:38px;padding:0 10px;border-radius:10px;border:1px solid #3a3d44;background:none;color:#f2ede3;font:600 13px inherit;cursor:pointer}.hrow button.k{background:var(--gold);color:#1a1612;border-color:var(--gold)}
 .frow{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #2c2f36;border-radius:14px;margin-bottom:8px}
 .frow.on{border-color:var(--gold)}.frow b{flex:1;min-width:0}.frow small{display:block;color:#a9a59b;font-weight:400}
@@ -172,6 +173,13 @@ canvas{display:block;touch-action:none}
   <div id="hall-list" class="hlist"></div>
   <p style="font-size:12.5px;margin-top:10px">위 '내 가족 모시기'에서 이미 만든 추모관을 바로 모셔요. 공개하지 않은 추모관도 모실 수 있고, 칸에는 성함만 보여요. 자리 번호는 한 번 정해지면 바뀌지 않아요.</p>
   <a class="btn line" href="/create/" style="margin-top:6px">아직 추모관이 없다면 새로 만들기 · 무료</a>
+</div></div>
+<div class="sheet" id="s-fig" hidden><div class="panel" role="dialog" aria-label="모신 분"><button class="x" data-close aria-label="닫기">✕</button><div id="fig-one"></div></div></div>
+<div class="sheet" id="s-figs" hidden><div class="panel" role="dialog" aria-labelledby="sfs-h"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="sfs-h">추모의 전당</h2>
+  <p>공개 추모관에 모신 분들이에요. 칸을 누르거나 아래에서 찾아 추모관으로 들어가요.</p>
+  <input class="in" id="figs-q" type="search" placeholder="성함·역할로 찾기 (예: 김구, 시인)" autocomplete="off">
+  <div id="figs-list" class="hlist"></div>
 </div></div>
 <div class="toast" id="toast"></div>
 <a class="evbar" id="evbar" hidden></a>
@@ -478,12 +486,12 @@ const ridgeMat = M('#e9e4da'), altarMat = M('#f4efe6'), frameMat = M('#1a1612', 
 const hallFlowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), M('#ffffff', { emissive: '#fff4d8', emissiveIntensity: 0.15 }), 11 * 18);
 const mtxF = new THREE.Matrix4(), colF = new THREE.Color();
 picks.forEach((f, i) => {
-  if (i === 10) return makeHall(f, 0, -64, 0, i); // 길 끝 정면
+  if (i === 10) return; // 12/14 길 끝은 '추모의 전당'(215분 봉안당)으로
   const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
   makeHall(f, side * 9.5, -24 - row * 9, -side * Math.PI / 2, i);
 });
 scene.add(hallFlowers);
-path(0, -14, 0, -66, 6);
+path(0, -14, 0, -77, 6);
 const hallLight = new THREE.PointLight('#ffc07a', 16, 26, 1.6); hallLight.position.set(0, 3, -26); scene.add(hallLight);
 label('공개 분향소 거리', `${FIGS.length}분 · 기일이 가까운 분부터`, 0, 9.4, -19, 0.7);
 
@@ -768,6 +776,98 @@ async function loadHall() {
 }
 const PZ_API0 = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
 setTimeout(loadHall, 1200);
+
+
+/* ================= 12/14 추모의 전당: 공개 추모관 215분을 한 분씩 봉안칸에 모신다(분향소 거리 끝) =================
+   뒤 벽 29칸 × 4단, 양옆 13칸 × 4단 = 220칸. 칸마다 영정 사진·성함·생몰년. 칸을 누르면 그분을 안내하고 추모관으로 들어간다 */
+const FH = { z: -84, NP: 0.66, ROWS: 4, Y0: 0.55 };
+const FIG_ALL = FIGS.slice();
+const figWalls = [
+  { mid: new THREE.Vector3(0, 0, -88.4), face: 0, n: 29 },                 // 뒤 벽(앞=+z)
+  { mid: new THREE.Vector3(-9.95, 0, -84.1), face: Math.PI / 2, n: 13 },     // 서쪽 벽(앞=+x)
+  { mid: new THREE.Vector3(9.95, 0, -84.1), face: -Math.PI / 2, n: 13 }      // 동쪽 벽(앞=-x)
+];
+const FNW = 112, FNH = 150, FIG_FACES = [];
+{ let acc = 0; figWalls.forEach((w) => { w.start = acc; acc += w.n * FH.ROWS; }); }
+const figWallMat = M('#b9ad9a', { map: tex('assets/tex/granite_grey.webp', 6), roughness: 0.8 });
+figWalls.forEach((w) => {
+  const len = w.n * FH.NP, g = new THREE.Group(); g.position.copy(w.mid); g.rotation.y = w.face; scene.add(g); w.g = g;
+  add(new THREE.BoxGeometry(len + 0.8, 3.7, 0.6), figWallMat, 0, 1.85, -0.32, g);
+  add(new THREE.BoxGeometry(len + 1.0, 0.3, 0.9), figWallMat, 0, 0.15, -0.15, g);
+  const sh = new THREE.Shape(); sh.moveTo(-0.9, 0); sh.quadraticCurveTo(-0.3, 0.12, 0, 0.55); sh.quadraticCurveTo(0.3, 0.12, 0.9, 0); sh.lineTo(-0.9, 0);
+  const rg = new THREE.ExtrudeGeometry(sh, { depth: len + 1.8, bevelEnabled: false }); rg.translate(0, 0, -(len + 1.8) / 2);
+  const rm = new THREE.Mesh(rg, colRoof); rm.rotation.y = Math.PI / 2; rm.position.set(0, 3.9, -0.3); rm.castShadow = true; g.add(rm);
+  add(new THREE.BoxGeometry(len + 1.9, 0.08, 0.08), M('#e3c98f', { metalness: 0.6, roughness: 0.35 }), 0, 4.45, -0.3, g);
+  const c = document.createElement('canvas'); c.width = w.n * FNW; c.height = FH.ROWS * FNH;
+  const e = document.createElement('canvas'); e.width = c.width; e.height = c.height;
+  const t = new THREE.CanvasTexture(c), et = new THREE.CanvasTexture(e); t.colorSpace = et.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(len, FH.ROWS * FH.NP * (FNH / FNW)), new THREE.MeshStandardMaterial({ map: t, emissiveMap: et, emissive: '#ffffff', emissiveIntensity: 1, roughness: 0.4, metalness: 0.1 }));
+  const fh = FH.ROWS * FH.NP * (FNH / FNW); face.position.set(0, FH.Y0 + fh / 2, 0.006); g.add(face); face.userData.wall = w; FIG_FACES.push(face);
+  w.c = c; w.e = e; w.t = t; w.et = et; w.len = len; w.fh = fh;
+  const wp = g.localToWorld(new THREE.Vector3(0, 0, -0.3));
+  OBST.push({ x: wp.x, z: wp.z, rot: -w.face, hw: (len + 1.0) / 2, hd: 0.55 });
+});
+function figSeat(i) { // 0부터. 몇 번째 벽·칸·단
+  for (const w of figWalls) { const cap = w.n * FH.ROWS; if (i < w.start + cap) { const k = i - w.start; return { w, col: k % w.n, row: Math.floor(k / w.n) }; } }
+  return null;
+}
+let figAtlas = null, figHi = -1;
+function drawFigWalls() {
+  for (const w of figWalls) {
+    const g = w.c.getContext('2d'), ge = w.e.getContext('2d');
+    g.fillStyle = '#2e2118'; g.fillRect(0, 0, w.c.width, w.c.height); ge.fillStyle = '#000'; ge.fillRect(0, 0, w.e.width, w.e.height);
+    g.textAlign = ge.textAlign = 'center'; g.textBaseline = ge.textBaseline = 'middle';
+    for (let k = 0; k < w.n * FH.ROWS; k++) {
+      const i = w.start + k, f = FIG_ALL[i], x = (k % w.n) * FNW, y = Math.floor(k / w.n) * FNH, hot = i === figHi;
+      const wg = g.createLinearGradient(x, y, x, y + FNH); wg.addColorStop(0, '#4a3324'); wg.addColorStop(1, '#3a281b'); g.fillStyle = wg; g.fillRect(x + 2, y + 2, FNW - 4, FNH - 4);
+      if (!f) continue;
+      const px = x + 14, py = y + 8, pw = FNW - 28, ph = 96;
+      // 영정: 검은 틀 + 사진 + 위 모서리 검은 띠
+      g.fillStyle = '#0f0d0b'; g.fillRect(px - 4, py - 4, pw + 8, ph + 8);
+      if (figAtlas) { const C = 16, sx = (i % C) * 96, sy = Math.floor(i / C) * 128; g.drawImage(figAtlas, sx, sy, 96, 128, px, py, pw, ph); ge.globalAlpha = hot ? 0.95 : 0.55; ge.drawImage(figAtlas, sx, sy, 96, 128, px, py, pw, ph); ge.globalAlpha = 1; }
+      for (const c of [g, ge]) { c.fillStyle = '#111'; c.beginPath(); c.moveTo(px - 4, py - 4); c.lineTo(px + 18, py - 4); c.lineTo(px - 4, py + 18); c.fill(); c.beginPath(); c.moveTo(px + pw + 4, py - 4); c.lineTo(px + pw - 18, py - 4); c.lineTo(px + pw + 4, py + 18); c.fill(); }
+      // 금빛 이름패
+      const ny = y + 112;
+      g.fillStyle = '#c4a062'; g.fillRect(x + 8, ny, FNW - 16, 32); ge.fillStyle = hot ? '#b89050' : '#4a3a20'; ge.fillRect(x + 8, ny, FNW - 16, 32);
+      const nm = f.name.length > 5 ? f.name.slice(0, 5) : f.name;
+      for (const c of [g, ge]) { c.fillStyle = '#1e160e'; c.font = '700 15px "Song Myung", serif'; c.fillText(nm, x + FNW / 2, ny + 11); c.font = '500 10px "IBM Plex Sans KR", sans-serif'; c.fillText(f.years || '', x + FNW / 2, ny + 25); }
+      if (hot) { ge.strokeStyle = '#ffe19a'; ge.lineWidth = 5; ge.strokeRect(x + 4, y + 4, FNW - 8, FNH - 8); }
+    }
+    w.t.needsUpdate = w.et.needsUpdate = true;
+  }
+}
+drawFigWalls();
+{ const im = new Image(); im.onload = () => { figAtlas = im; drawFigWalls(); }; im.src = 'assets/fig_atlas.jpg'; }
+// 바닥·제단·향로·문·석등
+{
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(19.2, 9.6), M('#e6dfd2', { map: tex('assets/tex/marble_tiles_diff.jpg', 8), roughness: 0.5 }));
+  fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.035, -83.4); fl.receiveShadow = true; scene.add(fl);
+  const al = new THREE.Group(); al.position.set(0, 0, -86.2); scene.add(al);
+  add(new THREE.BoxGeometry(3.2, 0.2, 1.4), figWallMat, 0, 0.1, 0, al);
+  add(new THREE.BoxGeometry(2.6, 0.75, 0.9), M('#3b2a1e', { map: tex('assets/tex/japanese_cedar_planks_diff.jpg', 1), roughness: 0.5 }), 0, 0.57, 0, al);
+  add(new THREE.CylinderGeometry(0.24, 0.18, 0.22, 20), M('#a88a4f', { metalness: 0.8, roughness: 0.3 }), 0, 1.06, 0.05, al);
+  [-1, 1].forEach((sx) => { add(new THREE.CylinderGeometry(0.04, 0.05, 0.32, 10), M('#f5efe3'), sx, 1.1, 0.1, al); glow(sx, 1.33, -86.1, 0.5); });
+  for (const sx of [-0.7, 0.7]) for (let k = 0; k < 14; k++) { const a2 = k * 2.4; add(new THREE.SphereGeometry(0.05, 8, 6), M('#f8f5ec', { emissive: '#ffffff', emissiveIntensity: 0.08 }), sx + Math.cos(a2) * 0.13 * Math.sqrt(k / 14), 1.0, -0.2 + Math.sin(a2) * 0.08 * Math.sqrt(k / 14), al); }
+  OBST.push({ x: 0, z: -86.2, rot: 0, hw: 1.7, hd: 0.8 });
+  // 입구 문(붉은 기둥·현판 '추모의 전당')
+  const g = new THREE.Group(); g.position.set(0, 0, -78.6); scene.add(g);
+  const red = M('#7a2a22', { roughness: 0.55 }), green = M('#2f5a4c', { roughness: 0.6 });
+  [-2.6, 2.6].forEach((sx) => { add(new THREE.CylinderGeometry(0.22, 0.24, 4.4, 16), red, sx, 2.2, 0, g); add(new THREE.CylinderGeometry(0.36, 0.4, 0.35, 16), figWallMat, sx, 0.17, 0, g); OBST.push({ x: sx, z: -78.6, r: 0.38 }); });
+  add(new THREE.BoxGeometry(5.9, 0.36, 0.44), green, 0, 4.25, 0, g); add(new THREE.BoxGeometry(5.6, 0.22, 0.38), red, 0, 3.9, 0, g);
+  const rs = new THREE.Shape(); rs.moveTo(-4, 0); rs.quadraticCurveTo(-2.6, 0.28, -1.4, 0.85); rs.lineTo(1.4, 0.85); rs.quadraticCurveTo(2.6, 0.28, 4, 0); rs.lineTo(3.7, -0.2); rs.lineTo(-3.7, -0.2);
+  const rgg = new THREE.ExtrudeGeometry(rs, { depth: 1.7, bevelEnabled: false }); rgg.translate(0, 0, -0.85); add(rgg, colRoof, 0, 4.5, 0, g);
+  const cc = document.createElement('canvas'); cc.width = 640; cc.height = 160; const x = cc.getContext('2d');
+  x.fillStyle = '#1f2a26'; x.fillRect(0, 0, 640, 160); x.strokeStyle = '#c9a862'; x.lineWidth = 10; x.strokeRect(8, 8, 624, 144);
+  x.fillStyle = '#f0d9a0'; x.font = '400 92px "Song Myung", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('추모의 전당', 320, 86);
+  const ht = new THREE.CanvasTexture(cc); ht.colorSpace = THREE.SRGBColorSpace;
+  for (const zz of [0.24, -0.24]) { const hb = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: ht, emissiveMap: ht, emissive: '#ffffff', emissiveIntensity: 0.35 })); hb.position.set(0, 3.4, zz); if (zz < 0) hb.rotation.y = Math.PI; g.add(hb); }
+  add(new THREE.BoxGeometry(2.34, 0.68, 0.1), M('#3a2a1c'), 0, 3.4, 0, g);
+  [[-8.6, -80.2], [8.6, -80.2], [-8.6, -87.2], [8.6, -87.2]].forEach(([lx, lz]) => stoneLamp(lx, lz));
+  { const L = new THREE.PointLight('#ffe2b8', 20, 22, 1.4); L.position.set(0, 5, -83); scene.add(L); const L2 = new THREE.SpotLight('#fff0d6', 26, 24, 0.9, 0.7, 1.2); L2.position.set(0, 6, -76); L2.target.position.set(0, 1.6, -88); scene.add(L2, L2.target); }
+  [[-13, -90], [13, -90], [-13.5, -80], [13.5, -80], [0, -93]].forEach(([px, pz], i) => pine(px, pz, 1.1 + (i % 2) * 0.2));
+  label('추모의 전당', `공개 추모관 ${FIGS.length}분을 모셨어요`, 0, 7.4, -78.6, 0.7);
+}
+window.FIG_POS = new THREE.Vector3(0, 0, -81);
 
 /* 무지개 정원의 고양이: 몸통·가슴·엉덩이를 나눠 만든 고양이. 숨 쉬기, 눈 깜빡임, 귀 쫑긋, 휘어지는 꼬리 */
 const PETS = [];
@@ -1101,7 +1201,10 @@ showCount();
 /* 12/14 대표님 '봉안당이 안 들어가진다': 벽 뒤를 누르면 목적지가 이상해지고, 비스듬히 가면 벽·기둥에 막혀 멈췄다
    → 기억의 집 안팎을 오갈 때는 일주문 앞 → 문 안쪽을 차례로 지나간다 */
 const inHall = (v) => v.x < -30.3 && v.x > -41 && v.z > -8.2 && v.z < 10.2;
+const inFig = (v) => Math.abs(v.x) < 9.6 && v.z < -79.2 && v.z > -88.2;
 function goTo(pt, who = me) {
+  { const fa = inFig(who.root.position), fb = inFig(pt);
+    if (fa !== fb) { const O = new THREE.Vector3(0, 0, -76.5), I = new THREE.Vector3(0, 0, -80.4); if (fb) { who.target = O; who.route = [I, pt]; } else { who.target = I; who.route = [O, pt]; } return; } }
   const a = inHall(who.root.position), b = inHall(pt);
   const OUT = new THREE.Vector3(-27.4, 0, 1), IN = new THREE.Vector3(-31.6, 0, 1);
   if (a === b) { who.target = pt; who.route = []; }
@@ -1116,6 +1219,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8 || performance.now() - downAt[2] > 400) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  // 12/14 추모의 전당 칸을 누르면 그분 안내 → 추모관으로
+  { const fh = ray.intersectObjects(FIG_FACES, false)[0];
+    if (fh && fh.distance < 32 && fh.uv) { const w = fh.object.userData.wall, col = Math.min(w.n - 1, Math.floor(fh.uv.x * w.n)), row = Math.min(FH.ROWS - 1, Math.floor((1 - fh.uv.y) * FH.ROWS)), i = w.start + row * w.n + col;
+      if (FIG_ALL[i]) { openFig(i); return; } } }
   const hit = ray.intersectObjects([ground, plaza, hill], false)[0];
   if (hit) {
     me.target = hit.point.clone(); me.target.y = 0;
@@ -1304,6 +1411,7 @@ const SPOTS = [
   { name: '마음 나무', sub: '리본을 묶어 그리운 마음을 남겨요', pos: TREE.clone().add(new THREE.Vector3(1.6, 0, -0.6)), act: 'ribbon', btn: '리본 묶기' },
   { name: '기억의 게시판', sub: '이번 주 기일을 맞는 분들', pos: BOARD.clone().add(new THREE.Vector3(-1.4, 0, -0.9)), act: 'board', btn: '목록 보기' },
   { name: '우리 가족 추모관', sub: '가족만 들어가는 추모관 · 내 추모관', pos: MY_GATE, act: 'my', btn: '들어가기' },
+  { name: '추모의 전당', sub: `공개 추모관 ${FIGS.length}분 · 칸을 누르면 그분 추모관으로`, pos: new THREE.Vector3(0, 0, -80.5), act: 'figs', btn: '모신 분 찾기' },
   { name: '기억의 집 1관', sub: '사람 봉안당 500자리 · 모신 분을 찾아 향을 올려요', pos: new THREE.Vector3(-33.6, 0, 1), act: 'memhall', btn: '자리 찾기' }
 ];
 let near = SPOTS[0];
@@ -1312,6 +1420,7 @@ $('#go').addEventListener('click', () => {
   if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
   else if (near.act === 'memhall') openHall();
+  else if (near.act === 'figs') openFigs();
   else if (near.act === 'my') location.href = '/my/';
   else if (near.act === 'ribbon') { paintColors(); $('#ribbon').hidden = false; }
   else if (near.act === 'board') { $('#ann').hidden = false; }
@@ -1610,6 +1719,32 @@ $('#s-hall').addEventListener('click', (e) => {
   else if (op === 'stamp') setTimeout(() => $('#f-stamp').click(), 1200);
   else if (op === 'fam') setTimeout(() => $('#f-fam').click(), 1200);
   else if (op === 'shop') setTimeout(() => $('#f-shop').click(), 1200); }
+
+// --- 추모의 전당: 한 분 안내 · 찾기
+function figWorld(i) { const s0 = figSeat(i); if (!s0) return null; const w = s0.w;
+  return w.g.localToWorld(new THREE.Vector3(-w.len / 2 + FH.NP / 2 + s0.col * FH.NP, FH.Y0 + w.fh - (s0.row + 0.5) * (w.fh / FH.ROWS), 0.1)); }
+function walkToFig(i) { const p0 = figWorld(i); if (!p0) return; const s0 = figSeat(i), n = new THREE.Vector3(0, 0, 1).applyQuaternion(s0.w.g.quaternion);
+  goTo(new THREE.Vector3(Math.max(-8.4, Math.min(8.4, p0.x + n.x * 1.8)), 0, Math.max(-87.2, Math.min(-80, p0.z + n.z * 1.8)))); send();
+  stopIntro(); const m = me.root.position; controls.target.set(m.x, m.y + 1.4, m.z); }
+function openFig(i) {
+  const f = FIG_ALL[i]; if (!f) return; figHi = i; drawFigWalls();
+  $('#fig-one').innerHTML = `<div class="figone"><img src="/img/fig/${encodeURIComponent(f.code)}-portrait.jpg" alt=""><div><h2>${escH(f.name)} ${escH(f.honor || '')}</h2><p>${escH(f.role || '')}</p><p>${escH(f.years || '')}</p>${f.line ? `<p style="color:#cfc6b4">${escH(f.line)}</p>` : ''}${f.rest ? `<p style="font-size:12.5px">모신 곳 · ${escH(f.rest)}</p>` : ''}</div></div>
+    <div class="figbtns"><button class="btn line" data-fi="incense">향 올리기</button><button class="btn line" data-fi="flower">국화 올리기</button><button class="btn line" data-fi="walk">칸 앞으로 가기</button><a class="btn k" href="/m/?c=${encodeURIComponent(f.code)}${MOBILE ? '&app=1' : ''}">추모관 들어가기</a></div>`;
+  $('#fig-one').onclick = async (e) => { const b = e.target.closest('[data-fi]'); if (!b) return; const k = b.dataset.fi;
+    if (k === 'walk') { $('#s-fig').hidden = true; walkToFig(i); return; }
+    try { const r = await fetch(PZ_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: f.code, tribute: k }) }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) return toast(j.error || '올리지 못했어요');
+      toast(j.already ? `오늘은 이미 ${f.name} ${f.honor || ''}께 올렸어요` : `${f.name} ${f.honor || ''}께 ${k === 'incense' ? '향을' : '국화를'} 올렸어요`); if (!j.already) { earn(k, 3, 2); if (k === 'incense') incenseFx(me.root.position.x, me.root.position.z); } } catch (er) { toast('연결이 잠시 끊겼어요'); } };
+  openSheet('#s-fig');
+}
+function renderFigs() {
+  const q = $('#figs-q').value.trim();
+  const L = FIG_ALL.map((f, i) => ({ f, i })).filter(({ f }) => !q || (f.name + ' ' + (f.role || '') + ' ' + (f.years || '')).includes(q)).slice(0, 80);
+  $('#figs-list').innerHTML = L.length ? L.map(({ f, i }) => `<div class="hrow"><span class="no">${i + 1}</span><b>${escH(f.name)} ${escH(f.honor || '')}<small>${escH(f.role || '')} · ${escH(f.years || '')}</small></b><button data-fw="${i}">칸 보기</button><a class="btn k" style="min-height:38px;padding:0 10px;display:inline-flex;align-items:center;border-radius:10px;font-size:13px" href="/m/?c=${encodeURIComponent(f.code)}${MOBILE ? '&app=1' : ''}">추모관</a></div>`).join('') + (q ? '' : `<p style="padding:10px 4px;font-size:12.5px">찾을 성함을 넣으면 ${FIG_ALL.length}분 중에서 찾아 드려요.</p>`) : '<p style="padding:12px 4px">찾는 분이 없어요.</p>';
+}
+function openFigs() { renderFigs(); openSheet('#s-figs'); }
+$('#figs-q').addEventListener('input', renderFigs);
+$('#figs-list').addEventListener('click', (e) => { const b = e.target.closest('[data-fw]'); if (!b) return; const i = +b.dataset.fw; $('#s-figs').hidden = true; figHi = i; drawFigWalls(); walkToFig(i); setTimeout(() => openFig(i), 400); });
 // 묵념하면 빛 +1(하루 5번)
 $('#go').addEventListener('click', () => { if (near.act === 'bow') earn('bow', 1, 5); });
 // 밤 9시: 사람 광장은 함께 묵념하는 시간
@@ -1712,7 +1847,7 @@ addEventListener('pointerdown', (e) => { if (e.target.closest('#music')) return;
 setInterval(() => { const a = areaOf(me.root.position); if (a !== area) playArea(a); }, 1000);
 setMusicUi(false);
 window.__ready = true;
-if (new URLSearchParams(location.search).get('shot') === '1') window.__pz = { camera, controls, me, THREE };
+if (new URLSearchParams(location.search).get('shot') === '1') { window.__pz = { camera, controls, me, THREE }; window.__figWorld = (i) => figWorld(i); window.__openFigs = () => openFigs(); }
 </script>
 </body>
 </html>
