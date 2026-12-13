@@ -128,3 +128,42 @@ window.figBrowser = (box, figs, card, opts) => {
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
   } catch (e) {}
 })();
+
+// 12/13 별꾹 참고 안내 창 두 가지(웹으로 들어온 분께만)
+// 1) 공지: /notice.json 에 {id,title,body,link,label,until} 를 두면 id마다 한 번만 보인다. 파일이 없으면 아무것도 안 뜬다.
+// 2) 앱 안내: 휴대폰으로 20초 넘게 둘러본 분께 3일에 한 번. 만들기·로그인·결제 중에는 띄우지 않는다.
+(() => {
+  const P = location.pathname;
+  if (/^\/(login|create|charge|admin)/.test(P)) return;
+  const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const css = document.createElement('style');
+  css.textContent = '.gg-pop{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;justify-content:center;padding:0 max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));pointer-events:none}'
+    + '.gg-pop>div{pointer-events:auto;width:100%;max-width:440px;background:#fff;color:#1d2125;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:18px 18px 14px;font-size:16px;line-height:1.5}'
+    + '.gg-pop h3{margin:0 0 6px;font-size:18px}.gg-pop p{margin:0 0 12px;color:#565c63}.gg-pop .r{display:flex;gap:8px;flex-wrap:wrap}'
+    + '.gg-pop a,.gg-pop button{flex:1;min-height:46px;border-radius:10px;border:1px solid #d5d2cb;background:#fff;color:#1d2125;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}'
+    + '.gg-pop a.k{background:#1d2125;color:#fff;border-color:#1d2125}.gg-pop .x{flex:0 0 100%;min-height:40px;border:0;color:#6b7178;font-weight:400}';
+  document.head.appendChild(css);
+  let open = false;
+  const show = (html, onClose) => {
+    if (open) return false; open = true;
+    const d = document.createElement('div'); d.className = 'gg-pop'; d.innerHTML = '<div role="dialog" aria-live="polite">' + html + '<div class="r"><button class="x" type="button">닫기</button></div></div>';
+    document.body.appendChild(d);
+    d.querySelector('.x').addEventListener('click', () => { d.remove(); open = false; onClose && onClose(); });
+    return true;
+  };
+  fetch('/notice.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((n) => {
+    if (!n || !n.id || get('gg_notice') === String(n.id)) return;
+    if (n.until && new Date(n.until) < new Date()) return;
+    show('<h3>' + esc(n.title) + '</h3><p>' + esc(n.body) + '</p>' + (n.link ? '<div class="r"><a class="k" href="' + esc(n.link) + '">' + esc(n.label || '보러 가기') + '</a></div>' : ''), () => set('gg_notice', String(n.id)));
+  }).catch(() => {});
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (!mobile || /; wv\)|chumowon/i.test(navigator.userAgent)) return;
+  if (Date.now() - Number(get('gg_appask') || 0) < 3 * 864e5) return;
+  setTimeout(() => {
+    const ios = /iPhone|iPad/i.test(navigator.userAgent);
+    const url = ios ? 'https://apps.apple.com/kr/app/id6843130282' : 'https://play.google.com/store/apps/details?id=com.chumowon.app';
+    if (show('<h3>공감 추모원 앱으로 더 편하게</h3><p>기일·명절 알림, 3D 추모관, 가족 소식을 휴대폰에서 바로 받아 보세요. 앱도 무료예요.</p><div class="r"><a class="k" href="' + url + '" target="_blank" rel="noopener">앱 받기</a></div>')) set('gg_appask', String(Date.now()));
+  }, 20000);
+})();
