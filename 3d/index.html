@@ -6884,10 +6884,53 @@ if (HQ) window.__hqSnap = (stop) => {
 let loopFn = null;
 { const sal = renderer.setAnimationLoop.bind(renderer); renderer.setAnimationLoop = (f) => { if (f) loopFn = f; return sal(f); }; }
 if (HQ) window.__recResume = () => { window.__recStop = 0; renderer.setAnimationLoop(loopFn); };
+/* 12/14 우리 아이 3D: 사진으로 만든 아이가 반려동물 추모관 제단 앞과 장지 옆에 서서 고개를 돌리고 꼬리를 흔든다.
+   모형은 서버가 준다(없으면 아무것도 안 함). 점검용: ?pet3dsrc=모형주소 */
+const PET3D = [];
+{
+  const qs = new URLSearchParams(location.search), code = S.web || S.code, src = qs.get('pet3dsrc');
+  if (S.pet && (code || src)) {
+    const url = src || `${WEB_API}?c=${encodeURIComponent(code)}&pet3d=1&d=${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`;
+    const place = { altar: [[1.0, 0, 0.95], -0.55], grave: [[1.05, 0, 1.75], -0.45] };
+    for (const name of Object.keys(place)) {
+      new GLTFLoader().load(url, (g) => {
+        const sc = scenes[name]; if (!sc || !sc.scene) return;
+        const obj = g.scene, root = new THREE.Group(); root.add(obj);
+        obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3()), k = 0.62 / Math.max(0.01, sz.y);
+        obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
+        const [p, ry] = place[name]; root.position.set(...p); root.rotation.y = ry; sc.scene.add(root);
+        const mixer = new THREE.AnimationMixer(obj), act = g.animations[0] ? mixer.clipAction(g.animations[0]) : null;
+        if (act) { act.play(); act.setEffectiveWeight(0); } // 서 있는 바른 자세
+        const B = {}; obj.traverse((n) => { if (n.isBone) B[n.name.replace(/^.*::/, '')] = n; });
+        PET3D.push({ root, mixer, ph: Math.random() * 10, tail: ['Tail_0', 'Tail_1', 'Tail_2', 'Tail_3'].map((n) => B[n]).filter(Boolean), head: B.Head_0, head2: B.Head_1, spine: B.Spine_1 });
+        renderer.shadowMap.needsUpdate = true;
+      }, undefined, () => {});
+    }
+  }
+}
+const _pq = new THREE.Quaternion(), _pa = new THREE.Quaternion(), _pv = new THREE.Vector3(), _pUP = new THREE.Vector3(0, 1, 0), _pS = new THREE.Vector3();
+function pTurn(b, ax, ang) { if (!b || !b.parent || !ang) return; b.parent.getWorldQuaternion(_pq).invert(); _pv.copy(ax).applyQuaternion(_pq).normalize(); b.quaternion.premultiply(_pa.setFromAxisAngle(_pv, ang)); }
+function pet3dTick(dt, t) {
+  for (const o of PET3D) {
+    if (!o.root.parent || scenes.active.scene !== o.root.parent) continue;
+    o.mixer.update(dt);
+    if (reduceMotion) continue;
+    o.root.updateMatrixWorld(true);
+    _pS.set(1, 0, 0).applyQuaternion(o.root.getWorldQuaternion(_pa).clone());
+    const T = t + o.ph, burst = Math.max(0, Math.sin(T * 1.35)) ** 8, amp = 0.09 + burst * 0.42, fr = 3 + burst * 9;
+    o.tail.forEach((b, i) => pTurn(b, _pUP, Math.sin(T * fr - i * 0.7) * amp * (0.7 + i * 0.15)));
+    const look = Math.sin(T * 0.45) * 0.32 + Math.sin(T * 1.7) * 0.05, nod = Math.sin(T * 0.9) * 0.06 + Math.max(0, Math.sin(T * 0.31)) ** 12 * 0.18;
+    pTurn(o.head, _pUP, look * 0.6); pTurn(o.head2, _pUP, look * 0.4); pTurn(o.head, _pS, nod);
+    pTurn(o.spine, _pS, Math.sin(T * 2.2) * 0.012);
+  }
+}
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   frameNo++;
+  if (PET3D.length) pet3dTick(dt, clock.elapsedTime);
   if (raw < 0.2) ftAvg += (raw * 1000 - ftAvg) * 0.05; // 화면이 가려졌다 돌아온 긴 틈은 느린 것으로 치지 않는다(그걸로 화질이 영영 내려가던 문제)
   const now = performance.now();
   if (!HQ && now - lastPrCheck > 1000 && now - loopStart > 3000 && !document.hidden) {
