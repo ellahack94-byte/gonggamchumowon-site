@@ -269,7 +269,7 @@ function applyData() {
     const s = SEATS[no - 1]; const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; scene.add(g); frames.push(g);
     const lab = nameSprite(it.name, [yearOf(it.born), yearOf(it.died)].filter(Boolean).join(' – ')); lab.position.set(0, 2.55, 0); g.add(lab);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffd9a0', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 })); halo.position.set(0, 0.6, 0.9); halo.scale.setScalar(1.8); g.add(halo);
-    if (it.photo) tl.load(it.photo, (t) => { t.colorSpace = THREE.SRGBColorSpace; const fr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); fr.position.set(0, 0.56, 0.565); g.add(fr); }, undefined, () => {});
+    if (it.photo) tl.load(WEB_API + '?c=' + encodeURIComponent(it.code) + '&img=p', (t) => { t.colorSpace = THREE.SRGBColorSpace; const fr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); fr.position.set(0, 0.56, 0.565); g.add(fr); }, undefined, () => {});
   }
   const left = Math.max(0, DATA.left ?? (CAP - FILLED.size));
   $('#seat').innerHTML = `${DATA.hall || 1}관 · 남은 자리 <em>${left.toLocaleString()}</em> / ${CAP}`;
