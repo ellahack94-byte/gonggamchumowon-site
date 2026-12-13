@@ -299,7 +299,8 @@ const M3D = [];
 const m3dUrl = (it) => (QS.get('m3dtest') && it.seat === 1 ? 'assets/models/pets/_test_web.glb' : `${WEB_API}?c=${encodeURIComponent(it.code)}&pet3d=1&v=${it.m3d}`);
 async function loadM3d(url, height) {
   const g = await new Promise((ok, no) => gltf.load(url, ok, undefined, no));
-  const obj = g.scene; obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  // 12/13 대표님 화면: 밤 동산에서 검은 아이가 그림자처럼 안 보였다 → 털 색 그대로 은은하게 스스로 빛나게(조명 추가 없이 가볍게)
+  const obj = g.scene; obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.map && 'emissive' in m) { m.emissive.set('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.55; m.needsUpdate = true; } }); } });
   const root = new THREE.Group(); root.add(obj); root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3());
   const k = height / Math.max(0.01, sz.y); obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
