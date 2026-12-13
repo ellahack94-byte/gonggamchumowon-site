@@ -346,6 +346,7 @@ applyData();
 async function loadData() {
   try { const r = await fetch(WEB_API + '?rainbow=1', { cache: 'no-store' }); if (r.ok) { DATA = await r.json(); applyData(); renderToday();
     if (pal && pal.code && (!pet.obj || pet.obj.type !== 'm3d') && DATA.items.some((x) => x.code === pal.code && x.m3d)) spawnPet();
+    autoMine();
     // ?c=번호로 들어오면(앱의 '별빛 동산에서 보기') 그 아이 집 앞으로 간다
     const want = (QS.get('c') || '').toUpperCase(), hit = want && DATA.items.find((x) => x.code === want);
     if (hit && SEATS[hit.seat - 1]) setTimeout(() => goSeat(SEATS[hit.seat - 1]), 600); } } catch (e) {}
@@ -687,6 +688,23 @@ async function renderMine() {
       } catch (err) { msg.innerHTML = esc(err.message) + (/포인트/.test(err.message) ? ' 포인트는 공감 추모원 앱의 내 정보 → 포인트 충전에서 채울 수 있어요.' : ''); go.disabled = false; }
     }
   };
+}
+/* 12/13 대표님: "3D를 만들었는데 왜 다른 캐릭터냐" → 내 아이 중 3D가 있으면 따로 고르지 않아도 그 아이가 곁에서 걷는다.
+   (내가 고른 아이가 3D 있는 아이면 그대로 둔다. ?c=번호로 들어오면 그 아이를 먼저) */
+async function autoMine() {
+  try {
+    if (APP && MINE_Q === null) return; // 옛 앱은 내 아이 목록을 모른다
+    if (mineCache === undefined) mineCache = await loadMine();
+    if (!Array.isArray(mineCache) || !mineCache.length) return;
+    const has3d = (c) => (DATA.items || []).some((x) => x.code === c && x.m3d);
+    if (pal && pal.code && has3d(pal.code)) return;
+    const want = (QS.get('c') || '').toUpperCase();
+    const pick = mineCache.find((m) => m.code === want && has3d(m.code)) || mineCache.find((m) => has3d(m.code));
+    if (!pick) return;
+    pal = { ...(pal || { call: '엄마', kind: 'shiba', fur: 'cream', size: 'm' }), code: pick.code, name: pick.name || (pal && pal.name) || '우리 아이' };
+    store.set('pal', pal); await spawnPet();
+    say(`${pal.call || '엄마'}, 나 ${pal.name}야! 같이 걷자`, 4200); send();
+  } catch (e) { /* 로그인 안 했으면 그대로 */ }
 }
 async function shrinkJpeg(file) {
   const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
