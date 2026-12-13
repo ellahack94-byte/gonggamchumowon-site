@@ -147,7 +147,7 @@
       for (let i = 0; i < 4; i++) {
         code = part() + '-' + part();
         try {
-          r = await GG.call('registerMemorial', { code, name, title: $('#title').value.trim(), born: $('#born').value, died: $('#died').value, lunar: $('#lunar').checked, target: val('target'), religion: pet ? 'none' : val('religion'), open: pet || $('#open').checked, listed: !pet && $('#listed').checked });
+          r = await GG.call('registerMemorial', { code, name, title: $('#title').value.trim(), born: $('#born').value, died: $('#died').value, lunar: $('#lunar').checked, target: val('target'), religion: pet ? 'none' : val('religion'), open: pet || $('#open').checked, listed: !pet && $('#listed').checked, partner: (new URLSearchParams(location.search).get('p') || '').toLowerCase() || undefined }); // 12/14 제휴 업체 전용관에서 들어온 추모관
           break;
         } catch (e) { if (!/이미 다른 분|지운 지/.test(e.message) || i === 3) throw e; }
       }

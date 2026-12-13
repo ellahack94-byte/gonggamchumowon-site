@@ -664,7 +664,7 @@ $('#c-acts').addEventListener('click', async (e) => {
 function applyStatsOnly() { const st = DATA.stats || {}; $('#stats').innerHTML = `다녀간 마음 <b>${(st.visits || 0).toLocaleString()}</b> · 띄운 별 <b>${(st.stars || 0).toLocaleString()}</b> · 놓인 선물 <b>${(st.gifts || 0).toLocaleString()}</b>`; }
 function makeSeat() {
   // 앱 안: 지금 나가 있는 앱은 /pet/ 주소를 '무지개 정원' 화면(추모관 만들기 단추)으로 연다. 새 앱은 /create/도 바로 연다
-  location.href = APP ? '/pet/?create=1' : '/create/?target=pet&from=rainbow';
+  location.href = APP ? '/pet/?create=1' : '/create/?target=pet&from=rainbow' + (/^[a-z0-9-]{2,30}$/.test((QS.get('partner') || '').toLowerCase()) ? '&p=' + encodeURIComponent(QS.get('partner').toLowerCase()) : '');
 }
 
 /* ---------- 아래 메뉴 ---------- */
@@ -812,6 +812,12 @@ function eventBar() { const m = kstNow(), el = $('#event');
   else if (m >= 1230 && m < 1260) { el.hidden = false; el.textContent = `오늘 밤 9시, 다 함께 별을 띄워요 · ${1260 - m}분 남았어요`; }
   else el.hidden = true; }
 eventBar(); setInterval(eventBar, 20e3);
+// 12/14 제휴 업체 전용관에서 들어오면: 'OO와 함께하는 별빛 동산' 띠(밤 9시 행사 띠가 있으면 그쪽이 먼저)
+const PARTNER = (QS.get('partner') || '').toLowerCase();
+if (/^[a-z0-9-]{2,30}$/.test(PARTNER)) fetch(WEB_API + '?partner=' + PARTNER).then((r) => (r.ok ? r.json() : null)).then((p) => {
+  if (!p || !p.name) return; const el = $('#event');
+  if (el.hidden) { el.hidden = false; el.style.background = 'rgba(18,22,40,.82)'; el.style.color = 'var(--gold)'; el.style.border = '1px solid rgba(240,217,166,.4)'; el.textContent = `${p.name}와 함께하는 무지개 별빛 동산`; setTimeout(() => { if (el.textContent.includes(p.name)) el.hidden = true; }, 9000); }
+}).catch(() => {});
 
 // 웹으로 들어온 분께 앱 안내(하루 한 번, 앱 안에서는 안 띄움)
 if (!APP && store.get('appAsk', '') !== today()) setTimeout(() => { store.set('appAsk', today()); open('#s-app'); }, 20000);
