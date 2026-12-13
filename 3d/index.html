@@ -195,7 +195,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .zoom{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 116px);display:flex;flex-direction:column;gap:8px}
 .zoom button{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(22,20,18,.82);color:var(--ink);font:500 22px var(--sans);display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 24px;color:var(--sub);font-size:15px;line-height:1.7}
-.zoom button.sit{font:700 13px var(--sans)}
+.zoom button.sit{font:700 12.5px var(--sans);white-space:nowrap;letter-spacing:-.03em;padding:0}
 .zoom button.sit[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .actions .rite-btn{background:transparent;border-color:var(--gold);color:var(--gold)}
@@ -224,6 +224,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .in-app .seg button{height:32px;padding:0 13px;font-size:13.5px;border-radius:8px}
 .in-app .zoom{top:10px}
 .in-app .zoom button{width:40px;height:40px;border-radius:12px;font-size:20px}
+.in-app .zoom button.sit{font-size:12px}
 .in-app .hint,.in-app .toast{top:56px}
 .in-app .gallery{padding-top:60px}
 .public #actions-altar{grid-template-columns:repeat(4,minmax(0,1fr))}
