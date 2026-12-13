@@ -619,8 +619,8 @@ function upsert(key, v) {
   if (Date.now() + LIVE.offset - v.t > 10 * 60e3) return remove(key);
   let o = LIVE.others.get(key);
   if (!o) { o = person(); o.root.position.set(v.x, 0, v.z); LIVE.others.set(key, o); }
-  skin(o, v.k);
   else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
+  skin(o, v.k);
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.h && v.h !== o.lastH) { if (o.lastH !== undefined) hearts(o.root.position, 6); o.lastH = v.h; }
   if (v.s && v.s !== o.lastS) { if (o.lastS !== undefined) launchStar(o.root.position); o.lastS = v.s; }
