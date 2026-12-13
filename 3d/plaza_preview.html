@@ -712,7 +712,7 @@ function drawNiches(hi) {
 drawNiches();
 // 바닥(대리석)·가운데 제단과 향로·안내석
 {
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 19.6), M('#e0d9cc', { map: tex('assets/tex/marble_tiles_diff.jpg', 3), roughness: 0.45 }));
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 19.6), M('#f1ece2', { map: tex('assets/tex/marble_tiles_diff.jpg', 7), roughness: 0.5 }));
   fl.rotation.x = -Math.PI / 2; fl.position.set(-35.4, 0.035, 1); fl.receiveShadow = true; scene.add(fl);
   const al = new THREE.Group(); al.position.set(-36.6, 0, CH.z); al.rotation.y = Math.PI / 2; scene.add(al);
   add(new THREE.BoxGeometry(2.4, 0.18, 1.2), colMat, 0, 0.09, 0, al);
@@ -1546,13 +1546,15 @@ $('#s-hall').addEventListener('click', (e) => {
   if (m) location.href = '/m/?c=' + encodeURIComponent(m.dataset.m) + (MOBILE ? '&app=1' : '');
   if (g) { const n = +g.dataset.go, w = seatWorld(n); if (!w) return; HALL.hi = n; drawNiches(n);
     const it = HALL.bySeat[n]; const nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(seatWhere(n).cw.g.quaternion);
-    me.target = new THREE.Vector3(w.x + nrm.x * 1.6, 0, w.z + nrm.z * 1.6); send(); $('#s-hall').hidden = true;
+    me.target = new THREE.Vector3(Math.max(-39.2, Math.min(-31, w.x + nrm.x * 1.8)), 0, Math.max(-7.4, Math.min(9.2, w.z + nrm.z * 1.8))); send(); $('#s-hall').hidden = true;
+    // 카메라는 내 뒤에서 그 칸을 정면으로 보게(걸어가는 동안 함께 따라간다)
+    { stopIntro(); const m = me.root.position; controls.target.set(m.x, m.y + 1.4, m.z); camera.position.set(m.x + nrm.x * 6.5, m.y + 3.2, m.z + nrm.z * 6.5); controls.update(); }
     if (it) { fam = { code: it.code, name: it.name }; PZ.set('fam', fam); showFam(); }
     toast(`${n}번 자리로 가요 · 아래 '향 올리기'로 향을 올릴 수 있어요`); }
 });
 // 앱 홈의 바로가기(?open=hall|stamp|fam|shop): 들어오자마자 그 창을 연다
 { const op = new URLSearchParams(location.search).get('open');
-  if (op === 'hall') { me.root.position.set(-30.2, 0, 1); me.root.rotation.y = -Math.PI / 2; controls.target.set(-33, 1.2, 1); camera.position.set(-24, 7, 6); setTimeout(openHall, 1600); }
+  if (op === 'hall') { stopIntro(); me.root.position.set(-30.2, 0, 1); me.root.rotation.y = -Math.PI / 2; controls.target.set(-31.5, 1.2, 1); camera.position.set(-22.5, 6.5, 4.5); controls.update(); setTimeout(openHall, 1200); }
   else if (op === 'stamp') setTimeout(() => $('#f-stamp').click(), 1200);
   else if (op === 'fam') setTimeout(() => $('#f-fam').click(), 1200);
   else if (op === 'shop') setTimeout(() => $('#f-shop').click(), 1200); }
