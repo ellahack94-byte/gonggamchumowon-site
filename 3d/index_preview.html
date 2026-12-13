@@ -5662,10 +5662,15 @@ let photoRaf = 0;
   });
   $('#sheet').addEventListener('focusout', () => { t = setTimeout(() => { if (!TXT(document.activeElement)) $('#sheet').classList.remove('typing'); }, 150); });
   if (window.visualViewport) {
-    let base = visualViewport.height;
+    // 키보드를 내리면 입력을 끝낸다. 12/13 갤럭시 폴드: 키보드가 다 올라오기 전(툴바만 뜬 순간 등)에도 '높이가 그대로'로 보여
+    // 바로 입력이 꺼지고 키보드가 내려가 화환 문구를 못 넣었다 → 키보드가 실제로 올라온 걸 본 뒤에 내려갔을 때만 끝낸다.
+    let base = visualViewport.height, kb = false;
     visualViewport.addEventListener('resize', () => {
       const h = visualViewport.height;
-      if (h > base * 0.9) { base = Math.max(base, h); if (TXT(document.activeElement) && $('#sheet').contains(document.activeElement)) document.activeElement.blur(); }
+      const typing = TXT(document.activeElement) && $('#sheet').contains(document.activeElement);
+      if (!typing) { base = h; kb = false; return; } // 접기·펴기, 회전: 기준 높이를 새로 잡는다
+      if (h < base * 0.8) { kb = true; return; }
+      if (kb && h > base * 0.9) { kb = false; document.activeElement.blur(); }
     });
   }
 })();
