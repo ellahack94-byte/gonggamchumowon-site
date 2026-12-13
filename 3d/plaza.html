@@ -52,6 +52,9 @@ canvas{display:block;touch-action:none}
 .music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .letter{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}
 .letter[hidden]{display:none}
+.colors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:6px 0 4px}.colors button{aspect-ratio:1;border-radius:50%;border:3px solid transparent;cursor:pointer}.colors button[aria-pressed="true"]{border-color:#fff}
+.annlist{margin:0;padding:0;list-style:none;max-height:50vh;overflow:auto}.annlist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #2c2f36}.annlist li div{flex:1;min-width:0}.annlist small{color:#c9c2b4}.annlist a{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #3a3d44;color:#f2ede3;text-decoration:none;display:flex;align-items:center}
+.evbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(118px + env(safe-area-inset-top,0px));z-index:6;padding:9px 14px;border-radius:14px;background:rgba(240,217,166,.94);color:#1a160e;font-size:13.5px;font-weight:700;text-decoration:none;max-width:calc(100% - 32px);text-align:center}.evbar[hidden]{display:none}
 .letter>div{width:100%;max-width:480px;background:#16181c;color:#f2ede3;border-radius:18px 18px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
 .letter h2{margin:0 0 6px;font-size:20px}.letter p{margin:0 0 12px;color:#c9c2b4;font-size:14px;line-height:1.5}
 .letter textarea{width:100%;box-sizing:border-box;min-height:140px;border-radius:12px;border:1px solid #3a3d44;background:#0f1013;color:#f2ede3;font:16px/1.6 inherit;padding:12px}
@@ -111,6 +114,19 @@ canvas{display:block;touch-action:none}
   <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 10h14"/></svg>홈</a>
 </nav>
 <div class="toast" id="toast"></div>
+<a class="evbar" id="evbar" hidden></a>
+<div class="letter" id="ribbon" hidden><div role="dialog" aria-labelledby="ribbon-h">
+  <h2 id="ribbon-h">마음 리본 달기</h2>
+  <p>그리운 분을 떠올리며 마음 나무에 리본을 하나 묶어 주세요. 내가 단 리본은 다음에 와도 그대로 있어요(이 휴대폰). 함께 계신 분들 화면에도 리본이 묶이는 게 보여요.</p>
+  <div class="colors" id="ribbon-c"></div>
+  <div class="r"><button type="button" id="ribbon-x">닫기</button><button type="button" class="k" id="ribbon-go">리본 묶기</button></div>
+</div></div>
+<div class="letter" id="ann" hidden><div role="dialog" aria-labelledby="ann-h">
+  <h2 id="ann-h">기억의 게시판</h2>
+  <p>오늘과 이번 주에 기일을 맞는 분들이에요. 분향소에 들러 향 한 번 올려 주세요.</p>
+  <ul class="annlist" id="ann-l"></ul>
+  <div class="r"><button type="button" id="ann-x">닫기</button></div>
+</div></div>
 <div class="letter" id="letter" hidden><div role="dialog" aria-labelledby="letter-h">
   <h2 id="letter-h">하늘로 보내는 편지</h2>
   <p>그리운 분께 하고 싶은 말을 적어 보세요. 편지는 풍등이 되어 하늘로 올라가요. 쓴 글은 어디에도 저장되지 않고, 다른 분들 화면에는 풍등만 보여요.</p>
@@ -818,6 +834,7 @@ function upsert(key, v) {
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(v.x, v.z); o.lastL = v.l; }
+  if (v.r && v.r !== o.lastR) { if (o.lastR !== undefined) tieRibbon(Math.max(0, Math.min(5, v.rc | 0)), true); o.lastR = v.r; }
   if (v.g && v.g !== o.lastG) { if (o.lastG !== undefined) ringBell(true); o.lastG = v.g; }
   showCount();
 }
@@ -938,6 +955,7 @@ function launchLantern(x, z) {
   if (LANTERNS.length > 40) { const o = LANTERNS.shift(); scene.remove(o.g); }
 }
 function lanternFrame(dt, t) {
+  for (const g of RIBBONS) { if (g.userData.grow !== undefined && g.userData.grow < 1) { g.userData.grow = Math.min(1, g.userData.grow + dt * 1.5); g.scale.setScalar(Math.max(0.01, g.userData.grow) * 1.7); } g.rotation.z = Math.sin(t * 1.3 + g.userData.ph) * 0.12; }
   for (let i = LANTERNS.length - 1; i >= 0; i--) {
     const L = LANTERNS[i]; L.t += dt;
     L.g.position.y += dt * (0.55 + Math.min(1, L.t / 4) * 0.5);
@@ -958,6 +976,60 @@ $('#letter-go').addEventListener('click', () => {
   toast('편지가 풍등이 되어 올라가요');
 });
 
+/* 12/13: 마음 나무(리본)와 기억의 게시판 — 우리 가족 추모관 문 앞 양쪽 */
+const TREE = new THREE.Vector3(-7.5, 0, 28), BOARD = new THREE.Vector3(7.5, 0, 28);
+const RCOL = ['#f28fb0', '#f6d36b', '#8fc6f2', '#9fd68f', '#c3a6ec', '#ffffff'];
+const treeG = new THREE.Group(); treeG.position.copy(TREE); scene.add(treeG);
+add(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 10), M('#5a3d2a', { roughness: 0.9 }), 0, 1.6, 0, treeG);
+[[0, 4.0, 0, 1.9], [1.1, 3.5, 0.4, 1.3], [-1.0, 3.6, -0.3, 1.35], [0.2, 4.9, -0.2, 1.3]].forEach(([x, y, z, r]) => add(new THREE.IcosahedronGeometry(r, 1), M('#4f7a4a', { roughness: 0.85, flatShading: true }), x, y, z, treeG));
+OBST.push({ x: TREE.x, z: TREE.z, r: 0.7 });
+label('마음 나무', '리본을 묶어 마음을 남겨요', TREE.x, 6.9, TREE.z, 0.5);
+let ribbonN = 0;
+function tieRibbon(ci, anim) {
+  const a = (ribbonN * 2.39996) % (Math.PI * 2), y = 2.6 + (ribbonN * 0.37 % 1.4), r = 1.55 + (ribbonN % 3) * 0.12; ribbonN++;
+  const g = new THREE.Group(); g.position.set(Math.cos(a) * r, y, Math.sin(a) * r); treeG.add(g);
+  const m = M(RCOL[ci] || RCOL[0], { roughness: 0.5, emissive: RCOL[ci] || RCOL[0], emissiveIntensity: 0.15 });
+  add(new THREE.BoxGeometry(0.06, 0.5, 0.02), m, 0.03, -0.25, 0, g).rotation.z = 0.12; add(new THREE.BoxGeometry(0.06, 0.45, 0.02), m, -0.03, -0.22, 0, g).rotation.z = -0.12; add(new THREE.SphereGeometry(0.05, 8, 6), m, 0, 0, 0, g);
+  g.userData.ph = Math.random() * 6; g.userData.sc = 1.7; g.scale.setScalar(1.7); RIBBONS.push(g);
+  if (anim) { g.scale.setScalar(0.01); g.userData.grow = 0; }
+}
+const RIBBONS = [];
+const myRibbons = (() => { try { return JSON.parse(localStorage.getItem('pz_ribbons') || '[]'); } catch (e) { return []; } })();
+myRibbons.slice(-30).forEach((c) => tieRibbon(c, false));
+let ribbonPick = 0;
+const paintColors = () => { $('#ribbon-c').innerHTML = RCOL.map((c, i) => `<button type="button" data-c="${i}" style="background:${c}" aria-label="리본 색 ${i + 1}" aria-pressed="${i === ribbonPick}"></button>`).join(''); };
+$('#ribbon-c').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; ribbonPick = Number(b.dataset.c); paintColors(); });
+$('#ribbon-x').addEventListener('click', () => { $('#ribbon').hidden = true; });
+$('#ribbon-go').addEventListener('click', () => {
+  $('#ribbon').hidden = true; tieRibbon(ribbonPick, true); myRibbons.push(ribbonPick);
+  try { localStorage.setItem('pz_ribbons', JSON.stringify(myRibbons.slice(-30))); } catch (e) {}
+  send({ r: LIVE.d ? LIVE.d.serverTimestamp() : 0, rc: ribbonPick }); toast('마음 나무에 리본을 묶었어요');
+});
+// 기억의 게시판: 오늘~7일 안 기일
+{
+  const g = new THREE.Group(); g.position.copy(BOARD); g.rotation.y = -0.5; scene.add(g);
+  const wood = M('#5b3a26', { roughness: 0.8 });
+  add(new THREE.BoxGeometry(0.16, 2.6, 0.16), wood, -1.15, 1.3, 0, g); add(new THREE.BoxGeometry(0.16, 2.6, 0.16), wood, 1.15, 1.3, 0, g);
+  const soon = FIGS.map((f) => ({ ...f, days: daysToAnniv(f.died) })).filter((f) => f.days <= 7).sort((a, b) => a.days - b.days);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 400; const x = c.getContext('2d');
+  x.fillStyle = '#1d1a16'; x.fillRect(0, 0, 512, 400); x.strokeStyle = '#c9a45a'; x.lineWidth = 6; x.strokeRect(8, 8, 496, 384);
+  x.fillStyle = '#f2e6c8'; x.font = '600 42px "Song Myung", serif'; x.textAlign = 'center'; x.fillText('기억의 게시판', 256, 64);
+  x.font = '500 30px "IBM Plex Sans KR", sans-serif'; x.textAlign = 'left';
+  (soon.length ? soon.slice(0, 6) : [{ name: '이번 주 기일인 분이 없어요' }]).forEach((f, i) => { x.fillStyle = f.days === 0 ? '#ffd58a' : '#e6dcc4'; x.fillText(f.days === undefined ? f.name : `${fullName(f)} · ${f.days === 0 ? '오늘 기일' : f.days + '일 뒤'}`, 36, 126 + i * 46); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.BoxGeometry(2.4, 1.9, 0.1), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35 }), 0, 1.75, 0, g);
+  OBST.push({ x: BOARD.x, z: BOARD.z, r: 1.2 });
+  $('#ann-l').innerHTML = soon.length ? soon.map((f) => `<li><div><b>${fullName(f).replace(/[<>&]/g, '')}</b><br><small>${f.days === 0 ? '오늘 기일' : f.days + '일 뒤 기일'}</small></div><a href="/m/?c=${encodeURIComponent(f.code)}">분향소 가기</a></li>`).join('') : '<li><div>이번 주에는 기일을 맞는 분이 없어요.</div></li>';
+}
+$('#ann-x').addEventListener('click', () => { $('#ann').hidden = true; });
+// 밤 9시: 무지개 별빛 동산에서 함께 별 띄우는 시간 알림
+function evBar() { const d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes(), el = $('#evbar');
+  el.href = '/3d/rainbow.html' + (MOBILE ? '?app=1&err=1' : '');
+  if (m >= 1260 && m < 1270) { el.hidden = false; el.textContent = '지금 무지개 별빛 동산에서 다 함께 별을 띄우고 있어요 · 가 보기'; }
+  else if (m >= 1230 && m < 1260) { el.hidden = false; el.textContent = `오늘 밤 9시, 별빛 동산에서 함께 별을 띄워요 · ${1260 - m}분 남았어요`; }
+  else el.hidden = true; }
+evBar(); setInterval(evBar, 20e3);
+
 /* 가까운 곳과 '들어가기' */
 const SPOTS = [
   { name: '추모의 불', sub: '광장 한가운데 · 함께 묵념해요', pos: new THREE.Vector3(0, 0, 3.8), act: 'bow', btn: '묵념하기' },
@@ -967,6 +1039,8 @@ const SPOTS = [
   { name: '무지개 별빛 동산', sub: '반려동물 1관 500자리 · 아이와 함께 걷기', pos: new THREE.Vector3(-25, 0, 1), act: 'pet', btn: '들어가기' },
   { name: '하늘 우체통', sub: '그리운 분께 편지를 써서 풍등으로 날려요', pos: POST.clone().add(new THREE.Vector3(1.2, 0, 0)), act: 'letter', btn: '편지 쓰기' },
   { name: '기억의 종', sub: '한 번 울리면 광장의 모든 분께 들려요', pos: BELL.clone().add(new THREE.Vector3(-1.9, 0, 0)), act: 'bell', btn: '종 울리기' },
+  { name: '마음 나무', sub: '리본을 묶어 그리운 마음을 남겨요', pos: TREE.clone().add(new THREE.Vector3(1.6, 0, -0.6)), act: 'ribbon', btn: '리본 묶기' },
+  { name: '기억의 게시판', sub: '이번 주 기일을 맞는 분들', pos: BOARD.clone().add(new THREE.Vector3(-1.4, 0, -0.9)), act: 'board', btn: '목록 보기' },
   { name: '우리 가족 추모관', sub: '가족만 들어가는 추모관 · 내 추모관', pos: MY_GATE, act: 'my', btn: '들어가기' }
 ];
 let near = SPOTS[0];
@@ -976,6 +1050,8 @@ $('#go').addEventListener('click', () => {
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
   else if (near.act === 'pet') location.href = '/3d/rainbow.html' + (MOBILE ? '?app=1&err=1' : ''); // 12/13 무지개 별빛 동산(3D)
   else if (near.act === 'my') location.href = '/my/';
+  else if (near.act === 'ribbon') { paintColors(); $('#ribbon').hidden = false; }
+  else if (near.act === 'board') { $('#ann').hidden = false; }
   else if (near.act === 'letter') { letterBox.hidden = false; setTimeout(() => $('#letter-t').focus(), 50); }
   else if (near.act === 'bell') { ringBell(false); send({ g: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('기억의 종이 울려요. 함께 계신 분들께도 들려요'); }
   else if (near.act === 'grave') location.href = '/m/?c=' + encodeURIComponent(near.code) + '&scene=grave';
