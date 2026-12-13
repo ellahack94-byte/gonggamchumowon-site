@@ -305,8 +305,45 @@ async function loadM3d(url, height) {
   const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3());
   const k = height / Math.max(0.01, sz.y); obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
   const mixer = new THREE.AnimationMixer(obj), act = g.animations[0] ? mixer.clipAction(g.animations[0]) : null;
-  if (act) act.play();
-  return { type: 'm3d', root, mixer, act, h: height, len: Math.max(sz.x, sz.z) * k };
+  if (act) { act.play(); act.setEffectiveWeight(0); } // 서 있을 때는 원래 자세(뼈 기본값)로, 걸을 때만 걷기 동작을 섞는다
+  // 12/13 대표님 "다리·꼬리·머리도 조금씩": 뼈 이름(Tripo 네 발 뼈대)으로 꼬리·머리·등을 찾아 화면에서 살짝 움직인다
+  const B = {}; obj.traverse((n) => { if (n.isBone) B[n.name.replace(/^.*::/, '')] = n; });
+  const tail = ['Tail_0', 'Tail_1', 'Tail_2', 'Tail_3'].map((n) => B[n]).filter(Boolean);
+  return { type: 'm3d', root, mixer, act, w: 0, ph: Math.random() * 10, bones: { tail, head: B.Head_0, head2: B.Head_1, spine: B.Spine_1 }, h: height, len: Math.max(sz.x, sz.z) * k };
+}
+// 모델마다 뼈의 축이 달라도 맞게: 세상 기준 축(위, 몸의 옆)을 뼈의 부모 기준으로 바꿔 돌린다
+const _q = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _ax = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
+function turnBone(b, worldAxis, ang) {
+  if (!b || !b.parent || !ang) return;
+  b.parent.getWorldQuaternion(_q).invert();
+  _ax.copy(worldAxis).applyQuaternion(_q).normalize();
+  b.quaternion.premultiply(_qa.setFromAxisAngle(_ax, ang));
+}
+const _side = new THREE.Vector3();
+/** mode: walk(걷는 중) · idle(서서 둘러보기) · pat(쓰다듬는 중, 꼬리를 세게) */
+function m3dPose(o, dt, t, mode) {
+  const target = mode === 'walk' ? 1 : 0;
+  o.w += (target - o.w) * Math.min(1, dt * 4);
+  if (o.act) { o.act.setEffectiveWeight(o.w); o.act.timeScale = mode === 'walk' ? o.speed || 1 : 1; }
+  o.mixer.update(reduceMotion ? 0 : dt);
+  if (reduceMotion || !o.bones) return;
+  o.root.updateMatrixWorld(true);
+  _side.set(1, 0, 0).applyQuaternion(o.root.getWorldQuaternion(_qa).clone());
+  const T = t + o.ph, B = o.bones;
+  // 꼬리: 평소엔 살랑, 4~5초마다 한 번 신나게, 쓰다듬으면 계속 세게
+  const burst = mode === 'pat' ? 1 : Math.max(0, Math.sin(T * 1.35)) ** 8;
+  const amp = (mode === 'walk' ? 0.16 : 0.09) + burst * 0.42, freq = 3 + burst * 9;
+  B.tail.forEach((b, i) => turnBone(b, _UP, Math.sin(T * freq - i * 0.7) * amp * (0.7 + i * 0.15)));
+  // 머리: 서 있을 때 천천히 양옆을 둘러보고 가끔 고개를 끄덕, 걸을 때는 걸음에 맞춰 살짝 까딱
+  if (mode === 'walk') { turnBone(B.head, _side, Math.sin(T * 8) * 0.05); }
+  else {
+    const look = Math.sin(T * 0.45) * 0.32 + Math.sin(T * 1.7) * 0.05;
+    const nod = Math.sin(T * 0.9) * 0.06 + Math.max(0, Math.sin(T * 0.31)) ** 12 * 0.18 + (mode === 'pat' ? -0.12 : 0);
+    turnBone(B.head, _UP, look * 0.6); turnBone(B.head2, _UP, look * 0.4);
+    turnBone(B.head, _side, nod);
+  }
+  // 숨쉬기: 등이 아주 조금 오르내린다
+  turnBone(B.spine, _side, Math.sin(T * 2.2) * 0.012);
 }
 function m3dFrame(dt, t) {
   let loaded = 0;
@@ -320,8 +357,7 @@ function m3dFrame(dt, t) {
     if (walking) m.a += dt * 0.32;
     const x = Math.sin(m.a) * 0.75, z = 1.65 + Math.cos(m.a) * 0.35;
     m.obj.root.position.set(x, 0, z); m.obj.root.rotation.y = Math.atan2(Math.cos(m.a) * 0.75, -Math.sin(m.a) * 0.35);
-    if (m.obj.act) m.obj.act.timeScale = walking ? 1 : 0;
-    m.obj.mixer.update(dt);
+    m3dPose(m.obj, dt, t, walking ? 'walk' : 'idle');
   }
 }
 function applyData() {
@@ -576,7 +612,7 @@ function petFrame(dt, t) {
   let moving = false;
   if (!patting && dist > 0.25) { moving = true; const sp = dist > 4 ? 4.2 : dist > 1.5 ? 3 : 1.6; o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
-  if (o.type === 'm3d') { if (o.act) o.act.timeScale = moving ? (dist > 2 ? 1.7 : 1.1) : 0; o.mixer.update(reduceMotion ? 0 : dt); return; }
+  if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : patting ? 'pat' : 'idle'); return; }
   if (o.type === 'dog') { o.mixer.update(reduceMotion ? 0 : dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : patting ? 'Idle_2' : 'Idle'); return; }
   // 고양이
   o.walkT += dt * (moving ? 6 : 0); const w = o.walkT;
