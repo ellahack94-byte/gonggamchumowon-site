@@ -1550,6 +1550,12 @@ $('#s-hall').addEventListener('click', (e) => {
     if (it) { fam = { code: it.code, name: it.name }; PZ.set('fam', fam); showFam(); }
     toast(`${n}번 자리로 가요 · 아래 '향 올리기'로 향을 올릴 수 있어요`); }
 });
+// 앱 홈의 바로가기(?open=hall|stamp|fam|shop): 들어오자마자 그 창을 연다
+{ const op = new URLSearchParams(location.search).get('open');
+  if (op === 'hall') { me.root.position.set(-30.2, 0, 1); me.root.rotation.y = -Math.PI / 2; controls.target.set(-33, 1.2, 1); camera.position.set(-24, 7, 6); setTimeout(openHall, 1600); }
+  else if (op === 'stamp') setTimeout(() => $('#f-stamp').click(), 1200);
+  else if (op === 'fam') setTimeout(() => $('#f-fam').click(), 1200);
+  else if (op === 'shop') setTimeout(() => $('#f-shop').click(), 1200); }
 // 묵념하면 빛 +1(하루 5번)
 $('#go').addEventListener('click', () => { if (near.act === 'bow') earn('bow', 1, 5); });
 // 밤 9시: 사람 광장은 함께 묵념하는 시간
