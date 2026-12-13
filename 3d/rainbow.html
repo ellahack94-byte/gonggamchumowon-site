@@ -710,7 +710,7 @@ async function renderMine() {
       const code = u.dataset.up;
       if (APP) { try { window.ChumowonPlaza.postMessage(JSON.stringify({ t: 'pet3d', code })); } catch (err) {} return; } // 새 앱: 앱의 3D 만들기 화면으로
       const bx = el.querySelector(`[data-upbox="${CSS.escape(code)}"]`); bx.hidden = !bx.hidden;
-      if (!bx.hidden) { bx.innerHTML = `<p>아이 몸 전체가 보이는 밝은 사진일수록 닮게 나와요. 올린 사진은 3D를 만드는 데만 써요. 4,900P · 10분쯤 · 만들지 못하면 포인트를 돌려드려요.</p><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">📷 사진 고르기 · 찍기<input type="file" accept="image/*" data-file="${esc(code)}" hidden></label><img hidden alt="고른 사진"><button class="btn main" data-go="${esc(code)}" disabled>이 사진으로 3D 만들기 · 4,900P</button><p data-msg></p>`;
+      if (!bx.hidden) { bx.innerHTML = `<p>아이 몸 전체가 보이는 밝은 사진일수록 닮게 나와요. 올린 사진은 3D를 만드는 데만 써요. 4,900P(포인트는 공감 추모원 앱에서 충전) · 10분쯤 · 만들지 못하면 포인트를 돌려드려요.</p><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">📷 사진 고르기 · 찍기<input type="file" accept="image/*" data-file="${esc(code)}" hidden></label><img hidden alt="고른 사진"><button class="btn main" data-go="${esc(code)}" disabled>이 사진으로 3D 만들기 · 4,900P</button><p data-msg></p>`;
         bx.querySelector('[data-file]').onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; const im = bx.querySelector('img'); im.src = URL.createObjectURL(f); im.hidden = false; bx.querySelector('[data-go]').disabled = false; }; }
     }
     if (go) {
