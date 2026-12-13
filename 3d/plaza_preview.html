@@ -880,7 +880,7 @@ const SPOTS = [
   ...hallSpots.map((h) => ({ ...h, act: 'hall', btn: '들어가기' })),
   { name: '장지 동산', sub: '봉분 · 수목장 · 봉안당에 열두 분을 모셨어요', pos: new THREE.Vector3(27, 0, 2), act: 'walk', btn: '올라가기' },
   ...graveSpots.map((g) => ({ ...g, act: 'grave', btn: '들어가기' })),
-  { name: '무지개 정원', sub: '반려동물 추모 정원', pos: new THREE.Vector3(-25, 0, 1), act: 'pet', btn: '들어가기' },
+  { name: '무지개 별빛 동산', sub: '반려동물 1관 500자리 · 아이와 함께 걷기', pos: new THREE.Vector3(-25, 0, 1), act: 'pet', btn: '들어가기' },
   { name: '우리 가족 추모관', sub: '가족만 들어가는 추모관 · 내 추모관', pos: MY_GATE, act: 'my', btn: '들어가기' }
 ];
 let near = SPOTS[0];
@@ -888,7 +888,7 @@ function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList
 $('#go').addEventListener('click', () => {
   if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
-  else if (near.act === 'pet') location.href = '/pet/';
+  else if (near.act === 'pet') location.href = '/3d/rainbow.html' + (MOBILE ? '?app=1&err=1' : ''); // 12/13 무지개 별빛 동산(3D)
   else if (near.act === 'my') location.href = '/my/';
   else if (near.act === 'grave') location.href = '/m/?c=' + encodeURIComponent(near.code) + '&scene=grave';
   else if (near.act === 'walk') { me.target = new THREE.Vector3(HILL.x - 3, 0, HILL.z + 0.5); send(); }
