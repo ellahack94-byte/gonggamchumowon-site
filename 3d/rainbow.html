@@ -485,8 +485,8 @@ $('#c-acts').addEventListener('click', async (e) => {
 });
 function applyStatsOnly() { const st = DATA.stats || {}; $('#stats').innerHTML = `다녀간 마음 <b>${(st.visits || 0).toLocaleString()}</b> · 띄운 별 <b>${(st.stars || 0).toLocaleString()}</b> · 놓인 선물 <b>${(st.gifts || 0).toLocaleString()}</b>`; }
 function makeSeat() {
-  if (APP) { try { window.ChumowonPlaza && window.ChumowonPlaza.postMessage(JSON.stringify({ type: 'createPet' })); } catch (e) {} }
-  location.href = '/create/?target=pet&from=rainbow';
+  // 앱 안: 지금 나가 있는 앱은 /pet/ 주소를 '무지개 정원' 화면(추모관 만들기 단추)으로 연다. 새 앱은 /create/도 바로 연다
+  location.href = APP ? '/pet/?create=1' : '/create/?target=pet&from=rainbow';
 }
 
 /* ---------- 아래 메뉴 ---------- */
