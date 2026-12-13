@@ -433,6 +433,11 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
     try {
       var o = JSON.stringify({ type: 'webError', kind: kind, msg: String(msg || '').slice(0, 300), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) });
       if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(o);
+      // 12/13: 홈페이지 추모관(/m/) 안에서 열렸을 때도 서버 기록에 남긴다(대표님 PC 검은 화면 원인 찾기)
+      else if (window.parent !== window && window.parent.GG && window.parent.GG.call) {
+        var wc = new URLSearchParams(location.search).get('web') || '';
+        window.parent.GG.call('submitInquiry', { kind: 'clientError', page: 'web3d', errKind: kind, msg: String(msg || '').slice(0, 300), code: wc, app: 'web', ua: navigator.userAgent.slice(0, 150) }).catch(function () {});
+      }
     } catch (e) {}
   }
   window.__rep3d = rep;
@@ -444,7 +449,8 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; rep('promise', (r && (r.message || r)) || ''); });
   setTimeout(function () {
     if (window.__3dStarted) return;
-    rep('start', '3D not started in 25s');
+    var gl = ''; try { var cv = document.createElement('canvas'); gl = cv.getContext('webgl2') ? 'webgl2' : (cv.getContext('webgl') ? 'webgl1' : 'nogl'); } catch (x) { gl = 'glerr'; }
+    rep('start', '3D not started in 25s ' + gl);
     var d = document.createElement('div');
     d.id = 'fail3d';
     d.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0c0b;color:#f3ead9;font:16px/1.6 sans-serif;text-align:center;padding:24px';
