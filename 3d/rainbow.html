@@ -683,7 +683,7 @@ async function renderMine() {
         msg.textContent = '맡기는 중이에요…';
         await GG.call('orderPet3d', { code, jpeg, expect: 4900 });
         msg.innerHTML = '만들기 시작했어요. 10분쯤 뒤 이 아이 집 앞마당에 3D로 나타나요. <a href="/my/">내 정보</a>에서 진행을 볼 수 있어요.';
-      } catch (err) { msg.innerHTML = esc(err.message) + (/포인트/.test(err.message) ? ' <a href="/charge/">포인트 충전</a>' : ''); go.disabled = false; }
+      } catch (err) { msg.innerHTML = esc(err.message) + (/포인트/.test(err.message) ? ' 포인트는 공감 추모원 앱의 내 정보 → 포인트 충전에서 채울 수 있어요.' : ''); go.disabled = false; }
     }
   };
 }
