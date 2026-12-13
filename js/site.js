@@ -134,7 +134,7 @@ window.figBrowser = (box, figs, card, opts) => {
 // 2) 앱 안내: 휴대폰으로 20초 넘게 둘러본 분께 3일에 한 번. 만들기·로그인·결제 중에는 띄우지 않는다.
 (() => {
   const P = location.pathname;
-  if (/^\/(login|create|charge|admin)/.test(P)) return;
+  if (/^\/(login|create|charge|admin|p\/)/.test(P)) return; // 제휴 업체 전용관(/p/)에서는 공지·앱 안내 창을 띄우지 않는다
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
