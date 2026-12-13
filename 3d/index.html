@@ -546,9 +546,16 @@ const WEB_MEDIA = [];
         S.web = wc; S.webPhrase = v.phrase || ''; S.webWreaths = Array.isArray(v.wreaths) ? v.wreaths : null;
         document.documentElement.classList.add('web-view');
         // 가족만 보는 추모관의 사진은 로그인 정보를 붙여 받아 와서 쓴다
-        const img = async (u) => { if (!auth.authorization) return u; try { const r = await fetch(u, { headers: auth }); return r.ok ? URL.createObjectURL(await r.blob()) : u; } catch (e) { return u; } };
-        if (sc.portrait) WEB_MEDIA.push({ purpose: 'portrait', type: 'image', url: await img(WEB_API + '?c=' + wc + '&img=p'), file: '' });
-        for (const id of sc.gallery || []) WEB_MEDIA.push({ purpose: 'gallery', type: 'image', url: await img(WEB_API + '?c=' + wc + '&img=' + id), file: 'w' + id, public: true });
+        // 12/13: 사진을 한 장씩 차례로 받느라 사진 많은 가족 추모관은 25초를 넘겨 '불러오지 못했어요'가 떴다 → 한꺼번에 받고, 한 장이 10초를 넘으면 건너뛴다
+        const img = async (u) => {
+          if (!auth.authorization) return u;
+          const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 10000);
+          try { const r = await fetch(u, { headers: auth, signal: ac.signal }); return r.ok ? URL.createObjectURL(await r.blob()) : u; } catch (e) { return u; } finally { clearTimeout(t); }
+        };
+        const ids = sc.gallery || [];
+        const [pu, ...gu] = await Promise.all([sc.portrait ? img(WEB_API + '?c=' + wc + '&img=p') : null, ...ids.map((id) => img(WEB_API + '?c=' + wc + '&img=' + id))]);
+        if (pu) WEB_MEDIA.push({ purpose: 'portrait', type: 'image', url: pu, file: '' });
+        ids.forEach((id, i) => WEB_MEDIA.push({ purpose: 'gallery', type: 'image', url: gu[i], file: 'w' + id, public: true }));
       }
     } catch (e) {}
   }
