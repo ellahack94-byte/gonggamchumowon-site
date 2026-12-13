@@ -170,8 +170,8 @@ canvas{display:block;touch-action:none}
   <div id="hall-mine"></div>
   <input class="in" id="hall-q" type="search" placeholder="성함이나 자리 번호로 찾기" autocomplete="off">
   <div id="hall-list" class="hlist"></div>
-  <p style="font-size:12.5px;margin-top:10px">추모관을 만들 때 '추모원 목록에 올리기'를 켜면 이곳에 자리가 생겨요. 자리 번호는 한 번 정해지면 바뀌지 않아요.</p>
-  <a class="btn k" href="/create/">추모관 만들고 자리 모시기 · 무료</a>
+  <p style="font-size:12.5px;margin-top:10px">위 '내 가족 모시기'에서 이미 만든 추모관을 바로 모셔요. 공개하지 않은 추모관도 모실 수 있고, 칸에는 성함만 보여요. 자리 번호는 한 번 정해지면 바뀌지 않아요.</p>
+  <a class="btn line" href="/create/" style="margin-top:6px">아직 추모관이 없다면 새로 만들기 · 무료</a>
 </div></div>
 <div class="toast" id="toast"></div>
 <a class="evbar" id="evbar" hidden></a>
@@ -1468,14 +1468,14 @@ function earn(kind, n, cap) {
 }
 const eventOnPZ = () => { const d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return m >= 1260 && m < 1270; };
 // --- 우리 가족: 앱은 목록을 넣어 주고(chumowonFam), 홈페이지는 로그인 계정에서 불러온다
-let famCache;
+let famCache, famWeb = false;
 window.chumowonFam = (q) => { famCache = String(q || '').split('|').filter(Boolean).map((x) => { const [c, n] = x.split('~'); return { code: (c || '').toUpperCase(), name: n || '' }; }).filter((x) => /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x.code)); if (!$('#s-fam').hidden) renderFam(); };
 function loadFb() { if (window.GG) return Promise.resolve(); const addS = (src) => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); const V = 'https://www.gstatic.com/firebasejs/10.12.2/'; return addS(V + 'firebase-app-compat.js').then(() => Promise.all([addS(V + 'firebase-auth-compat.js'), addS(V + 'firebase-functions-compat.js')])).then(() => addS('/js/fb.js?v=20')); }
 async function loadFam() {
   if (famCache !== undefined) return famCache;
   if (MOBILE) return 'app';
   await loadFb(); const u = await GG.user(); if (!GG.isMember(u)) return 'login';
-  const { items } = await GG.call('myMemorials', {}); famCache = items.filter((m) => m.target !== 'pet').map((m) => ({ code: m.code, name: m.name })); return famCache;
+  const { items } = await GG.call('myMemorials', {}); famCache = items.filter((m) => m.target !== 'pet').map((m) => ({ code: m.code, name: m.name, seat: m.hallSeat || 0 })); famWeb = true; return famCache;
 }
 async function renderFam() {
   const el = $('#fam-list'); let L; try { L = await loadFam(); } catch (e) { L = 'error'; }
@@ -1490,7 +1490,7 @@ async function renderFam() {
 }
 // 내 모습(고품질 사람 모형이 준비되면 고를 수 있다)
 const LOOKS = [['man', '🧑‍💼', '40대 정장'], ['woman', '👩', '30대 원피스'], ['youngman', '🧑', '20대 남성'], ['girl', '👧', '20대 여성'], ['midman', '👨', '50대 남성'], ['midwoman', '👩‍🦱', '50대 여성'], ['grandpa', '👴', '할아버지'], ['elder', '👵', '할머니 한복'], ['boystudent', '🧑‍🎓', '남학생'], ['girlstudent', '👩‍🎓', '여학생'], ['child', '👦', '남자 어린이'], ['childgirl', '👧', '여자 어린이']];
-const LOOK_READY = ['man', 'woman', 'elder', 'girl']; // 새 모형이 올라오면 늘린다
+const LOOK_READY = LOOK_KINDS;
 function renderLook() { const cur = PZ.get('look', 'man'); $('#look').innerHTML = LOOKS.filter(([k]) => LOOK_READY.includes(k)).map(([k, e, n]) => `<button class="item" data-look="${k}" aria-pressed="${cur === k}"><span class="e">${e}</span>${n}</button>`).join('');
   $('#look').onclick = (ev) => { const b = ev.target.closest('[data-look]'); if (!b) return; PZ.set('look', b.dataset.look); renderLook(); if (window.applyLook) window.applyLook(b.dataset.look); }; }
 $('#f-fam').onclick = () => { renderFam(); renderLook(); openSheet('#s-fam'); };
@@ -1558,13 +1558,42 @@ function renderHall() {
   const q = $('#hall-q').value.trim(), L = (HALL.items || []).slice().sort((a, b) => a.seat - b.seat);
   const f = q ? L.filter((x) => String(x.seat) === q || (x.name || '').includes(q)) : L;
   $('#hall-sum').textContent = `사람 봉안당 · ${HALL.cap || 500}자리 중 ${L.length}분을 모셨어요 · 남은 자리 ${Math.max(0, (HALL.left ?? 500))}`;
-  const mine = fam && L.find((x) => x.code === fam.code);
-  $('#hall-mine').innerHTML = mine ? `<div class="frow on"><b>故 ${escH(mine.name)} 님 자리<small>${mine.seat}번</small></b><button class="k" data-go="${mine.seat}">자리로 가기</button></div>` : '';
+  renderMine(L);
   $('#hall-list').innerHTML = f.length ? f.map(hallRow).join('') : `<p style="padding:12px 4px">${q ? '찾는 분이 없어요.' : '아직 모신 분이 없어요. 첫 자리를 모셔 주세요.'}</p>`;
 }
+// 12/14 대표님: 이미 만든 내 추모관을 그대로 모신다(새로 만들지 않는다)
+async function renderMine(L) {
+  const el = $('#hall-mine'); let F;
+  try { F = await loadFam(); } catch (e) { F = 'error'; }
+  const head = '<label class="f">내 가족 모시기</label>';
+  if (F === 'login') { el.innerHTML = head + `<p>로그인하면 내 추모관이 여기에 보이고, 바로 모실 수 있어요.</p><a class="btn k" href="/login/?next=${encodeURIComponent('/3d/plaza.html?open=hall')}">로그인하고 내 가족 모시기</a>`; return; }
+  if (F === 'app') { el.innerHTML = head + '<p>앱을 최신으로 업데이트하면 내 추모관이 여기에 보여요.</p>'; return; }
+  if (F === 'error' || !Array.isArray(F)) { el.innerHTML = head + '<p>내 추모관을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+  if (!F.length) { el.innerHTML = head + '<p>아직 만든 추모관이 없어요.</p><a class="btn k" href="/create/">추모관 만들기 · 무료</a>'; return; }
+  el.innerHTML = head + F.map((m) => { const it = L.find((x) => x.code === m.code), seat = it ? it.seat : m.seat;
+    return `<div class="frow${seat ? ' on' : ''}"><b>故 ${escH(m.name)}<small>${seat ? `기억의 집 ${seat}번 자리에 모셨어요` : '아직 모시지 않았어요'}</small></b>${seat ? `<button class="k" data-go="${seat}">자리로 가기</button>` : `<button class="k" data-ens="${escH(m.code)}">모시기</button>`}</div>`; }).join('');
+}
+async function enshrine(code, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '모시는 중…'; }
+  try {
+    let seat;
+    if (MOBILE && !famWeb) { // 앱: 앱이 서버에 모시고 결과를 다시 넣어 준다(이 기능을 아는 앱만 __appEnshrine을 켠다)
+      const ch = window.ChumowonPlaza || window.ChumowonApp;
+      if (window.__appEnshrine && ch && ch.postMessage) { ch.postMessage(JSON.stringify({ t: 'enshrine', code })); return; }
+      toast('지금 앱에서는 아직 안 돼요. 앱을 업데이트하거나 홈페이지에 로그인해서 모셔 주세요');
+      if (btn) { btn.disabled = false; btn.textContent = '모시기'; } return;
+    }
+    const r = await GG.call('enshrine', { code }); seat = r.seat;
+    const m = (famCache || []).find((x) => x.code === code); if (m) m.seat = seat;
+    await loadHall(); renderHall(); toast(`기억의 집 ${seat}번 자리에 모셨어요`);
+    setTimeout(() => { const b = document.querySelector(`#s-hall [data-go="${seat}"]`); if (b) b.click(); }, 500);
+  } catch (e) { toast((e && e.message) || '모시지 못했어요. 잠시 뒤 다시 해 주세요'); if (btn) { btn.disabled = false; btn.textContent = '모시기'; } }
+}
+window.chumowonEnshrined = (code, seat) => { const m = (famCache || []).find((x) => x.code === code); if (m) m.seat = seat; loadHall().then(() => { renderHall(); toast(`기억의 집 ${seat}번 자리에 모셨어요`); }); };
 function openHall() { renderHall(); openSheet('#s-hall'); loadHall().then(renderHall); }
 $('#hall-q').addEventListener('input', renderHall);
 $('#s-hall').addEventListener('click', (e) => {
+  const en = e.target.closest('[data-ens]'); if (en) return enshrine(en.dataset.ens, en);
   const g = e.target.closest('[data-go]'), m = e.target.closest('[data-m]');
   if (m) location.href = '/m/?c=' + encodeURIComponent(m.dataset.m) + (MOBILE ? '&app=1' : '');
   if (g) { const n = +g.dataset.go, w = seatWorld(n); if (!w) return; HALL.hi = n; drawNiches(n);
