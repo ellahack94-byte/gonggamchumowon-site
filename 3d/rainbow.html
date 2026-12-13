@@ -143,6 +143,7 @@ setTimeout(function () {
   <p>이름과 모습을 고르면 우리 아이가 곁에서 따라 걸어요. 이 휴대폰에만 저장돼요.</p>
   <label class="f" for="p-name">아이 이름</label><input class="in" id="p-name" maxlength="8" placeholder="예: 콩이">
   <label class="f" for="p-call">아이가 나를 부르는 말</label><input class="in" id="p-call" maxlength="6" placeholder="예: 엄마, 아빠, 누나, 집사">
+  <label class="f" for="p-code">추모관 번호 (사진으로 만든 3D가 있으면 그 모습 그대로 걸어요)</label><input class="in" id="p-code" maxlength="9" placeholder="예: AB12-CD34 (없으면 비워 두세요)" autocapitalize="characters">
   <label class="f">어떤 아이인가요</label><div class="grid" id="p-kind"></div>
   <label class="f">털 색</label><div class="grid" id="p-fur"></div>
   <div id="p-cat-only"><label class="f">무늬</label><div class="grid" id="p-pat"></div>
@@ -287,8 +288,37 @@ function nameSprite(text, sub) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); sp.scale.set(2.6, 0.81, 1); return sp;
 }
 const yearOf = (d) => (d || '').slice(0, 4);
+/* 12/13 우리 아이 3D: 사진으로 만든 모형이 자기 집 앞마당을 천천히 거닌다(가까이 갈 때만 불러온다, 한 번에 최대 12마리) */
+const M3D = [];
+const m3dUrl = (it) => (QS.get('m3dtest') && it.seat === 1 ? 'assets/models/pets/_test_web.glb' : `${WEB_API}?c=${encodeURIComponent(it.code)}&pet3d=1&v=${it.m3d}`);
+async function loadM3d(url, height) {
+  const g = await new Promise((ok, no) => gltf.load(url, ok, undefined, no));
+  const obj = g.scene; obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const root = new THREE.Group(); root.add(obj); root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3());
+  const k = height / Math.max(0.01, sz.y); obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
+  const mixer = new THREE.AnimationMixer(obj), act = g.animations[0] ? mixer.clipAction(g.animations[0]) : null;
+  if (act) act.play();
+  return { type: 'm3d', root, mixer, act, h: height, len: Math.max(sz.x, sz.z) * k };
+}
+function m3dFrame(dt, t) {
+  let loaded = 0;
+  for (const m of M3D) {
+    if (m.obj) loaded++;
+    const wx = m.g.position.x, wz = m.g.position.z, near = Math.hypot(wx - me.root.position.x, wz - me.root.position.z) < 28;
+    if (!m.obj && !m.loading && near && loaded < 12) { m.loading = true; loadM3d(m3dUrl(m.it), 0.95).then((o) => { m.obj = o; m.g.add(o.root); }).catch(() => {}); }
+    if (!m.obj) continue;
+    // 6초 걷고 3초 쉬기를 되풀이한다. 앞마당(집 앞 1.2~2.0)에서 작은 타원을 그린다
+    const cyc = (t + m.a * 2) % 9, walking = cyc < 6 && !reduceMotion;
+    if (walking) m.a += dt * 0.32;
+    const x = Math.sin(m.a) * 0.75, z = 1.65 + Math.cos(m.a) * 0.35;
+    m.obj.root.position.set(x, 0, z); m.obj.root.rotation.y = Math.atan2(Math.cos(m.a) * 0.75, -Math.sin(m.a) * 0.35);
+    if (m.obj.act) m.obj.act.timeScale = walking ? 1 : 0;
+    m.obj.mixer.update(dt);
+  }
+}
 function applyData() {
-  FILLED.clear();
+  FILLED.clear(); M3D.forEach((m) => m.obj && m.obj.root.removeFromParent()); M3D.length = 0;
   frames.forEach((f) => scene.remove(f)); frames.length = 0;
   for (const it of DATA.items) { if (!it.seat || it.seat > CAP) continue; FILLED.set(it.seat, it); }
   SEATS.forEach((s, i) => { const it = FILLED.get(s.no); winIM.setColorAt(i, col.set(it ? '#ffd88f' : '#2b3152')); });
@@ -297,6 +327,7 @@ function applyData() {
     const s = SEATS[no - 1]; const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; scene.add(g); frames.push(g);
     const lab = nameSprite(it.name, [yearOf(it.born), yearOf(it.died)].filter(Boolean).join(' – ')); lab.position.set(0, 2.55, 0); g.add(lab);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffd9a0', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 })); halo.position.set(0, 0.6, 0.9); halo.scale.setScalar(1.8); g.add(halo);
+    if (it.m3d || (QS.get('m3dtest') && no === 1)) M3D.push({ g, it, state: 0, a: Math.random() * 6.28 });
     if (it.photo) tl.load(WEB_API + '?c=' + encodeURIComponent(it.code) + '&img=p', (t) => { t.colorSpace = THREE.SRGBColorSpace; const fr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); fr.position.set(0, 0.56, 0.565); g.add(fr); }, undefined, () => {});
   }
   const left = Math.max(0, DATA.left ?? (CAP - FILLED.size));
@@ -306,7 +337,11 @@ function applyData() {
 }
 applyData();
 async function loadData() {
-  try { const r = await fetch(WEB_API + '?rainbow=1', { cache: 'no-store' }); if (r.ok) { DATA = await r.json(); applyData(); renderToday(); } } catch (e) {}
+  try { const r = await fetch(WEB_API + '?rainbow=1', { cache: 'no-store' }); if (r.ok) { DATA = await r.json(); applyData(); renderToday();
+    if (pal && pal.code && (!pet.obj || pet.obj.type !== 'm3d') && DATA.items.some((x) => x.code === pal.code && x.m3d)) spawnPet();
+    // ?c=번호로 들어오면(앱의 '별빛 동산에서 보기') 그 아이 집 앞으로 간다
+    const want = (QS.get('c') || '').toUpperCase(), hit = want && DATA.items.find((x) => x.code === want);
+    if (hit && SEATS[hit.seat - 1]) setTimeout(() => goSeat(SEATS[hit.seat - 1]), 600); } } catch (e) {}
 }
 loadData(); setInterval(loadData, 90e3);
 // 다녀간 마음(하루 한 번)
@@ -380,6 +415,8 @@ async function spawnPet() {
   if (pet.obj) { scene.remove(pet.obj.root); pet.obj = null; }
   if (!pal) return;
   const k = SIZES[pal.size] ? SIZES[pal.size][1] : 1;
+  const mine3d = pal.code && (DATA.items || []).find((x) => x.code === pal.code && x.m3d);
+  if (mine3d || (QS.get('m3dtest') && pal.code)) { try { pet.obj = await loadM3d(mine3d ? m3dUrl(mine3d) : 'assets/models/pets/_test_web.glb', 0.85 * k); scene.add(pet.obj.root); pet.obj.root.position.copy(me.root.position).add(new THREE.Vector3(0.9, 0, 0.6)); wearAcc(); return; } catch (e) { /* 못 불러오면 고른 모습으로 */ } }
   try { pet.obj = SOFT(pal.kind) ? buildCat(pal.fur, { pattern: pal.pattern, ears: pal.ears, rabbit: pal.kind === 'rabbit' }) : await buildDog(pal.kind === 'husky' ? 'Husky' : 'ShibaInu', (pal.kind === 'husky' ? 0.85 : 0.52) * k, pal.fur); } catch (e) { pet.obj = buildCat(pal.fur); }
   if (SOFT(pal.kind) || pet.obj.type === 'cat') pet.obj.root.scale.setScalar(1.8 * k);
   pet.obj.root.position.copy(me.root.position).add(new THREE.Vector3(0.9, 0, 0.6));
@@ -408,7 +445,7 @@ function wearAcc() {
   if (pet.anchor) pet.anchor.removeFromParent();
   const a = new THREE.Group(); pet.anchor = a; o.root.add(a);
   if (o.type === 'cat') { a.position.set(0, o.rabbit ? 0.45 : 0.47, 0.25); a.scale.setScalar(1 / 1.8); }
-  else { a.position.set(0, o.h * 0.97, o.len * 0.36); a.scale.setScalar(o.h * 1.45); }
+  else { a.position.set(0, o.h * 0.97, o.len * 0.36); a.scale.setScalar(o.h * (o.type === 'm3d' ? 0.9 : 1.45)); }
   const worn = store.get('worn', {});
   Object.values(worn).forEach((id) => { if (ACC[id]) a.add(accMesh(id)); });
 }
@@ -531,6 +568,7 @@ function petFrame(dt, t) {
   let moving = false;
   if (!patting && dist > 0.25) { moving = true; const sp = dist > 4 ? 4.2 : dist > 1.5 ? 3 : 1.6; o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
+  if (o.type === 'm3d') { if (o.act) o.act.timeScale = moving ? (dist > 2 ? 1.7 : 1.1) : 0; o.mixer.update(reduceMotion ? 0 : dt); return; }
   if (o.type === 'dog') { o.mixer.update(reduceMotion ? 0 : dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : patting ? 'Idle_2' : 'Idle'); return; }
   // 고양이
   o.walkT += dt * (moving ? 6 : 0); const w = o.walkT;
@@ -552,7 +590,7 @@ function showSeat(s) {
   if (it) {
     $('#c-small').textContent = `${DATA.hall || 1}관 ${s.no}번 별빛 집`;
     $('#c-name').textContent = it.name;
-    const g = it.gifts || {}; $('#c-sub').textContent = `${[yearOf(it.born), yearOf(it.died)].filter(Boolean).join(' – ')}  ·  🌼 ${g.flower || 0}  🦴 ${g.treat || 0}  🎾 ${g.toy || 0}`;
+    const g = it.gifts || {}; $('#c-sub').textContent = `${[yearOf(it.born), yearOf(it.died)].filter(Boolean).join(' – ')}  ·  🌼 ${g.flower || 0}  🦴 ${g.treat || 0}  🎾 ${g.toy || 0}${it.m3d ? '  ·  3D' : ''}`;
     const im = $('#c-img'); if (it.photo) { im.src = it.photo; im.hidden = false; } else im.hidden = true;
     $('#c-acts').innerHTML = Object.entries(GIFTS).map(([k, [e, n]]) => `<button data-gift="${k}">${e} ${n} 놓기</button>`).join('') + `<button class="main" data-open="${esc(it.code)}">추모관 들어가기</button>`;
   } else {
@@ -596,10 +634,11 @@ function opts(el, obj, key, label) {
   $(el).onclick = (e) => { const b = e.target.closest('.opt'); if (!b) return; draft[key] = b.dataset.k; opts(el, obj, key, label); if (key === 'kind') catOnly(); };
 }
 const catOnly = () => { $('#p-cat-only').hidden = !SOFT(draft.kind); $('#p-ears').previousElementSibling.hidden = $('#p-ears').hidden = draft.kind === 'rabbit'; };
-$('#b-pet').onclick = () => { Object.assign(draft, { pattern: 'plain', ears: 'up' }, pal || {}); $('#p-name').value = (pal && pal.name) || ''; $('#p-call').value = (pal && pal.call) || ''; opts('#p-kind', KINDS, 'kind', (v) => v[0]); opts('#p-fur', FURS, 'fur', (v) => v[2]); opts('#p-size', SIZES, 'size', (v) => v[0]); opts('#p-pat', PATS, 'pattern', (v) => v[0]); opts('#p-ears', EARS, 'ears', (v) => v[0]); catOnly(); open('#s-pet'); };
+$('#b-pet').onclick = () => { Object.assign(draft, { pattern: 'plain', ears: 'up' }, pal || {}); $('#p-name').value = (pal && pal.name) || ''; $('#p-call').value = (pal && pal.call) || ''; $('#p-code').value = (pal && pal.code) || ''; opts('#p-kind', KINDS, 'kind', (v) => v[0]); opts('#p-fur', FURS, 'fur', (v) => v[2]); opts('#p-size', SIZES, 'size', (v) => v[0]); opts('#p-pat', PATS, 'pattern', (v) => v[0]); opts('#p-ears', EARS, 'ears', (v) => v[0]); catOnly(); open('#s-pet'); };
 $('#p-save').onclick = async () => {
   const name = $('#p-name').value.trim() || '우리 아이', call = $('#p-call').value.trim() || '엄마';
-  pal = { name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); $('#s-pet').hidden = true;
+  const pc = $('#p-code').value.trim().toUpperCase();
+  pal = { code: /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(pc) ? pc : '', name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); $('#s-pet').hidden = true;
   await spawnPet(); say(`${call}, 같이 걷자! 나 ${name}야`); send();
 };
 // 쓰다듬기
@@ -677,7 +716,7 @@ renderer.setAnimationLoop(() => {
   for (const o of LIVE.others.values()) walk(o, dt, t);
   const before = me.root.position.clone(); walk(me, dt, t); const moved = me.root.position.clone().sub(before);
   camera.position.add(moved); controls.target.add(moved);
-  petFrame(dt, t);
+  petFrame(dt, t); m3dFrame(dt, t);
   // 가까운 집
   const mp = me.root.position; let best = null, bd = 3.2;
   for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
