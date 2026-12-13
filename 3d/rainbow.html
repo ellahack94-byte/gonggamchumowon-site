@@ -458,13 +458,16 @@ function person() {
 /* 12/14 고품질 사람 모형(Tripo): 동산에서는 편한 옷차림(평상복). 서기·걷기 동작, 못 불러오면 간단한 사람 그대로 */
 const peopleP = {};
 const loadPeople = (k) => peopleP[k] || (peopleP[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb`, ok, undefined, no)));
+const LOOK_KINDS = ['man', 'woman', 'elder', 'girl', 'grandpa', 'midman', 'midwoman', 'youngman', 'boystudent', 'girlstudent', 'child', 'childgirl'];
+const LOOK_H = { man: 1.74, woman: 1.63, elder: 1.55, girl: 1.62, grandpa: 1.66, midman: 1.72, midwoman: 1.6, youngman: 1.76, boystudent: 1.7, girlstudent: 1.6, child: 1.25, childgirl: 1.22 };
 function skin(p, kind = 'girl') {
+  if (!LOOK_KINDS.includes(kind)) kind = 'girl';
   if (p.kind === kind) return; p.kind = kind;
   loadPeople(kind).then((g) => {
     if (p.kind !== kind) return;
     if (p.model) p.root.remove(p.model);
     const obj = SkeletonUtils.clone(g.scene); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.scale.setScalar(1.7 / 0.98); wrap.add(obj); p.root.add(wrap); p.model = wrap;
+    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((LOOK_H[kind] || 1.65) / Math.max(0.1, bx.max.y - bx.min.y)); } p.root.add(wrap); p.model = wrap;
     const mixer = new THREE.AnimationMixer(obj), A = {}; // 12/14 대표님 '움직이면 사람이 떨린다': 걷기 동작에 엉덩이가 앞으로 나갔다 돌아오는 이동이 섞여 있어 매 걸음 튀었다 → 위치 움직임은 빼고 관절 회전만 쓴다
     g.animations.forEach((c) => { c.tracks = c.tracks.filter((t) => !t.name.endsWith('.position')); A[c.name] = mixer.clipAction(c); A[c.name].play(); });
     if (A.walk) { A.walk.setEffectiveWeight(0); A.walk.timeScale = 1.45; } if (A.idle) A.idle.time = Math.random() * 10;
@@ -480,7 +483,7 @@ function skinTick(p, dt, moving) {
   if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
 }
 const me = person();
-skin(me, 'girl');
+{ let k0 = 'girl'; try { const v = JSON.parse(localStorage.getItem('pz_look')); if (LOOK_KINDS.includes(v)) k0 = v; } catch (e) {} skin(me, k0); }
 me.root.position.set(0, 0, 8.8); me.root.rotation.y = Math.PI;
 const ringMark = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#f0d9a6', transparent: true, opacity: 0.85 })); ringMark.rotation.x = -Math.PI / 2; ringMark.position.y = 0.05; me.root.add(ringMark);
 
@@ -609,13 +612,14 @@ const LIVE = { d: null, ref: null, others: new Map(), offset: 0 };
 const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
 const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
 const PKIND = { cat: 1, shiba: 2, husky: 3, rabbit: 4 };
-function send(extra = {}) { if (!LIVE.ref) return; const p = me.root.position, tg = me.target || p; LIVE.d.set(LIVE.ref, { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), p: pal ? PKIND[pal.kind] || 0 : 0, ...extra }).catch(() => {}); }
+function send(extra = {}) { if (!LIVE.ref) return; const p = me.root.position, tg = me.target || p; LIVE.d.set(LIVE.ref, { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), p: pal ? PKIND[pal.kind] || 0 : 0, ...(me.kind ? { k: me.kind } : {}), ...extra }).catch(() => {}); }
 function showCount() { const n = LIVE.others.size + 1; $('#count').lastChild.textContent = n > 1 ? `지금 ${n}명이 함께` : '지금 나 혼자'; }
 function upsert(key, v) {
   if (key === sid || !v || typeof v.x !== 'number') return;
   if (Date.now() + LIVE.offset - v.t > 10 * 60e3) return remove(key);
   let o = LIVE.others.get(key);
-  if (!o) { o = person(); skin(o, 'girl'); o.root.position.set(v.x, 0, v.z); LIVE.others.set(key, o); }
+  if (!o) { o = person(); o.root.position.set(v.x, 0, v.z); LIVE.others.set(key, o); }
+  skin(o, v.k);
   else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.h && v.h !== o.lastH) { if (o.lastH !== undefined) hearts(o.root.position, 6); o.lastH = v.h; }
