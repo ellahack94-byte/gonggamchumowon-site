@@ -225,7 +225,12 @@ const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 50
 const tl = new THREE.TextureLoader();
 function tex(url, rep) { const t = tl.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
 scene.background = new THREE.Color('#bfe3f7');
-tl.load('assets/sky_day.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t; scene.backgroundIntensity = 0.95; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.5; });
+// 12/14 하늘은 사진 대신 맑은 파스텔 하늘색 그라데이션(어느 각도에서도 회색으로 보이지 않게). 빛 반사는 낮 하늘 사진으로
+{ const sg = new THREE.SphereGeometry(400, 32, 16), col = [], top = new THREE.Color('#6fbcef'), mid = new THREE.Color('#bfe3f7'), hor = new THREE.Color('#fbeee8');
+  const pa = sg.attributes.position; for (let i = 0; i < pa.count; i++) { const h = pa.getY(i) / 400; const c = h > 0.25 ? mid.clone().lerp(top, Math.min(1, (h - 0.25) / 0.6)) : hor.clone().lerp(mid, Math.max(0, (h + 0.05) / 0.3)); col.push(c.r, c.g, c.b); }
+  sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  scene.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); }
+tl.load('assets/sky_day.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.5; });
 scene.add(new THREE.HemisphereLight('#e4f2ff', '#7fae5c', 0.95));
 const moon = new THREE.DirectionalLight('#fff1d8', 2.6); moon.position.set(-30, 45, 20); // 햇빛(이름은 예전 그대로) moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 140 }); scene.add(moon);
