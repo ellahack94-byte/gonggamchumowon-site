@@ -682,10 +682,11 @@ signpost(2.6, 63, Math.PI, '🌳 추모 수목원·찻집'); signpost(63, -2.6, 
   fm.count = sm.count = k; scene.add(fm, sm); }
 
 /* 마을에서 할 수 있는 일 */
-const zoneOf = (p) => { for (const [k, c] of Object.entries(TOWN)) if (Math.abs(p.x - c.x) < 14 && Math.abs(p.z - c.z) < 14) return k; return ''; };
+const zoneOf = (p) => { for (const [k, c] of Object.entries(TOWN)) if (Math.abs(p.x - c.x) < 14 && Math.abs(p.z - c.z) < 14) return k; if (Math.hypot(p.x, p.z) < 11) return 'pond'; return ''; };
 let curZone = '';
 const ZONE_NAME = { arbor: '추모 수목원·기억 찻집', temple: '공감 법당', chapel: '공감 예배당', cathedral: '공감 성당' };
 const CHIPS = {
+  pond: [['candleWalk', '🕯️ 촛불 들고 연못 한 바퀴']],
   arbor: [['plant', '🌱 기억나무 심기'], ['lie', '😌 누워 쉬기'], ['waterTree', '💧 나무에 물 주기'], ['tea', '🍵 차 주문'], ['sit', '🪑 정자·찻상에 앉기']],
   temple: [['incense', '🕯️ 향 올리기'], ['lie', '😌 누워 쉬기'], ['lotus', '🏮 연등 달기'], ['bell', '🔔 범종 치기'], ['bow', '🙏 합장'], ['sit', '🪑 앉기']],
   chapel: [['pray', '🙏 기도하기'], ['hymn', '🎵 찬송 듣기'], ['candle', '🕯️ 촛불 켜기'], ['word', '📖 위로의 기도'], ['sit', '🪑 앉기']],
@@ -735,7 +736,22 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
   if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'plant') plantTree(); else if (k === 'waterTree') waterTree(); else if (k === 'tea') $('#s-tea').hidden = false;
   else if (k === 'incense') { standUp(); incenseHere(); } else if (k === 'lotus') hangLotus(); else if (k === 'bell') { bell(); toast('범종 소리가 동산에 퍼져요'); }
   else if (k === 'bow' || k === 'pray') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast(k === 'bow' ? '두 손 모아 합장해요' : '고개 숙여 조용히 기도해요'); stamp(true); }
-  else if (k === 'hymn') playHymn(); else if (k === 'word') showWord(); else if (k === 'candle') lightCandle('chapel'); else if (k === 'candleC') lightCandle('cathedral'); });
+  else if (k === 'hymn') playHymn(); else if (k === 'word') showWord(); else if (k === 'candleWalk') candleWalk(); else if (k === 'candle') lightCandle('chapel'); else if (k === 'candleC') lightCandle('cathedral'); });
+// 12/14 촛불 들고 돌기: 촛불을 손에 들고 연못 둘레 길을 천천히 한 바퀴 걷는다. 다 돌면 연못에 작은 등불이 하나 뜬다
+let walkCandle = null;
+function candleWalk() { if (walkCandle) { toast('이미 촛불을 들고 걷고 있어요'); return; } standUp(); me.lie = false;
+  const g = new THREE.Group(); add(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 12), M('#fbf4e4', { roughness: 0.5 }), 0, 0.08, 0, g).castShadow = false; add(new THREE.CylinderGeometry(0.06, 0.05, 0.02, 14), M('#c9a466', { metalness: 0.4, roughness: 0.4 }), 0, 0, 0, g).castShadow = false;
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffcf7a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); fl.position.y = 0.2; fl.scale.setScalar(0.28); g.add(fl);
+  let hand = null; if (me.model) me.model.traverse((o) => { if (o.isBone && o.name === 'R_Hand') hand = o; });
+  if (hand) { hand.updateMatrixWorld(true); const ws = hand.getWorldScale(new THREE.Vector3()).x || 1; g.scale.setScalar(1 / ws); g.position.set(0, 0.06 / ws, 0); hand.add(g); } else { g.position.set(0.3, 1.0, 0.2); me.root.add(g); }
+  walkCandle = g; const mp = me.root.position, a0 = Math.atan2(mp.z, mp.x), R = 6.9, path = [];
+  for (let i = 0; i <= 24; i++) { const a = a0 + i / 24 * Math.PI * 2; path.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R)); }
+  me.speed0 = me.speed0 || me.speed; me.speed = me.speed0 * 0.6; g.userData.end = path[path.length - 1].clone(); me.path = path; me.target = me.path.shift(); send();
+  const nm = famName(); toast(nm ? `故 ${nm} 님을 생각하며 촛불을 들고 천천히 걸어요` : '촛불을 들고 연못 둘레를 천천히 걸어요', 3200); }
+function candleWalkFrame() { if (!walkCandle) return; if (me.target || (me.path && me.path.length)) return;
+  const ok = walkCandle.userData.end.distanceTo(me.root.position.clone().setY(0)) < 1.2; walkCandle.removeFromParent(); walkCandle = null; me.speed = me.speed0 || me.speed; if (!ok) { toast('촛불 걷기를 멈췄어요. 다시 하려면 "촛불 들고 연못 한 바퀴"를 눌러요'); return; } const a = Math.random() * 6.28, r = 1.5 + Math.random() * 2.5;
+  const fl = new THREE.Group(); fl.position.set(Math.cos(a) * r, 0.08, Math.sin(a) * r); add(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 14), M('#f3e3c4'), 0, 0, 0, fl).castShadow = false; const gw = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffc77a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); gw.position.y = 0.2; gw.scale.setScalar(0.9); fl.add(gw); scene.add(fl);
+  hearts(me.root.position, 6); me.bow = 0; toast('한 바퀴를 다 돌았어요. 연못에 작은 등불이 떴어요', 3200); earn('candleWalk', 2, 1); stamp(true); }
 // 동산 안내(바로 가기)
 const GUIDE = [['pond', '🪷 연꽃 연못(처음 자리)', new THREE.Vector3(0, 0, 8.8)], ['arbor', '🌳 추모 수목원·기억 찻집', TOWN.arbor.clone().add(new THREE.Vector3(0, 0, -11))], ['temple', '🪷 공감 법당', TOWN.temple.clone().add(new THREE.Vector3(-11, 0, 0))], ['chapel', '✝️ 공감 예배당', TOWN.chapel.clone().add(new THREE.Vector3(11, 0, 0))], ['cathedral', '⛪ 공감 성당', TOWN.cathedral.clone().add(new THREE.Vector3(0, 0, 11))]];
 $('#guide-list').innerHTML = GUIDE.map(([k, n]) => `<button class="btn" data-g="${k}" style="text-align:left">${n}</button>`).join('');
@@ -770,6 +786,7 @@ function townFrame(dt, t) {
   if (me.lie && me.target) me.lie = false;
   if (me.model) { const want = me.lie ? -Math.PI / 2 : 0; me.model.rotation.x += (want - me.model.rotation.x) * Math.min(1, dt * 5); if (me.lie) me.model.position.y = 0.16; }
   if (!me.target && me.path && me.path.length) me.target = me.path.shift();
+  candleWalkFrame();
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
   if (me.sit && me.target) standUp();
