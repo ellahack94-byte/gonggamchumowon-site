@@ -730,8 +730,8 @@ function launchStar(from) {
 
 /* ---------- 걷기와 시점 ---------- */
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 5; controls.maxDistance = 34; controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.35;
-controls.enablePan = false; controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 2.5; controls.maxDistance = 48; controls.minPolarAngle = 0.12; controls.maxPolarAngle = 1.48;
+controls.enablePan = true; controls.screenSpacePanning = false; controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(0, 1.2, 8.8 - 6); camera.position.set(1.5, 9.5, 8.8 + 11);
 const orbitBy = (rad) => { const o = camera.position.clone().sub(controls.target); o.applyAxisAngle(up, rad); camera.position.copy(controls.target).add(o); };
 const zoomBy = (k) => { const o = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(o.setLength(Math.max(controls.minDistance, Math.min(controls.maxDistance, o.length() * k)))); };
@@ -1194,7 +1194,7 @@ const BEACH_FILLED = new Map();
   SEA.sign = (() => { const t = signText2('2관 · 파랑 바닷가 — 바다를 바라보는 아이들 자리'); t.position.set(0, 2.4, SHORE + 34.5); t.scale.setScalar(1.25); scene.add(t); return t; })();
 }
 function canvasTexB(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep || 1, rep || 1); t.anisotropy = 8; return t; }
-function signText2(text) { const c = document.createElement('canvas'); c.width = 1024; c.height = 120; const x = c.getContext('2d'); x.font = '700 54px "IBM Plex Sans KR", sans-serif'; const w = Math.min(1016, x.measureText(text).width + 80); x.fillStyle = '#3d5a6b'; x.beginPath(); x.roundRect((1024 - w) / 2, 6, w, 108, 24); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 512, 62);
+function signText2(text) { const c = document.createElement('canvas'); c.width = 1024; c.height = 120; const x = c.getContext('2d'); let fs = 54; x.font = `700 ${fs}px "IBM Plex Sans KR", sans-serif`; while (x.measureText(text).width > 920 && fs > 28) { fs -= 2; x.font = `700 ${fs}px "IBM Plex Sans KR", sans-serif`; } const w = Math.min(1016, x.measureText(text).width + 80); // 12/14 글이 길면 글씨를 줄여 잘리지 않게 x.fillStyle = '#3d5a6b'; x.beginPath(); x.roundRect((1024 - w) / 2, 6, w, 108, 24); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 512, 62);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(6, 0.7), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide })); }
 // 바닷가 자리 채우기: 사진 액자 + 이름 + 꽃
 const BEACH_OBJS = [];
@@ -1331,7 +1331,14 @@ const _ax2 = new THREE.Vector3(), _q3 = new THREE.Quaternion(), _q4 = new THREE.
 function boneTurn(b, ax, a) { b.parent.getWorldQuaternion(_q4); _q3.setFromAxisAngle(ax, a); b.quaternion.premultiply(_q4.clone().invert().multiply(_q3).multiply(_q4)); }
 function townFrame(dt, t) {
   if (me.lie && me.target) me.lie = false;
-  if (me.model) { const want = me.lie ? -Math.PI / 2 : 0; me.model.rotation.x += (want - me.model.rotation.x) * Math.min(1, dt * 5); if (me.lie) me.model.position.y = 0.16; }
+  if (me.model) { me.lieK = (me.lieK || 0) + ((me.lie ? 1 : 0) - (me.lieK || 0)) * Math.min(1, dt * 1.6);
+    if (me.lieK > 0.01 && !me.sit) { const k = me.lieK, k1 = Math.min(1, k / 0.45), k2 = Math.max(0, (k - 0.45) / 0.55), hy = 0.9, a = -Math.PI / 2 * k2; // 먼저 잔디에 앉고 → 천천히 등을 대고 눕는다(무릎은 세운 채)
+      me.model.rotation.x = a; me.model.position.y = -0.8 * k1 + hy - hy * Math.cos(a); me.model.position.z = -hy * Math.sin(a) * 0.9;
+      if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
+      me.root.updateMatrixWorld(true); _ax2.set(1, 0, 0).applyQuaternion(me.root.quaternion);
+      for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _ax2, -1.45 * k1 + 0.7 * k2); }
+      for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _ax2, 1.45 * k1); } }
+    else if (!me.sit) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0) me.model.position.y = 0; } }
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   // 자리에 닿으면 앉는다
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
@@ -1487,6 +1494,7 @@ $('#chips').addEventListener('click', (e) => { const z = e.target.closest('[data
 // 매 프레임: 도착하면 할 일, 길 찾기 경로, 카페 안팎, 문 열림, 주문 시간, 직원 걷기
 let chipTick = 0;
 function roomFrame(dt, t) {
+  { const off = controls.target.clone().sub(me.root.position); off.y = 0; const Lo = off.length(); if (Lo > 16) { const back = off.setLength(Lo - 16); controls.target.sub(back); camera.position.sub(back); } if (camera.position.y < 0.6) camera.position.y = 0.6; } // 12/14 화면은 자유롭게 옮기되 내 자리에서 16m 안
   if (!me.target && me.path && me.path.length) me.target = me.path.shift();
   if (!me.target && me.onArrive) { const f = me.onArrive; me.onArrive = null; f(); }
   { const ins = inCafe(me.root.position); if (ins && !INSIDE) onEnterCafe(); else if (!ins && INSIDE) onLeaveCafe(); }
