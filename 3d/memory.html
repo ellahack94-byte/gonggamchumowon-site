@@ -578,7 +578,10 @@ $('#b-stamp').onclick = () => { renderStamp(); open('#s-stamp'); };
 const TR = ['assets/music/memory/garden.mp3', 'assets/music/plaza/hill1.ogg', 'assets/music/plaza/hill2.ogg', 'assets/music/plaza/hill3.ogg', 'assets/music/plaza/hill4.ogg']; let ti = 0; // 12/14 기억의 동산 곡을 먼저, 이어서 피아노 곡
 const music = new Audio(); music.volume = 0.45; music.addEventListener('ended', () => { ti = (ti + 1) % TR.length; music.src = TR[ti]; if (musicOn) music.play().catch(() => {}); }); let musicOn = false;
 const setMusic = (on) => { musicOn = on; $('#music').setAttribute('aria-pressed', on); $('#music').textContent = on ? '♪ 음악 끄기' : '♪ 음악'; if (on) { music.src = music.src || TR[ti]; music.play().catch(() => {}); } else music.pause(); };
-$('#music').onclick = () => setMusic(!musicOn);
+$('#music').onclick = () => { setMusic(!musicOn); try { localStorage.setItem('mg_music', musicOn ? 'on' : 'off'); } catch (e) {} };
+// 12/15 대표님: 들어오면 음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
+{ let on = true; try { on = localStorage.getItem('mg_music') !== 'off'; } catch (e) {} setMusic(on); }
+addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music')) return; if (musicOn && music.paused && !document.hidden) music.play().catch(() => {}); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
 window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicOn) music.play().catch(() => {}); };
 

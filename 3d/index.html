@@ -5209,10 +5209,11 @@ const Bgm = (() => {
     }, 50);
   };
   return {
-    play(id) {
+    paused() { return !a || a.paused; },
+    play(id, quiet) {
       if (!a) { a = new window.Audio(); a.loop = true; a.preload = 'auto'; }
       if (a.dataset.id !== id) { a.src = 'assets/music/' + id + '.ogg'; a.dataset.id = id; a.volume = 0; }
-      a.play().then(() => fade(0.7, 1800)).catch(() => toast('재생이 막혔습니다. 음악 버튼을 한 번 더 눌러 주세요.'));
+      a.play().then(() => fade(0.7, 1800)).catch(() => { if (!quiet) toast('재생이 막혔습니다. 음악 버튼을 한 번 더 눌러 주세요.'); });
     },
     stop() { if (a && !a.paused) fade(0, 700, () => a.pause()); },
     hide(h) { if (!a || !a.dataset.id) return; if (h) a.pause(); else if (S.music && S.music.indexOf('bgm:') === 0) a.play().catch(() => {}); },
@@ -5227,13 +5228,13 @@ function defaultBgm() {
 }
 HYMNS.forEach((h) => { MUSIC_NAMES['hymn:' + h[0]] = h[2] + '장 ' + h[1]; });
 let customAudio = null, customName = '';
-function setMusic(kind) {
+function setMusic(kind, quiet) {
   S.music = kind;
   if (kind !== 'none') S.lastMusic = kind;
   if (kind.indexOf('bgm:') === 0) {
     if (customAudio) customAudio.pause();
     Music.play('none');
-    Bgm.play(kind.slice(4));
+    Bgm.play(kind.slice(4), quiet);
   } else if (kind === 'custom' && customAudio) {
     Bgm.stop();
     Music.play('none');
@@ -5260,7 +5261,7 @@ function onMp3(e) {
   renderPanel();
   toast('\'' + customName + '\'을 배경음악으로 틀었습니다.');
 }
-$('#music-btn').addEventListener('click', () => setMusic(S.music === 'none' ? S.lastMusic : 'none'));
+$('#music-btn').addEventListener('click', () => { setMusic(S.music === 'none' ? S.lastMusic : 'none'); try { localStorage.setItem('memo_music', S.music === 'none' ? 'off' : 'on'); } catch (e) {} });
 
 /* ---------- UI: categories and panels ---------- */
 const CATS = {
@@ -6508,6 +6509,9 @@ if (S.web) {
 }
 if ((S.lastMusic === 'custom' && !customAudio) || !S.lastMusic || S.lastMusic === 'pad') S.lastMusic = defaultBgm();
 if (S.music === 'pad') S.music = 'none';
+// 12/15 대표님: 추모관에 들어오면 배경음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
+{ let on = true; try { on = localStorage.getItem('memo_music') !== 'off'; } catch (e) {} if (on && S.music === 'none' && S.lastMusic && S.lastMusic.indexOf('bgm:') === 0) setMusic(S.lastMusic, true); }
+addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music-btn')) return; if (S.music && S.music.indexOf('bgm:') === 0 && Bgm.paused() && !document.hidden) Bgm.play(S.music.slice(4), true); }, true);
 renderNotes();
 try { scenes.grave.refreshPhotos(); } catch (e) {}
 let lastSaved = '';

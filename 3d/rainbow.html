@@ -1062,13 +1062,16 @@ if (!pal) setTimeout(() => { toast('아래 "우리 아이"를 누르면 아이�
 const DAY_TRACKS = ['assets/music/rainbow/day1.mp3', 'assets/music/rainbow/day2.mp3']; let dayIdx = Math.floor(Math.random() * 2);
 // 12/14 구역마다 곡이 다르다: 몽실 카페·놀이마당·추억 나무숲·파랑 바닷가 (그 밖은 낮 음악 두 곡). 걸어서 옮기면 천천히 바뀐다
 const ZTR = { cafe: 'assets/music/rainbow/cafe.mp3', park: 'assets/music/rainbow/park.mp3', arbor: 'assets/music/rainbow/arbor.mp3', beach: 'assets/music/rainbow/beach.mp3' };
-const music = new Audio(); music.loop = false; music.volume = 0.45; let musicOn = store.get('music', false), musicKey = '', musicFade = 0;
+const music = new Audio(); music.loop = false; music.volume = 0.45; let musicOn = false, musicKey = '', musicFade = 0;
 function wantTrack() { let z = ''; try { z = INSIDE === 'cafe' ? 'cafe' : curZone; } catch (e) {} return ZTR[z] || DAY_TRACKS[dayIdx]; }
 music.addEventListener('ended', () => { if (DAY_TRACKS.includes(musicKey)) dayIdx = (dayIdx + 1) % 2; musicKey = wantTrack(); music.src = musicKey; if (musicOn) music.play().catch(() => {}); });
 setInterval(() => { if (!musicOn || document.hidden) return; const w = wantTrack(); if (w === musicKey || (DAY_TRACKS.includes(w) && DAY_TRACKS.includes(musicKey))) { if (music.volume < 0.45) music.volume = Math.min(0.45, music.volume + 0.06); return; }
   music.volume = Math.max(0, music.volume - 0.09); if (music.volume <= 0.01) { musicKey = w; music.src = w; music.play().catch(() => {}); } }, 200);
-const setMusic = (on) => { musicOn = on; store.set('music', on); $('#music').setAttribute('aria-pressed', on); $('#music').textContent = on ? '♪ 음악 끄기' : '♪ 음악'; if (on) { if (!musicKey) { musicKey = wantTrack(); music.src = musicKey; } music.volume = 0.45; music.play().catch(() => {}); } else music.pause(); };
-$('#music').onclick = () => setMusic(!musicOn); setMusic(false);
+const setMusic = (on) => { musicOn = on; $('#music').setAttribute('aria-pressed', on); $('#music').textContent = on ? '♪ 음악 끄기' : '♪ 음악'; if (on) { if (!musicKey) { musicKey = wantTrack(); music.src = musicKey; } music.volume = 0.45; music.play().catch(() => {}); } else music.pause(); };
+$('#music').onclick = () => { setMusic(!musicOn); store.set('music2', musicOn ? 'on' : 'off'); };
+// 12/15 대표님: 들어오면 음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
+setMusic(store.get('music2', 'on') !== 'off');
+addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music')) return; if (musicOn && music.paused && !document.hidden) music.play().catch(() => {}); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
 window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicOn) music.play().catch(() => {}); };
 
