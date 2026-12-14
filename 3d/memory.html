@@ -121,6 +121,7 @@ setTimeout(function () {
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>
 <script src="/js/nametag.js?v=1" defer></script>
+<script src="/js/meet.js?v=1" defer></script>
 <script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
@@ -820,6 +821,10 @@ function toggleComfort() { me.comfort = !me.comfort; comfortMark(me, me.comfort)
 
 /* 12/14 이름표: 말 걸기 창에서 달고, 함께 있는 분들 머리 위에도 보인다 */
 if (window.CMName) { CMName.tag(THREE, me, CMName.get()); CMName.ui('talk-list', (name, err) => { if (err) { toast(err); return; } CMName.tag(THREE, me, name || ''); send(); toast(name ? `이름표를 달았어요: ${name}` : '이름표를 뗐어요'); }, '막내딸'); }
+
+/* 12/14 가족 부르기: 지금 내 자리로 오는 링크를 보내고, 그 링크로 온 가족은 그 자리 곁에서 시작한다 */
+{ const tl = document.getElementById('talk-list'); if (tl && window.CMMeet) { tl.insertAdjacentHTML('beforebegin', '<button class="btn" id="meet-btn" style="width:100%;margin:0 0 8px">👨‍👩‍👧 가족 부르기 (지금 내 자리로)</button>'); document.getElementById('meet-btn').onclick = () => { const p = me.root.position; if (p.y < -10) { toast('카페 밖으로 나와서 불러 주세요'); return; } CMMeet.invite('기억의 동산', p.x, p.z, window.CMName ? CMName.get() : ''); }; }
+  const mt = window.CMMeet && CMMeet.read(); if (mt) setTimeout(() => { const d = new THREE.Vector3(mt.x + 0.8, 0, mt.z + 0.8).sub(me.root.position); d.y = 0; me.root.position.add(d); camera.position.add(d); controls.target.add(d); me.target = null; try { send(); } catch (e) {} toast('가족이 기다리는 자리로 왔어요'); }, 1500); }
 function patOther(key, o) { const now = Date.now(); if (now - (o.myPatAt || 0) < 5000) { toast('조금 뒤에 다시 토닥여 주세요'); return; } o.myPatAt = now; hearts(o.root.position, 8); send({ pt: key, ptt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('다가가 토닥여 드렸어요 🤍'); }
 { const tl = document.getElementById('talk-list'); if (tl) tl.insertAdjacentHTML('beforebegin', '<button class="btn" id="comfort-btn" style="width:100%;margin:6px 0">🫂 위로받고 싶어요</button><p style="font-size:13px;opacity:.8;margin:0 0 6px">함께 있는 분을 눌러 토닥여 드릴 수도 있어요.</p>'); const cb = document.getElementById('comfort-btn'); if (cb) cb.onclick = toggleComfort; }
 /* 12/14 서버 부르기: 앱(새 버전)이면 앱이 로그인한 계정으로, 홈페이지면 홈페이지 로그인으로 */
