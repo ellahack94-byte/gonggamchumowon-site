@@ -1087,6 +1087,7 @@ const CAFE = { doors: [] };
 const CO = new THREE.Vector3(0, 0, 1000); // 12/14 대표님: 카페는 따로 들어가는 넓은 '몽실 카페 정원'(멀리 떨어진 자리)
 const CAFE_B = { x: CO.x, z: CO.z + 14, hw: 16, hd: 11 }; // 건물 안쪽 가로 32m·세로 22m (앞문은 정원 쪽 가운데)
 const CAFE_DZ = CAFE_B.hd - 6;
+const AO = new THREE.Vector3(0, 0, -1000), AL = (x, z) => new THREE.Vector3(AO.x + x, 0, AO.z + z); // 12/15 넓은 추억 나무숲
 const PO = new THREE.Vector3(-1000, 0, 0), PL = (x, z) => new THREE.Vector3(PO.x + x, 0, PO.z + z); // 12/15 넓은 놀이마당(따로 들어가는 곳) // 예전(세로 12m) 자리값을 뒤로 민 만큼
 const CAFE_DOOR_OUT = new THREE.Vector3(CAFE_B.x, 0, CAFE_B.z - CAFE_B.hd - 1.6), CAFE_DOOR_IN = new THREE.Vector3(CAFE_B.x, 0, CAFE_B.z - CAFE_B.hd + 1.6);
 const inCafe = (p) => Math.abs(p.x - CAFE_B.x) < CAFE_B.hw && p.z > CAFE_B.z - CAFE_B.hd && p.z < CAFE_B.z + CAFE_B.hd;
@@ -1161,9 +1162,8 @@ function cafeTable(x, z, rot, list, zone, opt = {}) { const g = new THREE.Group(
 const ARBOR_SPOTS = [];
 { const C = TOWN.arbor;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), M('#8fc56a', { map: tex('assets/leafy_grass_diff.jpg', 10) })); pad.rotation.x = -Math.PI / 2; pad.position.set(C.x, 0.02, C.z); scene.add(pad);
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) { const x = C.x - 8 + c * 3.2, z = C.z - 8 + r * 4; ARBOR_SPOTS.push(new THREE.Vector3(x, 0, z)); const mound = add(new THREE.CylinderGeometry(0.42, 0.5, 0.08, 16), M('#9b7653'), x, 0.04, z); mound.castShadow = false; for (let f = 0; f < 6; f++) { const a = f / 6 * Math.PI * 2; add(new THREE.SphereGeometry(0.07, 8, 6), M(['#f7c6d0', '#fff3b0', '#c9e4ff'][f % 3]), x + Math.cos(a) * 0.62, 0.08, z + Math.sin(a) * 0.62).castShadow = false; } }
+  // 12/15 아이 나무 자리는 따로 들어가는 넓은 '추억 나무숲'으로 옮겼다(여기는 들어가는 문 앞뜰)
   for (let k = -10; k <= 10; k += 5) { add(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), M('#555'), C.x + 11, 0.6, C.z + k); glow(C.x + 11, 1.25, C.z + k, 0.7, '#ffe6a6'); }
-  bench(C.x + 10, C.z - 6, -Math.PI / 2, 'arbor'); bench(C.x + 10, C.z + 6, -Math.PI / 2, 'arbor');
 }
 // 12/14 추억 나무숲: 아이 나무는 서버에 심어 모두에게 보인다(아이마다 한 그루, 가족이 물 주기), 나무마다 누구나 메모를 붙인다
 let trees = []; // { code, name, water, spot }
@@ -1289,8 +1289,11 @@ SPACES.cafe = { o: CO, hw: 70, zMin: -43, zMax: 62, name: '☕ 몽실 카페 정
   spawn: CL(0, -31), spawnRot: 0, gate: { x: 0, z: 71.2, hw: 2.4, hd: 1.2 }, out: new THREE.Vector3(0, 0, 66.2), outRot: Math.PI, exitAt: (x, z) => z < -41.2 && Math.abs(x) < 3.2 };
 const CAFE2 = { spray: [], ducks: [], gateGlow: null };
 // 둥근 것(분수·연못)이 가는 길을 막으면 옆으로 돌아간다(가운데서 멈춰 서지 않게)
-const ROUND = [];
-function roundRoute(pos, tgt) { if (!tgt) return tgt; for (const c of ROUND) { const ax = tgt.x - pos.x, az = tgt.z - pos.z, L2 = ax * ax + az * az; if (L2 < 0.01) continue;
+const ROUND = [], STREAMS = []; // STREAMS: 시냇물 { x: 다리 가운데, z, hd: 물 반폭 } — 건널 때는 다리로
+function roundRoute(pos, tgt) { if (!tgt) return tgt;
+  for (const st of STREAMS) { const a = pos.z - st.z, b = tgt.z - st.z; if (a * b >= 0 || Math.abs(pos.x - st.x) > 300) continue; const sa = Math.sign(a) || 1;
+    if (Math.abs(pos.x - st.x) > 1.2 && Math.abs(a) > st.hd - 0.2) return new THREE.Vector3(st.x, 0, st.z + sa * (st.hd + 1.0));
+    return new THREE.Vector3(st.x, 0, st.z - sa * (st.hd + 1.2)); } for (const c of ROUND) { const ax = tgt.x - pos.x, az = tgt.z - pos.z, L2 = ax * ax + az * az; if (L2 < 0.01) continue;
     const k = Math.max(0, Math.min(1, ((c.x - pos.x) * ax + (c.z - pos.z) * az) / L2)), qx = pos.x + ax * k - c.x, qz = pos.z + az * k - c.z; if (Math.hypot(qx, qz) > c.r + 0.45) continue;
     if (Math.hypot(tgt.x - c.x, tgt.z - c.z) < c.r + 0.5) continue; const L = Math.sqrt(L2); let nx = -az / L, nz = ax / L; if ((pos.x - c.x) * nx + (pos.z - c.z) * nz < 0) { nx = -nx; nz = -nz; }
     return new THREE.Vector3(c.x + nx * (c.r + 1.4) + ax / L * 0.6, 0, c.z + nz * (c.r + 1.4) + az / L * 0.6); } return tgt; }
@@ -1417,7 +1420,57 @@ townGate(SPACES.park.gate, Math.PI / 2, '🐾 넓은 놀이마당 들어가기 �
     const sg = signText2('🌈 별빛 동산으로 나가기'); sg.position.set(0, 4.3, 0.3); g.add(sg); }
   { const sg = signText2('🐾 넓은 놀이마당 · 구름 발판·큰 공·장애물 코스·물놀이'); sg.position.set(O.x, 2.6, O.z - 33); sg.rotation.y = Math.PI; scene.add(sg); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), M('#c9a27a'), O.x + sd * 4.2, 1.3, O.z - 33); }
 }
+
+/* ---- 12/15 네 번째 따로 들어가는 곳: 🌳 추억 나무숲 ----
+   동산 서쪽 나무숲 문으로 걸어 들어가면 → 가운데 큰 길 양옆으로 아이 나무 자리 90곳, 시냇물과 나무다리, 끝에 '기억의 큰 나무', 반딧불.
+   남쪽 아치로 걸어 나가면 동산의 나무숲 문 앞으로 나온다 */
+SPACES.arbor = { o: AO, hw: 62, zMin: -47, zMax: 50, name: '🌳 추억 나무숲', hello: '추억 나무숲에 왔어요. 길 양옆이 아이들 나무 자리예요',
+  spawn: AL(0, -38), spawnRot: 0, gate: { x: -71.2, z: 0, hw: 1.2, hd: 2.4 }, out: new THREE.Vector3(-66.2, 0, 0), outRot: Math.PI / 2, exitAt: (x, z) => z < -45.2 && Math.abs(x) < 3.2 };
+townGate(SPACES.arbor.gate, Math.PI / 2, '🌳 추억 나무숲 들어가기 · 우리 아이 나무와 마음 메모', '#7cc46a', '#e6ffd0');
+const ARB2 = { flies: [] };
+{ const O = AO;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 260), M('#8fc56a', { map: tex('assets/leafy_grass_diff.jpg', 70), roughness: 0.95 })); grass.rotation.x = -Math.PI / 2; grass.position.set(O.x, 0, O.z); grass.receiveShadow = true; scene.add(grass); SPACE_GROUNDS.push(grass);
+  const pathM = M('#d9c6a5', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 4), roughness: 0.9 });
+  const ave = new THREE.Mesh(new THREE.PlaneGeometry(5, 86), pathM); ave.rotation.x = -Math.PI / 2; ave.position.set(O.x, 0.03, O.z - 3); ave.receiveShadow = true; scene.add(ave);
+  // 아이 나무 자리: 큰 길 양옆 9줄 × 10곳(입구 가까운 곳·길 가까운 곳부터 채운다)
+  const spots = []; for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) spots.push(new THREE.Vector3(O.x + sd * (6 + c * 5), 0, O.z - 28 + r * 6));
+  spots.sort((a, b) => (Math.abs(a.x - O.x) * 0.6 + (a.z - O.z)) - (Math.abs(b.x - O.x) * 0.6 + (b.z - O.z))); ARBOR_SPOTS.push(...spots);
+  { const m4 = new THREE.Matrix4(), mound = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 0.72, 0.1, 18), M('#9b7653'), spots.length); spots.forEach((p, i) => { m4.makeTranslation(p.x, 0.05, p.z); mound.setMatrixAt(i, m4); }); mound.receiveShadow = true; scene.add(mound);
+    const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.8 }), spots.length * 8), cols = ['#f7c6d0', '#fff3b0', '#c9e4ff', '#ffffff'].map((c) => new THREE.Color(c)); let n = 0;
+    spots.forEach((p) => { for (let f = 0; f < 8; f++) { const a = f / 8 * Math.PI * 2; m4.makeTranslation(p.x + Math.cos(a) * 0.95, 0.1, p.z + Math.sin(a) * 0.95); fl.setMatrixAt(n, m4); fl.setColorAt(n, cols[f % 4]); n++; } }); scene.add(fl);
+    // 줄 사이 오솔길(가로)
+    for (let r = 0; r < 9; r++) { const z = O.z - 28 + r * 6 + 3; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(23, 1.4), pathM); st.rotation.x = -Math.PI / 2; st.position.set(O.x + sd * 14.5, 0.025, z); st.receiveShadow = true; scene.add(st); } } }
+  // 큰 길 가로등(따뜻한 빛)과 벤치
+  for (let z = -40; z <= 26; z += 8) for (const sd of [-1, 1]) { const x = O.x + sd * 3.1; add(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 8), M('#3f4a45', { metalness: 0.4 }), x, 1.3, O.z + z); add(new THREE.SphereGeometry(0.2, 12, 10), M('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 0.9 }), x, 2.7, O.z + z); glow(x, 2.7, O.z + z, 1.2, '#ffe2a8'); COLL.push({ x, z: O.z + z, r: 0.15 }); }
+  for (const z of [-30, -6, 18]) for (const sd of [-1, 1]) bench(O.x + sd * 3.6, O.z + z + 4, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 'arbor');
+  // 시냇물과 나무다리(북쪽)
+  { const st = new THREE.Mesh(new THREE.PlaneGeometry(130, 3.4), new THREE.MeshStandardMaterial({ color: '#8fd3f0', roughness: 0.08, metalness: 0.2 })); st.rotation.x = -Math.PI / 2; st.position.set(O.x, 0.04, O.z + 30); scene.add(st);
+    for (const sd of [-1, 1]) { const bank = new THREE.Mesh(new THREE.PlaneGeometry(130, 0.6), M('#b9a27c')); bank.rotation.x = -Math.PI / 2; bank.position.set(O.x, 0.045, O.z + 30 + sd * 1.9); scene.add(bank); COLL.push({ x: O.x - 37, z: O.z + 30, hw: 28, hd: 1.8 }, { x: O.x + 37, z: O.z + 30, hw: 28, hd: 1.8 }); } STREAMS.push({ x: O.x, z: O.z + 30, hd: 1.8 });
+    const bw = M('#a87a52', { map: tex('assets/tex/oak_wood_planks_diff.jpg', 1), roughness: 0.8 }); add(new THREE.BoxGeometry(5.4, 0.2, 6), bw, O.x, 0.2, O.z + 30); for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.12, 0.8, 6), bw, O.x + sd * 2.6, 0.6, O.z + 30); }
+    for (let k = 0; k < 18; k++) { const r = add(new THREE.SphereGeometry(0.35 + (k % 3) * 0.15, 10, 8), M('#a3a39a'), O.x - 60 + k * 7 + (k % 2) * 1.3, 0.1, O.z + 30 + (k % 2 ? 1.9 : -1.9)); r.scale.y = 0.5; } }
+  // 기억의 큰 나무(북쪽 끝): 굵은 줄기, 여러 겹 잎, 작은 불빛
+  { const T = new THREE.Group(); T.position.set(O.x, 0, O.z + 42); scene.add(T); add(new THREE.CylinderGeometry(1.1, 1.8, 8, 16), M('#6b4a32', { roughness: 0.9 }), 0, 4, 0, T);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const br = add(new THREE.CylinderGeometry(0.25, 0.45, 4.5, 8), M('#6b4a32'), Math.cos(a) * 1.6, 8.2, Math.sin(a) * 1.6, T); br.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+    for (const [x, y, z, r] of [[0, 11, 0, 5.5], [3.5, 9.6, 1, 3.6], [-3.6, 9.8, -0.6, 3.8], [0.8, 9.4, 3.4, 3.4], [-0.8, 9.6, -3.4, 3.4], [0, 14, 0, 3.6]]) add(new THREE.SphereGeometry(r, 18, 14), M(['#6fb85a', '#7cc46a', '#86cf72'][Math.round(r) % 3], { roughness: 0.95 }), x, y, z, T);
+    for (let k = 0; k < 26; k++) { const a = k * 2.4, h = 7.5 + (k % 7) * 0.9, rr = 3.2 + (k % 4) * 0.9; glow(O.x + Math.cos(a) * rr, h, O.z + 42 + Math.sin(a) * rr, 0.7, '#fff1b8'); }
+    COLL.push({ x: O.x, z: O.z + 42, r: 2.0 }); ROUND.push({ x: O.x, z: O.z + 42, r: 2.0 });
+    const sg = signText2('기억의 큰 나무 · 모든 아이를 함께 기억해요'); sg.position.set(O.x, 2.6, O.z + 38.6); sg.rotation.y = Math.PI; scene.add(sg); }
+  // 숲 둘레 나무(빽빽하게)와 먼 언덕
+  { const T = []; for (let x = -58; x <= 58; x += 6) for (const z of [-44, 50]) { if (z < 0 && Math.abs(x) < 8) continue; T.push([x + (Math.abs(x) % 4) * 0.5, z]); } for (let z = -38; z <= 46; z += 6) for (const x of [-58, -52, 52, 58]) T.push([x, z + (x > 0 ? 2 : 0)]);
+    for (let z = -28; z <= 22; z += 12) for (const sd of [-1, 1]) T.push([sd * 36, z + 3]);
+    T.forEach(([x, z], i) => { placeModel('sapling', O.x + x, O.z + z, i, 4.6 + (i % 5) * 0.8, (gg) => { add(new THREE.CylinderGeometry(0.12, 0.18, 1.6, 8), M('#6b4a32'), 0, 0.8, 0, gg); add(new THREE.SphereGeometry(1.0, 14, 10), M('#6fb85a'), 0, 2.0, 0, gg); }); COLL.push({ x: O.x + x, z: O.z + z, r: 0.5 }); }); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 160 + (i % 3) * 25; const h = add(new THREE.SphereGeometry(40 + (i % 4) * 10, 20, 12), M(i % 2 ? '#6fae5a' : '#7dbb63', { roughness: 1 }), O.x + Math.cos(a) * r, -18, O.z + Math.sin(a) * r); h.scale.y = 0.55; h.castShadow = false; }
+  // 반딧불
+  for (let k = 0; k < 60; k++) { const sp = glow(O.x + (Math.random() - 0.5) * 70, 1 + Math.random() * 2.5, O.z - 30 + Math.random() * 70, 0.35, '#f6ffb0'); ARB2.flies.push({ sp, x: sp.position.x, y: sp.position.y, z: sp.position.z, ph: Math.random() * 6.28 }); }
+  // 나가는 문(남쪽 아치)과 들어온 자리 안내판
+  { const g = new THREE.Group(); g.position.set(O.x, 0, O.z - 46); scene.add(g); const wM = M('#fff6ea');
+    for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.5, 3.6, 0.5), wM, sd * 2.8, 1.8, 0, g); COLL.push({ x: O.x + sd * 2.8, z: O.z - 46, hw: 0.3, hd: 0.3 }); }
+    const ar = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.14, 8, 40, Math.PI), M('#7cc46a')); ar.position.set(0, 3.5, 0); g.add(ar);
+    const sg = signText2('🌈 별빛 동산으로 나가기'); sg.position.set(0, 4.3, 0.3); g.add(sg); }
+  { const sg = signText2('🌳 추억 나무숲 · 길 양옆이 아이들 나무 자리예요'); sg.position.set(O.x, 2.6, O.z - 33); sg.rotation.y = Math.PI; scene.add(sg); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), M('#c9a27a'), O.x + sd * 4.2, 1.3, O.z - 33); }
+}
 function cafeFrame(dt, t) {
+  if (IN_SPACE === 'arbor') for (const f of ARB2.flies) f.sp.position.set(f.x + Math.sin(t * 0.5 + f.ph) * 1.2, f.y + Math.sin(t * 0.9 + f.ph * 2) * 0.4, f.z + Math.cos(t * 0.4 + f.ph) * 1.2);
   for (const g of CAFE2.glows) g.material.opacity = 0.22 + Math.sin(t * 2) * 0.12;
   if (CAFE2.gateGlow) CAFE2.gateGlow.material.opacity = 0.22 + Math.sin(t * 2) * 0.12;
   if (IN_SPACE !== 'cafe') return;
@@ -1680,7 +1733,7 @@ const ZONE_NAME = { cafe: '몽실 카페', park: '나란히 산책길·놀이마
 const CHIPS = {
   cafe: [['sit', '🪑 테라스에 앉기'], ['treat', '🍪 아이 간식']], // 주문은 카페 안 '주문하는 곳'에서
   park: [['ball', '🎾 공 던지기'], ['lie', '😌 누워 쉬기'], ['run', '🐕 뛰어!'], ['water', '💧 물'], ['treat', '🦴 간식'], ['sit', '🪑 벤치에 앉기']],
-  arbor: [['plant', '🌱 우리 아이 나무 심기'], ['lie', '😌 누워 쉬기'], ['waterTree', '💧 나무에 물 주기'], ['notes', '📝 나무에 메모'], ['sit', '🪑 벤치에 앉기']],
+  arbor: [['enterArbor', '🌳 추억 나무숲으로 들어가기', 'out'], ['leave', '🏡 동산으로 나가기'], ['plant', '🌱 우리 아이 나무 심기', 'in'], ['waterTree', '💧 나무에 물 주기', 'in'], ['notes', '📝 나무에 메모', 'in'], ['lie', '😌 누워 쉬기', 'in'], ['sit', '🪑 벤치에 앉기', 'in']],
   beach: [['enterBeach', '🌊 넓은 바닷가로 들어가기'], ['leave', '🏡 동산으로 나가기'], ['sit', '⛱️ 파라솔 아래 앉기'], ['lie', '😌 누워 쉬기'], ['ball', '🎾 공 던지기'], ['run', '🐕 모래밭 뛰기']],
 };
 function renderChips() { const el = $('#chips'); if (!curZone) { el.hidden = true; return; } el.hidden = false; el.innerHTML = CHIPS[curZone].filter(([k, , w]) => (k === 'leave' || w === 'in' ? !!IN_SPACE : k === 'enterBeach' || w === 'out' ? !IN_SPACE : true)).map(([k, n]) => `<button data-z="${k}">${n}</button>`).join('') + (me.sit ? '<button data-z="stand">🧍 일어나기</button>' : ''); }
@@ -1744,6 +1797,7 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
   if (k === 'enterBeach') { enterSpace('beach'); return; }
   if (k === 'enterCafe') { enterSpace('cafe'); return; }
   if (k === 'enterPark') { enterSpace('park'); return; }
+  if (k === 'enterArbor') { enterSpace('arbor'); return; }
   if (k === 'lie') { if (me.sit) standUp(); me.lie = !me.lie; toast(me.lie ? '잔디에 누워 하늘을 봐요. 다시 누르면 일어나요' : '일어났어요'); return; }
   if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'menu') { $('#s-menu').hidden = false; } else if (k === 'treat' || k === 'water') petBowl(k);
   else if (k === 'ball') { if (me.sit) standUp(); throwBall(); } else if (k === 'run') { if (pet.obj) { pet.zoomies = 4; say('신난다!', 1800); } else toast('함께 걷는 아이가 없어요'); }
@@ -1799,7 +1853,7 @@ function pushOut(P, c, rad) {
   const dx = P.x - c.x, dz = P.z - c.z, ox = c.hw + rad - Math.abs(dx), oz = c.hd + rad - Math.abs(dz);
   if (ox > 0 && oz > 0) { if (ox < oz) P.x += Math.sign(dx || 1) * ox; else P.z += Math.sign(dz || 1) * oz; } }
 function resolveColl(P, rad = 0.32, isPet = false) {
-  for (const c of COLL) pushOut(P, c, rad); if (P.z < -97.6) P.z = -97.6; // 바다로는 들어가지 않는다
+  for (const c of COLL) pushOut(P, c, rad); if (P.z < -97.6 && P.z > -300) P.z = -97.6; // 동산 바다로는 들어가지 않는다(멀리 떨어진 나무숲은 빼고)
   if (isPet) pushOut(P, { x: 0, z: 0, r: 5.6 }, rad); }
 // 바깥 부딪힘: 카페 유리벽·탁자, 놀이 기구
 COLL.push(...CAFE_COLL); COLL.push({ x: TOWN.park.x + 3, z: TOWN.park.z - 3, r: 1.0 });
@@ -1955,7 +2009,7 @@ function petSitPose(o, k) { const obj = o.root.children[0]; if (!obj) return; if
    뛰어!: 멀리 뛰어갔다가 돌아옴 / 아이 안기·내려놓기 / 등에 타기·내리기(큰 아이) */
 const CARE = { task: null, run: null, carry: false, ride: false, poop: null, bag: null, treatAt: 0, walked: 0, lastPos: null };
 const BINS = [new THREE.Vector3(TOWN.park.x - 10.5, 0, TOWN.park.z - 9), new THREE.Vector3(TOWN.park.x + 10.5, 0, TOWN.park.z + 9), new THREE.Vector3(3.2, 0, 10.5), new THREE.Vector3(-3.2, 0, -10.5), new THREE.Vector3(TOWN.beach.x + 5, 0, TOWN.beach.z + 15), new THREE.Vector3(TOWN.arbor.x + 12, 0, TOWN.arbor.z + 2), new THREE.Vector3(TOWN.cafe.x + 10, 0, TOWN.cafe.z - 10)];
-BINS.push(PL(8, -36), PL(-36, 0), PL(36, 0), BL(7, 41), BL(-7, -33), BL(64, -33), BL(-64, -33), CL(6.5, -36), CL(-28, -10), CL(28, -10), CL(-46, -9)); // 12/14 넓은 바닷가 안 휴지통
+BINS.push(AL(7, -36), AL(-14, 0), AL(14, 20), PL(8, -36), PL(-36, 0), PL(36, 0), BL(7, 41), BL(-7, -33), BL(64, -33), BL(-64, -33), CL(6.5, -36), CL(-28, -10), CL(28, -10), CL(-46, -9)); // 12/14 넓은 바닷가 안 휴지통
 for (const b of BINS) { const g = new THREE.Group(); g.position.copy(b); scene.add(g); add(new THREE.CylinderGeometry(0.28, 0.24, 0.8, 16), M('#6fa58a', { roughness: 0.5 }), 0, 0.4, 0, g); add(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 16), M('#4f7f68'), 0, 0.82, 0, g); const lb = petLabel('🗑️ 휴지통'); lb.position.y = 1.25; lb.scale.set(0.8, 0.2, 1); g.add(lb); COLL.push({ x: b.x, z: b.z, r: 0.3 }); }
 function careBlocked() { if (CARE.carry || CARE.ride) { toast('아이를 먼저 내려놓아 주세요'); return true; } if (CARE.task || CARE.run) { toast('아이가 하던 일을 마칠 때까지 잠깐만 기다려 주세요'); return true; } return false; }
 function needPet() { if (!pet.obj) { toast('함께 걷는 아이가 없어요. 아래 "우리 아이"에서 골라 주세요'); return false; } return true; }
@@ -2205,7 +2259,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; } };  // 화면 점검용
 window.__ready = true;
 </script>
 </body>
