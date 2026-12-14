@@ -881,8 +881,8 @@ const VIS_KINDS = ['man', 'woman', 'elder', 'girl', 'grandpa', 'midman', 'midwom
 const VIS_H = { man: 1.74, woman: 1.63, elder: 1.55, girl: 1.62, grandpa: 1.66, midman: 1.72, midwoman: 1.6, youngman: 1.76, boystudent: 1.7, girlstudent: 1.6, child: 1.25, childgirl: 1.22 };
 const visGLB = {};
 function skinVisitor(A, root, legs, upper, held) {
-  let kind = 'man'; try { const v = JSON.parse(localStorage.getItem('pz_look') || '"man"'); if (VIS_KINDS.includes(v)) kind = v; } catch (e) {}
-  const ld = visGLB[kind] || (visGLB[kind] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${kind}.glb`, ok, undefined, no)));
+  let kind = 'man'; try { const v = JSON.parse(localStorage.getItem('pz_look') || '"man"'); if (VIS_KINDS.includes(v)) kind = v; } catch (e) {} try { const q = new URLSearchParams(location.search).get('look'); if (VIS_KINDS.includes(q)) kind = q; } catch (e) {} // 앱은 광장에서 고른 모습을 주소로 넘겨 준다
+  const ld = visGLB[kind] || (visGLB[kind] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${kind}.glb`, ok, undefined, no)).catch(() => new Promise((ok, no) => new GLTFLoader().load(`https://gonggamchumowon.co.kr/3d/assets/models/people/${kind}.glb`, ok, undefined, no)))); // 앱 안 사본에는 모형이 없어 홈페이지 것을 쓴다
   ld.then((g) => {
     const obj = SkeletonUtils.clone(g.scene); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((VIS_H[kind] || 1.7) / 0.96 / Math.max(0.1, bx.max.y - bx.min.y)); } root.add(wrap);
