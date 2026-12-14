@@ -400,7 +400,7 @@ function m3dFrame(dt, t) {
     if (!m.obj && !m.loading && near && loaded < 12) { m.loading = true; loadM3d(m3dUrl(m.it), 0.95).then((o) => { if (!M3D.includes(m) || !m.g.parent) return; m.obj = o; m.g.add(o.root); }).catch(() => {}); }
     if (!m.obj) continue;
     // 12/14 대표님: 나를 따라오는 아이가 자기 집 앞에도 또 있었다 → 지금 함께 걷는 아이는 집 앞에서 숨긴다
-    const walkingWithMe = !!(pal && pal.code && pal.code === m.it.code); // 함께 걷는 아이로 고른 아이는 집 앞에 두지 않는다(산책 중)
+    const walkingWithMe = !!(pal && pal.code && pal.code === m.it.code) || pack.includes(m.it.code); // 함께 걷는 아이(무리 포함)는 집 앞에 두지 않는다(산책 중)
     m.obj.root.visible = !walkingWithMe;
     if (walkingWithMe) continue;
     // 6초 걷고 3초 쉬기를 되풀이한다. 앞마당(집 앞 1.2~2.0)에서 작은 타원을 그린다
@@ -558,6 +558,32 @@ async function spawnPet() {
   pet.obj = obj; scene.add(obj.root); PET_OBJS.add(obj.root); obj.root.position.copy(at);
   if (obj.type !== 'm3d') applyCollar(); wearAcc();
 }
+/* 12/14 대표님: 내 아이가 여럿이면 한 번에 다 같이 산책(별꾹처럼). 함께 걷는 아이(pal) 말고 더 데려갈 아이 번호를 pack에 둔다(최대 3) */
+let pack = store.get('pack', []); const PACK = []; let packSeq = 0;
+const PACK_SPOTS = [[-0.95, 0.35], [0.35, -0.95], [-0.6, -1.15]];
+function petLabel(name) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.roundRect(28, 6, 200, 52, 26); g.fill(); g.font = '700 30px "IBM Plex Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5b3f4a'; g.fillText(name, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); sp.scale.set(1.1, 0.28, 1); return sp; }
+async function spawnPack() {
+  const my = ++packSeq; const want = pack.filter((c) => !(pal && pal.code === c)).slice(0, 3);
+  const made = [];
+  for (const code of want) {
+    const it = (DATA.items || []).find((x) => x.code === code), nm = (it && it.name) || ((mineCache && Array.isArray(mineCache) && (mineCache.find((x) => x.code === code) || {}).name) || '');
+    let o = null; if (it && it.m3d) { try { o = await loadM3d(m3dUrl(it), 0.8); } catch (e) { o = null; } }
+    if (!o) { try { o = await buildDog('ShibaInu', 0.5, 'cream'); } catch (e) { o = buildCat('cream'); o.root.scale.setScalar(1.8); } }
+    if (nm) { const lb = petLabel(nm); lb.position.y = o.type === 'm3d' ? 1.05 : 1.0 / (o.root.scale.x || 1); o.root.add(lb); }
+    made.push({ code, o });
+  }
+  if (my !== packSeq) return;
+  for (const f of PACK) scene.remove(f.o.root); PACK.length = 0;
+  made.forEach((m, i) => { m.o.root.position.copy(me.root.position).add(new THREE.Vector3(PACK_SPOTS[i][0], 0, PACK_SPOTS[i][1])); scene.add(m.o.root); PACK.push({ ...m, i }); });
+}
+function packFrame(dt, t) {
+  for (const f of PACK) { const o = f.o, [sx, sz] = PACK_SPOTS[f.i];
+    const goal = me.root.position.clone().add(new THREE.Vector3(sx, 0, sz).applyAxisAngle(up, me.root.rotation.y));
+    const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length(); let moving = false;
+    if (dist > 0.25) { moving = true; const sp = dist > 4 ? 4.2 : dist > 1.5 ? 3 : 1.6; o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
+    if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : 'idle'); }
+    else if (o.type === 'dog') { o.mixer.update(reduceMotion ? 0 : dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : 'Idle'); } }
+}
 const COLLARS = ['#e8c45a', '#f3b6c6', '#86b9e8', '#93d08c', '#a995dc', '#f08f97', '#ffffff'];
 function applyCollar() { if (pet.obj && pet.obj.collar) { const n = Math.floor((store.get('stampTotal', 0)) / 7); const c = COLLARS[Math.min(COLLARS.length - 1, n)]; pet.obj.collar.material.color.set(c); pet.obj.collar.material.emissive.set(c); } }
 /* 꾸미기: 머리 위 기준점에 장신구를 단다(고양이·토끼는 몸 크기 1.8배를 되돌려 실제 크기로) */
@@ -611,7 +637,7 @@ $('#shop').addEventListener('click', (e) => {
 function say(text, ms = 3200) { const b = $('#bubble'); b.textContent = text; b.classList.add('show'); pet.bubbleT = ms / 1000; }
 const LINES = ['{c}, 오늘 하루는 어땠어?', '여기는 별이 참 많아. {c} 생각하면서 세어 봤어', '나 이제 하나도 안 아파. 걱정하지 마', '{c} 웃는 얼굴이 제일 좋아', '오늘 따뜻한 데서 낮잠 잤어', '{c}가 불러 주던 내 이름, 아직도 기억해', '밥 잘 챙겨 먹어. 나 대신 꼭!', '여기 친구들이랑 잘 놀고 있어', '{c} 품이 제일 포근했어', '산책하던 길, 나도 가끔 생각나', '울어도 괜찮아. 대신 조금만 울어', '{c}, 나 만나서 행복했어?', '나는 {c} 만나서 정말 행복했어', '오늘은 무지개가 엄청 크게 떴어', '{c} 목소리 들으러 매일 기다려', '창밖 볼 때마다 나 생각해 줘', '좋아하던 간식, 여기서도 먹고 있어', '{c}가 쓰다듬어 주던 거 아직 느껴져', '바람 불면 내가 놀러 간 거야', '오늘은 별을 하나 더 모았어. {c} 줄 거야', '나 때문에 너무 미안해하지 마', '{c} 덕분에 나 참 좋은 삶이었어', '잘 자. 꿈에서 만나자', '{c}, 오늘도 와 줘서 고마워', '내 자리, 가끔 따뜻하게 해 줘', '여기서 {c} 기다리면서 잘 지낼게', '사진 속 나 보면서 웃어 줘', '{c} 냄새가 그리운 날이야', '나 오늘 친구한테 {c} 자랑했어', '천천히 와. 나 여기서 잘 있을게'];
 function todayLine() { if (!pal) return ''; const d = today(); let h = 0; for (const ch of d + pal.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return LINES[h % LINES.length].replaceAll('{c}', pal.call || '엄마'); }
-spawnPet().then(() => { if (!pal) return; const first = store.get('lineDay', '') !== today(); store.set('lineDay', today()); setTimeout(() => say(first ? todayLine() : `${pal.call || '엄마'}, 왔어? 기다렸어!`, first ? 5200 : 3200), 900); });
+spawnPet().then(() => { if (pack.length) setTimeout(spawnPack, 1500); if (!pal) return; const first = store.get('lineDay', '') !== today(); store.set('lineDay', today()); setTimeout(() => say(first ? todayLine() : `${pal.call || '엄마'}, 왔어? 기다렸어!`, first ? 5200 : 3200), 900); });
 function renderLine() {
   const el = $('#today-line'); if (!pal) { el.innerHTML = ''; return; }
   const diary = store.get('diary', []), done = diary.length && diary[0].d === today();
@@ -798,17 +824,26 @@ async function renderMine() {
   if (L === 'oldapp') { el.innerHTML = '<p>앱의 "무지개 정원 → 3D 별빛 동산 들어가기"로 들어오면 내 아이가 여기에 보여요. (앱을 최신으로 업데이트해 주세요)</p>'; $('#p-custom').open = true; return; }
   if (L === 'error') { el.innerHTML = '<p>불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!L.length) { el.innerHTML = '<p>아직 반려동물 추모관이 없어요. 추모관을 만들면 이 동산에 자리가 생기고, 사진으로 3D도 만들 수 있어요.</p><button class="btn main" style="width:100%" data-mk>우리 아이 추모관 만들기</button>'; el.querySelector('[data-mk]').onclick = makeSeat; return; }
-  el.innerHTML = '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = pal && pal.code === m.code;
-    return `<div class="mrow${on ? ' on' : ''}" data-row="${esc(m.code)}"><div class="h"><span>🐾</span><b>${esc(m.name || (it && it.name) || m.code)}</b>${it && it.m3d ? '<small>3D 있음</small>' : ''}</div>
-      <div class="r"><button class="main" data-walk="${esc(m.code)}">${on ? '함께 걷는 중' : '이 아이와 걷기'}</button><button data-up="${esc(m.code)}">${it && it.m3d ? '사진으로 3D 다시 만들기' : '사진으로 3D 만들기'}</button></div><div class="up" data-upbox="${esc(m.code)}" hidden></div></div>`; }).join('') + '</div>';
+  el.innerHTML = (L.length > 1 ? `<button class="btn main" data-all style="width:100%;margin-bottom:8px">🐾 ${L.length > 4 ? '네 아이' : '모두'} 함께 산책하기</button>` : '') + '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = pal && pal.code === m.code, inPack = pack.includes(m.code);
+    return `<div class="mrow${on || inPack ? ' on' : ''}" data-row="${esc(m.code)}"><div class="h"><span>🐾</span><b>${esc(m.name || (it && it.name) || m.code)}</b>${it && it.m3d ? '<small>3D 있음</small>' : ''}${on ? '<small>· 함께 걷는 중</small>' : inPack ? '<small>· 같이 산책 중</small>' : ''}</div>
+      <div class="r"><button class="main" data-walk="${esc(m.code)}">${on ? '함께 걷는 중' : '이 아이와 걷기'}</button>${L.length > 1 && !on ? `<button data-pack="${esc(m.code)}">${inPack ? '산책에서 빼기' : '같이 데려가기'}</button>` : ''}<button data-up="${esc(m.code)}">${it && it.m3d ? '사진으로 3D 다시 만들기' : '사진으로 3D 만들기'}</button></div><div class="up" data-upbox="${esc(m.code)}" hidden></div></div>`; }).join('') + '</div>';
   el.onclick = async (e) => {
-    const w = e.target.closest('[data-walk]'), u = e.target.closest('[data-up]'), go = e.target.closest('[data-go]');
+    const w = e.target.closest('[data-walk]'), u = e.target.closest('[data-up]'), go = e.target.closest('[data-go]'), pk = e.target.closest('[data-pack]');
+    if (e.target.closest('[data-all]')) { // 모두 함께: 3D 있는 아이를 맨 앞(함께 걷는 아이)으로, 나머지는 무리로
+      const ord = L.slice().sort((a, b) => (((DATA.items || []).find((x) => x.code === b.code) || {}).m3d ? 1 : 0) - (((DATA.items || []).find((x) => x.code === a.code) || {}).m3d ? 1 : 0));
+      const call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: ord[0].code, name: ord[0].name || '우리 아이', call }; store.set('pal', pal);
+      pack = ord.slice(1, 4).map((x) => x.code); store.set('pack', pack); $('#s-pet').hidden = true;
+      await spawnPet(); await spawnPack(); say(`${call}, 다 같이 산책 가자!`, 3600); send(); return;
+    }
+    if (pk) { const c = pk.dataset.pack; pack = pack.includes(c) ? pack.filter((x) => x !== c) : [...pack, c].slice(-3); store.set('pack', pack); await spawnPack(); renderMine(); toast(pack.includes(c) ? '같이 산책해요' : '집에서 쉬어요'); return; }
     if (w) { // 12/14 대표님: 누르면 바로 곁에서 걷고 창이 닫힌다(아래 단추를 따로 누르지 않게)
       const m = L.find((x) => x.code === w.dataset.walk), call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
       const same = pal && pal.code === m.code && pet.obj && pet.obj.type === 'm3d';
       pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call };
       store.set('pal', pal); draft.code = m.code; $('#s-pet').hidden = true;
-      if (!same) await spawnPet();
+      if (pack.includes(m.code)) { pack = pack.filter((x) => x !== m.code); store.set('pack', pack); }
+      if (!same) await spawnPet(); await spawnPack();
       say(`${call}, 나 ${pal.name}야! 같이 걷자`, 3800); send(); return;
     }
     if (u) {
@@ -953,7 +988,7 @@ renderer.setAnimationLoop(() => {
   for (const o of LIVE.others.values()) walk(o, dt, t);
   const before = me.root.position.clone(); walk(me, dt, t); const moved = me.root.position.clone().sub(before);
   camera.position.add(moved); controls.target.add(moved);
-  petFrame(dt, t); m3dFrame(dt, t);
+  petFrame(dt, t); packFrame(dt, t); m3dFrame(dt, t);
   // 가까운 집
   const mp = me.root.position; let best = null, bd = 3.2;
   for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
