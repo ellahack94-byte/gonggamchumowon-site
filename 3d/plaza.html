@@ -129,6 +129,7 @@ canvas{display:block;touch-action:none}
 <script type="importmap">
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>
+<script src="/js/nametag.js?v=1" defer></script>
 <script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
@@ -222,7 +223,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeHub } from './hub.js?v=3';
+import { makeHub } from './hub.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1164,7 +1165,7 @@ const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toStr
 const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
 function myState(extra = {}) {
   const p = me.root.position, tg = me.target || p;
-  return { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(me.kind ? { k: me.kind } : {}), ...(me.comfort ? { c: true } : {}), ...extra };
+  return { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(me.kind ? { k: me.kind } : {}), ...(window.CMName && CMName.get() ? { n: CMName.get() } : {}), ...(me.comfort ? { c: true } : {}), ...extra };
 }
 function send(extra) { if (LIVE.ref) LIVE.d.set(LIVE.ref, myState(extra)).catch(() => {}); }
 function showCount() {
@@ -1184,7 +1185,7 @@ function upsert(key, v) {
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(v.x, v.z, v.lc | 0); o.lastL = v.l; }
   if (v.r && v.r !== o.lastR) { if (o.lastR !== undefined) tieRibbon(Math.max(0, Math.min(5, v.rc | 0)), true); o.lastR = v.r; }
   if (v.g && v.g !== o.lastG) { if (o.lastG !== undefined) ringBell(true); o.lastG = v.g; }
-  try { comfortMark(o, !!v.c); if (!o.ptSeen) { o.ptSeen = true; o.lastPt = v.ptt || null; } else if (v.pt === sid && v.ptt && v.ptt !== o.lastPt) { o.lastPt = v.ptt; hearts(me.root.position, 8); toast('누군가 다가와 토닥여 주었어요 🤍'); } } catch (e) {}
+  try { comfortMark(o, !!v.c); if (window.CMName) CMName.tag(THREE, o, v.n || ''); if (!o.ptSeen) { o.ptSeen = true; o.lastPt = v.ptt || null; } else if (v.pt === sid && v.ptt && v.ptt !== o.lastPt) { o.lastPt = v.ptt; hearts(me.root.position, 8); toast('누군가 다가와 토닥여 주었어요 🤍'); } } catch (e) {}
   showCount();
 }
 function remove(key) { const o = LIVE.others.get(key); if (o) { scene.remove(o.root); LIVE.others.delete(key); showCount(); } }
@@ -1887,6 +1888,9 @@ function comfortMark(p, on) { if (on && !p.cm) { const sp = new THREE.Sprite(new
 function toggleComfort() { me.comfort = !me.comfort; comfortMark(me, me.comfort); send(); toast(me.comfort ? '위로받기를 켰어요. 함께 있는 분들이 다가와 토닥여 줄 수 있어요' : '위로받기를 마쳤어요'); const b = document.getElementById('comfort-btn'); if (b) b.textContent = me.comfort ? '🫂 위로받는 중 · 그만 받기' : '🫂 위로받고 싶어요'; }
 function patOther(key, o) { const now = Date.now(); if (now - (o.myPatAt || 0) < 5000) { toast('조금 뒤에 다시 토닥여 주세요'); return; } o.myPatAt = now; hearts(o.root.position, 8); send({ pt: key, ptt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('다가가 토닥여 드렸어요 🤍'); }
 { const tl = document.getElementById('talk-list'); if (tl) tl.insertAdjacentHTML('beforebegin', '<button class="btn" id="comfort-btn" style="width:100%;margin:6px 0">🫂 위로받고 싶어요</button><p style="font-size:13px;opacity:.8;margin:0 0 6px">함께 있는 분을 눌러 토닥여 드릴 수도 있어요.</p>'); const cb = document.getElementById('comfort-btn'); if (cb) cb.onclick = toggleComfort; }
+
+/* 12/14 이름표: 말 걸기 창에서 달고, 함께 있는 분들 머리 위에도 보인다 */
+if (window.CMName) { CMName.tag(THREE, me, CMName.get()); CMName.ui('talk-list', (name, err) => { if (err) { toast(err); return; } CMName.tag(THREE, me, name || ''); send(); toast(name ? `이름표를 달았어요: ${name}` : '이름표를 뗐어요'); }, '막내딸'); }
 /* 서버 부르기: 앱(새 버전)이면 앱이 로그인한 계정으로, 홈페이지면 홈페이지 로그인으로 */
 const CALLS = new Map();
 window.__callDone = (id, ok, b64) => { const f = CALLS.get(id); if (!f) return; CALLS.delete(id); let v = {}; try { v = JSON.parse(decodeURIComponent(escape(atob(b64)))); } catch (e) {} if (ok) f.ok(v); else f.no(new Error(v.message || '잠시 뒤 다시 해 주세요')); };

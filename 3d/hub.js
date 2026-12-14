@@ -91,7 +91,7 @@ export function makeHub(o) {
   async function load() { try { const r = await fetch(`${api}?stories=${space}`, { cache: 'no-store' }); if (!r.ok) return; posts = (await r.json()).items || [];
       for (const p of posts.slice(0, 12)) if (p.img && !imgs.has(p.id)) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { drawBoard(); drawScreen(); }; im.src = `${api}?simg=${p.id}`; imgs.set(p.id, im); }
       drawBoard(); drawScreen(); if (!sheet.hidden) renderList(); } catch (e) {} }
-  function openStory(t) { setTab(t || tab); sheet.hidden = false; }
+  function openStory(t) { try { if (window.CMName && !$s('#st-name').value) $s('#st-name').value = window.CMName.get(); } catch (e) {} setTab(t || tab); sheet.hidden = false; }
   async function call(fn, data) { if (o.call) return o.call(fn, data); throw new Error('로그인이 필요해요'); }
   $s('#st-list').addEventListener('submit', async (e) => { const f = e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault(); const inp = f.querySelector('input'), text = inp.value.trim(); if (!text) return; const btn = f.querySelector('button'); btn.disabled = true;
     try { await call('storyComment', { id: f.dataset.cmf, text, name: ($s('#st-name').value.trim() || '') }); inp.value = ''; const p = posts.find((x) => x.id === f.dataset.cmf); if (p) p.comments = (p.comments || 0) + 1; toast('댓글을 남겼어요'); await loadCm(f.dataset.cmf); } catch (er) { toast((er && er.message) || '남기지 못했어요'); } btn.disabled = false; });

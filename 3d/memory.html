@@ -120,6 +120,7 @@ setTimeout(function () {
 <script type="importmap">
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>
+<script src="/js/nametag.js?v=1" defer></script>
 <script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
@@ -187,7 +188,7 @@ setTimeout(function () {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeHub } from './hub.js?v=3';
+import { makeHub } from './hub.js?v=4';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -399,14 +400,14 @@ const ringMark = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THRE
 const LIVE = { d: null, ref: null, others: new Map(), offset: 0 };
 const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
 const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
-function send(extra = {}) { if (!LIVE.ref) return; const p = me.root.position, tg = me.target || p; LIVE.d.set(LIVE.ref, { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(me.comfort ? { c: true } : {}), ...(me.kind ? { k: me.kind } : {}), ...extra }).catch(() => {}); }
+function send(extra = {}) { if (!LIVE.ref) return; const p = me.root.position, tg = me.target || p; LIVE.d.set(LIVE.ref, { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(window.CMName && CMName.get() ? { n: CMName.get() } : {}), ...(me.comfort ? { c: true } : {}), ...(me.kind ? { k: me.kind } : {}), ...extra }).catch(() => {}); }
 function showCount() { const n = LIVE.others.size + 1; $('#count').lastChild.textContent = n > 1 ? `지금 ${n}명이 함께` : '지금 나 혼자'; }
 function upsert(key, v) {
   if (key === sid || !v || typeof v.x !== 'number') return; if (Date.now() + LIVE.offset - v.t > 10 * 60e3) return remove(key);
   let o = LIVE.others.get(key); if (!o) { o = person(); o.root.position.set(v.x, 0, v.z); LIVE.others.set(key, o); } else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
   skin(o, v.k); o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
-  comfortMark(o, !!v.c);
+  comfortMark(o, !!v.c); if (window.CMName) CMName.tag(THREE, o, v.n || '');
   if (!o.ptSeen) { o.ptSeen = true; o.lastPt = v.ptt || null; } else if (v.pt === sid && v.ptt && v.ptt !== o.lastPt) { o.lastPt = v.ptt; hearts(me.root.position, 8); toast('누군가 다가와 토닥여 줬어요 🤍', 2600); }
   if (v.qt && v.qt !== o.lastQ) { if (o.lastQ !== undefined && typeof v.q === 'number' && PHR[v.q]) bubble(o, PHR[v.q]); o.lastQ = v.qt; }
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(o.root.position); o.lastL = v.l; }
@@ -816,6 +817,9 @@ function hearts(pos, n = 8) { for (let i = 0; i < n; i++) { const c = document.c
 const comfortTex = (() => { const c = document.createElement('canvas'); c.width = 320; c.height = 80; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,240,245,.95)'; g.beginPath(); g.roundRect(4, 4, 312, 72, 36); g.fill(); g.fillStyle = '#b4456a'; g.font = '700 32px "IBM Plex Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🫂 위로가 필요해요', 160, 42); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 function comfortMark(p, on) { if (on && !p.cm) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: comfortTex, depthWrite: false, transparent: true, color: '#eeeeee' })); sp.scale.set(1.6, 0.4, 1); sp.position.y = 2.05; p.root.add(sp); p.cm = sp; } else if (!on && p.cm) { p.root.remove(p.cm); p.cm = null; } }
 function toggleComfort() { me.comfort = !me.comfort; comfortMark(me, me.comfort); send(); toast(me.comfort ? '위로받기를 켰어요. 함께 있는 분들이 다가와 토닥여 줄 수 있어요' : '위로받기를 마쳤어요', 3000); const b = document.getElementById('comfort-btn'); if (b) b.textContent = me.comfort ? '🫂 위로받는 중 · 그만 받기' : '🫂 위로받고 싶어요'; }
+
+/* 12/14 이름표: 말 걸기 창에서 달고, 함께 있는 분들 머리 위에도 보인다 */
+if (window.CMName) { CMName.tag(THREE, me, CMName.get()); CMName.ui('talk-list', (name, err) => { if (err) { toast(err); return; } CMName.tag(THREE, me, name || ''); send(); toast(name ? `이름표를 달았어요: ${name}` : '이름표를 뗐어요'); }, '막내딸'); }
 function patOther(key, o) { const now = Date.now(); if (now - (o.myPatAt || 0) < 5000) { toast('조금 뒤에 다시 토닥여 주세요'); return; } o.myPatAt = now; hearts(o.root.position, 8); send({ pt: key, ptt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('다가가 토닥여 드렸어요 🤍'); }
 { const tl = document.getElementById('talk-list'); if (tl) tl.insertAdjacentHTML('beforebegin', '<button class="btn" id="comfort-btn" style="width:100%;margin:6px 0">🫂 위로받고 싶어요</button><p style="font-size:13px;opacity:.8;margin:0 0 6px">함께 있는 분을 눌러 토닥여 드릴 수도 있어요.</p>'); const cb = document.getElementById('comfort-btn'); if (cb) cb.onclick = toggleComfort; }
 /* 12/14 서버 부르기: 앱(새 버전)이면 앱이 로그인한 계정으로, 홈페이지면 홈페이지 로그인으로 */
