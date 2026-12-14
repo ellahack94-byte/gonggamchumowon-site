@@ -228,20 +228,21 @@ scene.fog = new THREE.Fog('#e9b892', 80, 230);
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 500);
 const tl = new THREE.TextureLoader();
 function tex(url, rep) { const t = tl.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
+let SKYM = null, SUNG = null; // 12/15 하늘과 지는 해는 나를 따라온다(멀리 떨어진 법당·예배당·성당에서도)
 { const sg = new THREE.SphereGeometry(400, 32, 16), col = [], top = new THREE.Color('#2c3566'), mid = new THREE.Color('#b97f86'), hor = new THREE.Color('#f7c592');
   const pa = sg.attributes.position; for (let i = 0; i < pa.count; i++) { const h = pa.getY(i) / 400; const c = h > 0.12 ? mid.clone().lerp(top, Math.min(1, (h - 0.12) / 0.7)) : hor.clone().lerp(mid, Math.max(0, (h + 0.05) / 0.17)); col.push(c.r, c.g, c.b); }
   sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  scene.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); }
+  SKYM = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); scene.add(SKYM); }
 tl.load('assets/sky_day.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.35; });
 scene.add(new THREE.HemisphereLight('#ffd9bf', '#4a5a3e', 0.85));
 const sun = new THREE.DirectionalLight('#ffbf8a', 2.3); sun.position.set(-48, 26, -38); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 }); scene.add(sun);
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 }); scene.add(sun); scene.add(sun.target);
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
 const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,240,210,1)'); r.addColorStop(0.3, 'rgba(255,214,160,.45)'); r.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 const glow = (x, y, z, s = 1, c = '#ffc27a', parent = scene) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(x, y, z); sp.scale.setScalar(s); parent.add(sp); return sp; };
 // 지는 해
-{ const s = glow(-150, 22, -120, 70, '#ffd6a0'); s.material.fog = false; }
+{ const s = glow(-150, 22, -120, 70, '#ffd6a0'); s.material.fog = false; SUNG = s; }
 
 /* ---------- 땅: 연꽃 연못을 둘러싼 동산 ---------- */
 const ground = new THREE.Mesh(new THREE.CircleGeometry(140, 96), M('#8fae6c', { map: tex('assets/leafy_grass_diff.jpg', 60), roughness: 0.95 }));
@@ -407,7 +408,7 @@ const ringMark = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 40), new THRE
 /* ---------- 함께 있는 사람(실시간) ---------- */
 const LIVE = { d: null, ref: null, others: new Map(), offset: 0 };
 const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
-const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
+const clampXZ = (v) => Math.max(-1990, Math.min(1990, Math.round(v * 100) / 100));
 function send(extra = {}) { if (!LIVE.ref) return; const p = me.root.position, tg = me.target || p; LIVE.d.set(LIVE.ref, { x: clampXZ(p.x), z: clampXZ(p.z), tx: clampXZ(tg.x), tz: clampXZ(tg.z), t: LIVE.d.serverTimestamp(), ...(window.CMName && CMName.get() ? { n: CMName.get() } : {}), ...(me.comfort ? { c: true } : {}), ...(me.kind ? { k: me.kind } : {}), ...extra }).catch(() => {}); }
 function showCount() { const n = LIVE.others.size + 1; $('#count').lastChild.textContent = n > 1 ? `지금 ${n}명이 함께` : '지금 나 혼자'; }
 function upsert(key, v) {
@@ -454,8 +455,8 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hh = ray.intersectObjects([bodyIM, roofIM, doorIM, baseIM], false)[0];
   if (hh && hh.instanceId !== undefined) { goSeat(SEATS[hh.instanceId]); return; }
   const fh = ray.intersectObjects(frames, true)[0]; if (fh) { let o = fh.object; while (o.parent && o.parent !== scene) o = o.parent; const i = frames.indexOf(o); if (i >= 0) { const no = [...FILLED.keys()][i]; goSeat(SEATS[no - 1]); return; } }
-  const g = ray.intersectObject(ground, false)[0];
-  if (g) { me.target = new THREE.Vector3(Math.max(-88, Math.min(88, g.point.x)), 0, Math.max(-88, Math.min(88, g.point.z))); $('#hint').classList.add('gone'); send(); }
+  const g = ray.intersectObjects([ground, ...SPACE_GROUNDS], false)[0];
+  if (g) { me.target = IN_SPACE ? new THREE.Vector3(g.point.x, 0, g.point.z) : new THREE.Vector3(Math.max(-88, Math.min(88, g.point.x)), 0, Math.max(-88, Math.min(88, g.point.z))); if (IN_SPACE) spaceClamp(me.target); $('#hint').classList.add('gone'); send(); }
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
 function goSeat(s) { me.target = new THREE.Vector3(s.x + Math.sin(s.rot) * 2.0, 0, s.z + Math.cos(s.rot) * 2.0); focusSeat = s; cardKey = ''; showSeat(s); send(); }
@@ -585,7 +586,8 @@ window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicO
 /* ================= 12/14 기억의 동산 마을: 동산 둘레 네 곳 =================
    남: 추모 수목원·기억 찻집 / 동: 법당(향·연등·범종) / 서: 예배당(기도·찬송·촛불) / 북: 성당(초 봉헌·기도·성가)
    건물은 Tripo 고품질 모형(assets/models/town/*.glb), 없으면 간단한 모양으로 대신한다 */
-const TOWN = { arbor: new THREE.Vector3(0, 0, 76), temple: new THREE.Vector3(76, 0, 0), chapel: new THREE.Vector3(-76, 0, 0), cathedral: new THREE.Vector3(0, 0, -76) };
+const TOWN = { arbor: new THREE.Vector3(0, 0, 76), temple: new THREE.Vector3(1000, 0, 0), chapel: new THREE.Vector3(-1000, 0, 0), cathedral: new THREE.Vector3(0, 0, -1000) }; // 12/15 대표님: 법당·예배당·성당은 문으로 들어가는 넓은 곳(멀리 떨어진 자리)
+const GATE0 = { temple: [1, 0], chapel: [-1, 0], cathedral: [0, -1] }; // 동산 쪽 문 방향(가운데에서 71.2m)
 const MOFF = { chapel: -Math.PI / 2, cathedral: -Math.PI / 2 }; const townModel = {}; // 예배당·성당 모형은 +x 쪽이 정문
 const tmLoad = (k) => townModel[k] || (townModel[k] = new Promise((ok) => new GLTFLoader().load(`assets/models/town/${k}.glb`, (g) => ok(g.scene), undefined, () => ok(null))));
 function placeModel(k, x, z, rot, h, fallback) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
@@ -631,8 +633,8 @@ drawTrees();
 const TEMPLE_LANT = [];
 { const C = TOWN.temple;
   pad(C, 24, 24, stonePad);
-  TOWN.temple.g = placeModel('temple', C.x + 8, C.z, -Math.PI / 2, 9.5, (g) => { add(new THREE.BoxGeometry(9, 0.6, 6), stoneMat, 0, 0.3, 0, g); add(new THREE.BoxGeometry(8, 3.4, 5), M('#e9dcc4'), 0, 2.3, 0, g); add(new THREE.ConeGeometry(7, 2.4, 4), M('#3f3d40'), 0, 5.2, 0, g).rotation.y = Math.PI / 4; });
-  { const sg = signText('공감 법당', 2.4, '#3b2b22', '#f3d27a'); sg.position.set(C.x + 2.3, 5.6, C.z); sg.rotation.y = -Math.PI / 2; scene.add(sg); }
+  TOWN.temple.g = placeModel('temple', C.x + 14, C.z, -Math.PI / 2, 16, (g) => { add(new THREE.BoxGeometry(9, 0.6, 6), stoneMat, 0, 0.3, 0, g); add(new THREE.BoxGeometry(8, 3.4, 5), M('#e9dcc4'), 0, 2.3, 0, g); add(new THREE.ConeGeometry(7, 2.4, 4), M('#3f3d40'), 0, 5.2, 0, g).rotation.y = Math.PI / 4; });
+  { const sg = signText('공감 법당', 2.4, '#3b2b22', '#f3d27a'); sg.position.set(C.x + 4.6, 8.4, C.z); sg.scale.setScalar(1.6); sg.rotation.y = -Math.PI / 2; scene.add(sg); }
   // 마당 향로(큰 돌 향로)
   { const g = new THREE.Group(); g.position.set(C.x - 1, 0, C.z); scene.add(g); add(new THREE.CylinderGeometry(0.55, 0.7, 0.5, 16), stoneMat, 0, 0.25, 0, g); add(new THREE.CylinderGeometry(0.8, 0.6, 0.6, 20), M('#6b5a44', { metalness: 0.4, roughness: 0.5 }), 0, 0.8, 0, g); glow(0, 1.2, 0, 1.4, '#ffb060', g); }
   // 연등 줄(마당 위)
@@ -651,8 +653,8 @@ drawLotus();
 // --- 서: 예배당
 { const C = TOWN.chapel;
   pad(C, 24, 24, stonePad);
-  TOWN.chapel.g = placeModel('chapel', C.x - 7.5, C.z, Math.PI / 2, 12, (g) => { add(new THREE.BoxGeometry(7, 4, 5), M('#f6f2ea'), 0, 2, 0, g); add(new THREE.ConeGeometry(4.6, 2.4, 4), M('#6b4a3a'), 0, 5.2, 0, g).rotation.y = Math.PI / 4; add(new THREE.BoxGeometry(0.15, 1.4, 0.15), M('#ffffff'), 0, 7.2, 2.5, g); add(new THREE.BoxGeometry(0.8, 0.15, 0.15), M('#ffffff'), 0, 7.4, 2.5, g); });
-  { const sg = signText('공감 예배당', 2.4, '#f7f1e2', '#3b3346'); sg.position.set(C.x - 2.2, 5.4, C.z); sg.rotation.y = Math.PI / 2; scene.add(sg); }
+  TOWN.chapel.g = placeModel('chapel', C.x - 12.5, C.z, Math.PI / 2, 19, (g) => { add(new THREE.BoxGeometry(7, 4, 5), M('#f6f2ea'), 0, 2, 0, g); add(new THREE.ConeGeometry(4.6, 2.4, 4), M('#6b4a3a'), 0, 5.2, 0, g).rotation.y = Math.PI / 4; add(new THREE.BoxGeometry(0.15, 1.4, 0.15), M('#ffffff'), 0, 7.2, 2.5, g); add(new THREE.BoxGeometry(0.8, 0.15, 0.15), M('#ffffff'), 0, 7.4, 2.5, g); });
+  { const sg = signText('공감 예배당', 2.4, '#f7f1e2', '#3b3346'); sg.position.set(C.x - 4.4, 8.2, C.z); sg.scale.setScalar(1.6); sg.rotation.y = Math.PI / 2; scene.add(sg); }
   // 야외 예배석(긴 의자 3줄 ×2) — 예배당을 바라본다
   for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) { const x = C.x + 3 + r * 2.4, z = C.z + sd * 2.6; bench(x, z, -Math.PI / 2, 'chapel'); }
   // 촛불 탁자
@@ -661,8 +663,8 @@ drawLotus();
 // --- 북: 성당
 { const C = TOWN.cathedral;
   pad(C, 24, 24, stonePad);
-  TOWN.cathedral.g = placeModel('cathedral', C.x, C.z - 8, 0, 14, (g) => { add(new THREE.BoxGeometry(7, 5, 8), M('#efe3cf'), 0, 2.5, 0, g); add(new THREE.BoxGeometry(2.4, 9, 2.4), M('#e6d8c0'), 0, 4.5, 3.8, g); add(new THREE.ConeGeometry(1.9, 2.2, 4), M('#4b4f5c'), 0, 10.1, 3.8, g).rotation.y = Math.PI / 4; });
-  { const sg = signText('공감 성당', 2.4, '#efe3cf', '#3b3346'); sg.position.set(C.x, 6.2, C.z - 2.4); scene.add(sg); }
+  TOWN.cathedral.g = placeModel('cathedral', C.x, C.z - 14, 0, 24, (g) => { add(new THREE.BoxGeometry(7, 5, 8), M('#efe3cf'), 0, 2.5, 0, g); add(new THREE.BoxGeometry(2.4, 9, 2.4), M('#e6d8c0'), 0, 4.5, 3.8, g); add(new THREE.ConeGeometry(1.9, 2.2, 4), M('#4b4f5c'), 0, 10.1, 3.8, g).rotation.y = Math.PI / 4; });
+  { const sg = signText('공감 성당', 2.4, '#efe3cf', '#3b3346'); sg.position.set(C.x, 9.6, C.z - 4.6); sg.scale.setScalar(1.6); scene.add(sg); }
   // 초 봉헌대(계단식 3단)
   { const g = new THREE.Group(); g.position.set(C.x + 4, 0, C.z - 1.5); g.rotation.y = -0.4; scene.add(g); for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(2.2, 0.2, 0.5), M('#4a3628'), 0, 0.7 + k * 0.25, -k * 0.35, g); add(new THREE.BoxGeometry(2.2, 0.7, 1.3), M('#3a2b20'), 0, 0.35, -0.35, g); TOWN.cathedral.rack = g; }
   // 성모 동산처럼 꽃 화단 + 벤치
@@ -681,6 +683,65 @@ function mPush(P, c, rad) {
   let nx = lx, nz = lz; if (ox < oz) nx += Math.sign(lx || 1) * ox; else nz += Math.sign(lz || 1) * oz;
   P.x = c.x + nx * cs + nz * sn; P.z = c.z - nx * sn + nz * cs; }
 MCOLL.push(...BENCH_Q); MCOLL0 = MCOLL;
+/* ================= 12/15 대표님: 법당·예배당·성당은 따로 들어가는 넓은 곳 =================
+   동산 길 끝 문으로 걸어 들어가면 그 건물만 있는 넓은 마당으로 간다(멀리 떨어진 자리라 다른 것은 안 보인다).
+   뒤쪽 아치로 걸어 나가면 들어갔던 문 바로 앞으로 나온다 */
+const SPACES = {}; let IN_SPACE = null; const SPACE_GROUNDS = []; let spaceBusy = false, spaceCool = 0;
+const SP_FWD = { temple: [1, 0], chapel: [-1, 0], cathedral: [0, -1] }; // 들어온 자리에서 건물 쪽
+for (const [k, [fx, fz]] of Object.entries(SP_FWD)) { const C = TOWN[k], [gx, gz] = GATE0[k];
+  SPACES[k] = { o: C, fx, fz, name: { temple: '🪷 공감 법당', chapel: '✝️ 공감 예배당', cathedral: '⛪ 공감 성당' }[k],
+    hello: { temple: '공감 법당에 왔어요. 앞의 법당 문으로 들어가 향을 올려요', chapel: '공감 예배당에 왔어요. 앞의 예배당 문으로 들어가 기도해요', cathedral: '공감 성당에 왔어요. 앞의 성당 문으로 들어가 초를 봉헌해요' }[k],
+    spawn: new THREE.Vector3(C.x - fx * 30, 0, C.z - fz * 30), spawnRot: Math.atan2(fx, fz),
+    gate: { x: gx * 71.2, z: gz * 71.2, hw: gx ? 1.2 : 2.4, hd: gx ? 2.4 : 1.2 }, out: new THREE.Vector3(gx * 66.2, 0, gz * 66.2), outRot: Math.atan2(-gx, -gz) }; }
+function spaceAt(P) { for (const [k, S] of Object.entries(SPACES)) if (Math.abs(P.x - S.o.x) < 400 && Math.abs(P.z - S.o.z) < 400) return k; return null; }
+function spaceClamp(P) { const id = spaceAt(P); if (!id) return; const S = SPACES[id]; P.x = S.o.x + Math.max(-48, Math.min(48, P.x - S.o.x)); P.z = S.o.z + Math.max(-48, Math.min(48, P.z - S.o.z)); }
+const sfade = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:40;background:#1d1726;opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;font:700 30px "IBM Plex Sans KR",sans-serif;color:#f3d27a'; document.body.appendChild(d); return d; })();
+function teleport(to, rotY) { const d = to.clone().sub(me.root.position); d.y = 0; me.root.position.add(d); camera.position.add(d); controls.target.add(d); me.target = null; me.path = []; focusSeat = null;
+  if (rotY !== undefined) { me.root.rotation.y = rotY; const o = camera.position.clone().sub(controls.target), hl = Math.max(7, Math.hypot(o.x, o.z)); o.x = -Math.sin(rotY) * hl; o.z = -Math.cos(rotY) * hl; o.y = Math.max(4, o.y); controls.target.copy(me.root.position).add(new THREE.Vector3(Math.sin(rotY) * 4, 1.2, Math.cos(rotY) * 4)); camera.position.copy(controls.target).add(o); } }
+function spaceGo(text, fn) { if (spaceBusy) return; spaceBusy = true; if (me.sit) standUp(); sfade.textContent = text; sfade.style.opacity = '1';
+  setTimeout(() => { fn(); renderer.shadowMap.needsUpdate = true; setTimeout(() => { sfade.style.opacity = '0'; spaceBusy = false; spaceCool = performance.now() + 1500; }, 350); }, 480); }
+function enterSpace(id, then) { const S = SPACES[id]; if (!S || IN_SPACE === id) { if (then) then(); return; } if (IN_SPACE) { leaveSpace(() => enterSpace(id, then)); return; }
+  spaceGo(S.name, () => { teleport(S.spawn, S.spawnRot); IN_SPACE = id; curZone = ''; renderChips(); toast(S.hello, 3400); send(); if (then) setTimeout(then, 450); }); } /* 화면이 다 밝아진 뒤(바쁨이 풀린 뒤) 이어서 */
+function leaveSpace(then) { const S = SPACES[IN_SPACE]; if (!S) { if (then) then(); return; }
+  spaceGo('🌙 기억의 동산', () => { teleport(S.out, S.outRot); IN_SPACE = null; curZone = ''; renderChips(); toast(`${S.name} 문 앞으로 나왔어요`, 2400); send(); if (then) setTimeout(then, 450); }); }
+function spaceFrame() { if (SKYM) SKYM.position.copy(camera.position); if (SUNG) SUNG.position.set(camera.position.x - 150, 22, camera.position.z - 120);
+  const P = me.root.position; sun.target.position.copy(P); sun.position.set(P.x - 48, 26, P.z - 38);
+  if (spaceBusy || performance.now() < spaceCool) return;
+  if (!IN_SPACE) { for (const [id, S] of Object.entries(SPACES)) { const g = S.gate; if (Math.abs(P.x - g.x) < g.hw && Math.abs(P.z - g.z) < g.hd) { enterSpace(id); return; } } }
+  else { const S = SPACES[IN_SPACE], lx = P.x - S.o.x, lz = P.z - S.o.z, along = lx * S.fx + lz * S.fz, side = lx * S.fz - lz * S.fx; if (along < -40.5 && Math.abs(side) < 3.2) leaveSpace(); else spaceClamp(P); } }
+// 동산 쪽 문(길 끝) — 아치 + 현판 + 양옆 낮은 울타리
+for (const [k, S] of Object.entries(SPACES)) { const gt = S.gate, [gx, gz] = GATE0[k], rot = Math.atan2(gx, gz) + Math.PI / 2, g = new THREE.Group(); g.position.set(gt.x, 0, gt.z); g.rotation.y = rot; scene.add(g);
+  const wM = M('#7a2f24', { roughness: 0.6 }), dM = M('#3f3d40'), c = Math.cos(rot), sn = Math.sin(rot), W = (lx) => ({ x: gt.x + lx * c, z: gt.z - lx * sn });
+  for (const sd of [-1, 1]) { add(new THREE.CylinderGeometry(0.28, 0.32, 5.2, 12), wM, sd * 3.0, 2.6, 0, g); const w = W(sd * 3.0); MCOLL.push({ x: w.x, z: w.z, r: 0.45 });
+    for (let i = 0; i < 9; i++) { add(new THREE.BoxGeometry(0.12, 0.9, 0.12), M('#d9cfbf'), sd * (3.8 + i * 1.2), 0.45, 0, g); const w2 = W(sd * (3.8 + i * 1.2)); MCOLL.push({ x: w2.x, z: w2.z, r: 0.62 }); } add(new THREE.BoxGeometry(10.2, 0.1, 0.08), M('#d9cfbf'), sd * 8.6, 0.75, 0, g); }
+  add(new THREE.BoxGeometry(8, 0.4, 0.9), dM, 0, 5.4, 0, g); add(new THREE.BoxGeometry(7, 0.25, 0.5), wM, 0, 4.85, 0, g);
+  const sg = signText(`${S.name} 들어가기`, 4.2, '#2b2230', '#f3d27a'); sg.position.set(0, 4.1, 0.3); g.add(sg); const sb = sg.clone(); sb.position.z = -0.3; sb.rotation.y = Math.PI; g.add(sb);
+  for (let i = 0; i < 6; i++) glow(gt.x + (i - 2.5) * 1.1 * c, 5.9, gt.z - (i - 2.5) * 1.1 * sn, 0.8, '#ffd27a'); }
+// 넓은 마당: 땅·돌길·석등·둘레 나무·먼 언덕·나가는 아치(뒤쪽)
+for (const [k, S] of Object.entries(SPACES)) { const C = S.o, fx = S.fx, fz = S.fz, px = fz, pz = -fx; // p = 옆 방향
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), M(k === 'temple' ? '#8aa86a' : '#9cb87a', { map: tex('assets/leafy_grass_diff.jpg', 70), roughness: 0.95 })); gr.rotation.x = -Math.PI / 2; gr.position.set(C.x, 0, C.z); gr.receiveShadow = true; scene.add(gr); SPACE_GROUNDS.push(gr);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), stonePad); yard.rotation.x = -Math.PI / 2; yard.position.set(C.x + fx * 6, 0.02, C.z + fz * 6); yard.receiveShadow = true; scene.add(yard);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(fx ? 20 : 5, fx ? 5 : 20), pathMat); path.rotation.x = -Math.PI / 2; path.position.set(C.x - fx * 36, 0.024, C.z - fz * 36); path.receiveShadow = true; scene.add(path);
+  for (let d = -40; d <= -10; d += 6) for (const sd of [-1, 1]) stoneLamp(C.x + fx * d + px * sd * 3.6, C.z + fz * d + pz * sd * 3.6, 1.15);
+  // 둘레 나무(테마마다 다르게): 법당은 소나무, 예배당은 둥근 나무, 성당은 키 큰 측백
+  const treeAt = (x, z, i) => { if (k === 'temple') { add(new THREE.CylinderGeometry(0.22, 0.32, 3, 8), M('#5a3e2a'), x, 1.5, z); for (let j = 0; j < 3; j++) add(new THREE.ConeGeometry(2.2 - j * 0.5, 2.2, 10), M('#2f5a36'), x, 3.2 + j * 1.3, z); }
+    else if (k === 'cathedral') { add(new THREE.CylinderGeometry(0.15, 0.2, 1.4, 8), M('#5a3e2a'), x, 0.7, z); const cy = add(new THREE.SphereGeometry(1.1, 12, 10), M('#3d6b3f'), x, 4.2, z); cy.scale.set(1, 3.2, 1); }
+    else placeModel('memtree', x, z, i, 5 + (i % 3), (gg) => { add(new THREE.CylinderGeometry(0.15, 0.22, 1.8, 8), M('#5a3e2a'), 0, 0.9, 0, gg); add(new THREE.SphereGeometry(1.3, 14, 10), M('#6f9a5a'), 0, 2.4, 0, gg); });
+    MCOLL.push({ x, z, r: 0.55 }); };
+  let i = 0; for (let a = 0; a < Math.PI * 2; a += Math.PI / 18) { const x = Math.cos(a) * 46, z = Math.sin(a) * 46; if (x * -fx + z * -fz > 40) continue; treeAt(C.x + x, C.z + z, i++); }
+  for (const sd of [-1, 1]) for (let d = -36; d <= -14; d += 7) treeAt(C.x + fx * d + px * sd * 9, C.z + fz * d + pz * sd * 9, i++);
+  for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2, r = 160 + (j % 3) * 22; const h = add(new THREE.SphereGeometry(38 + (j % 4) * 9, 18, 12), M(j % 2 ? '#6d8a55' : '#7a9660', { roughness: 1 }), C.x + Math.cos(a) * r, -18, C.z + Math.sin(a) * r); h.scale.y = 0.5; h.castShadow = false; }
+  // 테마 하나씩: 법당 옆 연못(연꽃), 예배당 옆 장미 꽃밭, 성당 옆 성모 동산 분수
+  { const ox = C.x + fx * -14 + px * 16, oz = C.z + fz * -14 + pz * 16;
+    if (k === 'temple') { const pd = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshStandardMaterial({ color: '#6fa3b0', roughness: 0.08, metalness: 0.2 })); pd.rotation.x = -Math.PI / 2; pd.position.set(ox, 0.04, oz); scene.add(pd); MCOLL.push({ x: ox, z: oz, r: 6.3 });
+      for (let j = 0; j < 9; j++) { const a = j * 2.3, r = 1.5 + (j % 3) * 1.3; add(new THREE.CircleGeometry(0.6, 14), M('#4f7a3a', { side: THREE.DoubleSide }), ox + Math.cos(a) * r, 0.06, oz + Math.sin(a) * r).rotation.x = -Math.PI / 2; const fl = add(new THREE.SphereGeometry(0.22, 10, 8), M('#f6b6c8', { emissive: '#f6b6c8', emissiveIntensity: 0.2 }), ox + Math.cos(a) * r, 0.18, oz + Math.sin(a) * r); fl.scale.y = 0.6; } }
+    else if (k === 'chapel') { for (let j = 0; j < 90; j++) { const a = j * 2.4, r = 0.4 + Math.sqrt(j) * 0.55; add(new THREE.SphereGeometry(0.14, 8, 6), M(['#e85a6a', '#f6b6c8', '#ffffff'][j % 3]), ox + Math.cos(a) * r, 0.3, oz + Math.sin(a) * r).castShadow = false; } MCOLL.push({ x: ox, z: oz, r: 5.6 }); }
+    else { add(new THREE.CylinderGeometry(3, 3.1, 0.6, 32), M('#e8e0d0'), ox, 0.3, oz); add(new THREE.CylinderGeometry(2.7, 2.7, 0.05, 32), M('#9fd0e8', { roughness: 0.1 }), ox, 0.6, oz); add(new THREE.CylinderGeometry(0.25, 0.35, 2, 12), M('#e8e0d0'), ox, 1.2, oz); add(new THREE.SphereGeometry(0.45, 14, 10), M('#f4f0e6'), ox, 2.5, oz); MCOLL.push({ x: ox, z: oz, r: 3.3 }); } }
+  // 나가는 아치(뒤쪽)
+  { const ex = C.x - fx * 42, ez = C.z - fz * 42, g = new THREE.Group(); g.position.set(ex, 0, ez); g.rotation.y = Math.atan2(fx, fz) + Math.PI / 2; scene.add(g);
+    for (const sd of [-1, 1]) { add(new THREE.CylinderGeometry(0.22, 0.26, 3.8, 10), M('#7a2f24'), sd * 2.8, 1.9, 0, g); MCOLL.push({ x: ex + px * sd * 2.8, z: ez + pz * sd * 2.8, r: 0.35 }); }
+    add(new THREE.BoxGeometry(6.6, 0.3, 0.6), M('#3f3d40'), 0, 3.95, 0, g); const sg = signText('🌙 기억의 동산으로 나가기', 3.4, '#2b2230', '#f3d27a'); sg.position.set(0, 3.3, 0.32); g.add(sg); const sb = sg.clone(); sb.position.z = -0.32; sb.rotation.y = Math.PI; g.add(sb); } }
+
 function mResolve(P, rad = 0.32) { for (const c of MCOLL) mPush(P, c, rad); }
 // 긴 의자·벤치: 앉는 자리 앞 0.65m가 '다가가는 곳'
 function seatApproach(s) { return s.pos.clone().add(new THREE.Vector3(Math.sin(s.rot), 0, Math.cos(s.rot)).multiplyScalar(0.65)); }
@@ -801,15 +862,16 @@ signpost(2.6, 63, Math.PI, '🌳 추모 수목원·찻집'); signpost(63, -2.6, 
   fm.count = sm.count = k; scene.add(fm, sm); }
 
 /* 마을에서 할 수 있는 일 */
-const zoneOf = (p) => { for (const [k, c] of Object.entries(TOWN)) if (Math.abs(p.x - c.x) < 14 && Math.abs(p.z - c.z) < 14) return k; if (Math.hypot(p.x, p.z) < 11) return 'pond'; return ''; };
+const zoneOf = (p) => { if (IN_SPACE) return IN_SPACE; for (const [k, [dx, dz]] of Object.entries(GATE0)) if (Math.hypot(p.x - dx * 71.2, p.z - dz * 71.2) < 9) return 'g_' + k; for (const [k, c] of Object.entries(TOWN)) if (Math.abs(p.x - c.x) < 14 && Math.abs(p.z - c.z) < 14) return k; if (Math.hypot(p.x, p.z) < 11) return 'pond'; return ''; };
 let curZone = '';
 const ZONE_NAME = { arbor: '추모 수목원·기억 찻집', temple: '공감 법당', chapel: '공감 예배당', cathedral: '공감 성당' };
 const CHIPS = {
+  g_temple: [['go:temple', '🪷 공감 법당으로 들어가기']], g_chapel: [['go:chapel', '✝️ 공감 예배당으로 들어가기']], g_cathedral: [['go:cathedral', '⛪ 공감 성당으로 들어가기']],
   pond: [['candleWalk', '🕯️ 촛불 들고 연못 한 바퀴']],
   arbor: [['plant', '🌱 기억나무 심기'], ['lie', '😌 누워 쉬기'], ['waterTree', '💧 나무에 물 주기'], ['tea', '🍵 차 주문'], ['sit', '🪑 정자·찻상에 앉기']],
-  temple: [['incense', '🕯️ 향 올리기'], ['lie', '😌 누워 쉬기'], ['lotus', '🏮 연등 달기'], ['bell', '🔔 범종 치기'], ['bow', '🙏 합장'], ['sit', '🪑 앉기']],
-  chapel: [['pray', '🙏 기도하기'], ['hymn', '🎵 찬송 듣기'], ['candle', '🕯️ 촛불 켜기'], ['word', '📖 위로의 기도'], ['sit', '🪑 앉기']],
-  cathedral: [['candleC', '🕯️ 초 봉헌'], ['pray', '🙏 기도하기'], ['hymn', '🎵 성가 듣기'], ['word', '📖 위로의 기도'], ['sit', '🪑 앉기']],
+  temple: [['leave', '🌙 기억의 동산으로 나가기'], ['incense', '🕯️ 향 올리기'], ['lie', '😌 누워 쉬기'], ['lotus', '🏮 연등 달기'], ['bell', '🔔 범종 치기'], ['bow', '🙏 합장'], ['sit', '🪑 앉기']],
+  chapel: [['leave', '🌙 기억의 동산으로 나가기'], ['pray', '🙏 기도하기'], ['hymn', '🎵 찬송 듣기'], ['candle', '🕯️ 촛불 켜기'], ['word', '📖 위로의 기도'], ['sit', '🪑 앉기']],
+  cathedral: [['leave', '🌙 기억의 동산으로 나가기'], ['candleC', '🕯️ 초 봉헌'], ['pray', '🙏 기도하기'], ['hymn', '🎵 성가 듣기'], ['word', '📖 위로의 기도'], ['sit', '🪑 앉기']],
 };
 function renderChips() { const el = $('#chips'); if (!curZone) { el.hidden = true; return; } el.hidden = false; el.innerHTML = CHIPS[curZone].map(([k, n]) => `<button data-z="${k}">${n}</button>`).join('') + (me.sit ? '<button data-z="stand">🧍 일어나기</button>' : ''); }
 const famName = () => { const f = PZ.get('fam', null); return f && f.name ? f.name : ''; };
@@ -851,6 +913,7 @@ function hangLotus() { const nm = famName(); if (!nm) { toast('먼저 아래 "�
 function incenseHere() { me.bow = 0; const C = TOWN.temple; for (let i = 0; i < 6; i++) { const sp = glow(C.x - 1 + (Math.random() - 0.5) * 0.3, 1.3, C.z + (Math.random() - 0.5) * 0.3, 0.6, '#f3e6d8'); sp.material.blending = THREE.NormalBlending; sp.material.opacity = 0.35; FX.push({ o: sp, v: new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.5, (Math.random() - 0.5) * 0.2), life: 5 }); }
   const nm = famName(); toast(nm ? `故 ${nm} 님께 향을 올렸어요` : '향을 올렸어요', 2800); earn('incense', 1, 1); stamp(true); }
 $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z;
+  if (k === 'leave') { leaveSpace(); return; } if (k.startsWith('go:')) { enterSpace(k.slice(3)); return; }
   if (k === 'lie') { if (me.sit) standUp(); me.lie = !me.lie; toast(me.lie ? '잔디에 누워 하늘을 봐요. 다시 누르면 일어나요' : '일어났어요'); return; }
   if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'plant') plantTree(); else if (k === 'waterTree') waterTree(); else if (k === 'tea') $('#s-tea').hidden = false;
   else if (k === 'incense') { standUp(); incenseHere(); } else if (k === 'lotus') hangLotus(); else if (k === 'bell') { bell(); toast('범종 소리가 동산에 퍼져요'); }
@@ -874,20 +937,23 @@ function candleWalkFrame() { if (!walkCandle) return; if (me.target || (me.path 
 // 동산 안내(바로 가기)
 const GUIDE = [['pond', '🪷 연꽃 연못(처음 자리)', new THREE.Vector3(0, 0, 8.8)], ['arbor', '🌳 추모 수목원·기억 찻집', TOWN.arbor.clone().add(new THREE.Vector3(0, 0, -11))], ['temple', '🪷 공감 법당', TOWN.temple.clone().add(new THREE.Vector3(-11, 0, 0))], ['chapel', '✝️ 공감 예배당', TOWN.chapel.clone().add(new THREE.Vector3(11, 0, 0))], ['cathedral', '⛪ 공감 성당', TOWN.cathedral.clone().add(new THREE.Vector3(0, 0, 11))]];
 $('#guide-list').innerHTML = GUIDE.map(([k, n]) => `<button class="btn" data-g="${k}" style="text-align:left">${n}</button>`).join('');
-function goTown(k) { const g = GUIDE.find((x) => x[0] === k); if (!g) return; standUp(); const to = g[2].clone(), d = to.clone().sub(me.root.position); me.root.position.copy(to); me.target = null; camera.position.add(d); controls.target.add(d);
+function goTown(k) { const g = GUIDE.find((x) => x[0] === k); if (!g) return; standUp(); $('#s-guide').hidden = true;
+  if (SPACES[k]) { if (IN_SPACE === k) { teleport(SPACES[k].spawn, SPACES[k].spawnRot); send(); } else if (IN_SPACE) leaveSpace(() => enterSpace(k)); else enterSpace(k); return; }
+  if (IN_SPACE) { leaveSpace(() => goTown(k)); return; } const to = g[2].clone(), d = to.clone().sub(me.root.position); me.root.position.copy(to); me.target = null; camera.position.add(d); controls.target.add(d);
   const look = k === 'pond' ? new THREE.Vector3(0, 0, 0) : TOWN[k], f = look.clone().sub(to); me.root.rotation.y = Math.atan2(f.x, f.z); send(); $('#s-guide').hidden = true; if (ZONE_NAME[k]) toast(`${ZONE_NAME[k]}에 왔어요`); }
 $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) goTown(b.dataset.g); });
 $('#guide').onclick = () => { $('#s-guide').hidden = false; };
 
 /* 12/14 길 찾기 지도: 누르면 그곳까지 걸어간다(멀면 뛰어서) · 네 갈래 입구 아치와 현판 */
-const MAPP = { pond: [0, 8.8, '🪷', '연꽃 연못'], arbor: [0, 65, '🌳', '추모 수목원·기억 찻집'], temple: [65, 0, '🪷', '공감 법당'], chapel: [-65, 0, '✝️', '공감 예배당'], cathedral: [0, -65, '⛪', '공감 성당'] };
+const MAPP = { pond: [0, 8.8, '🪷', '연꽃 연못'], arbor: [0, 65, '🌳', '추모 수목원·기억 찻집'], temple: [71.2, 0, '🪷', '공감 법당'], chapel: [-71.2, 0, '✝️', '공감 예배당'], cathedral: [0, -71.2, '⛪', '공감 성당'] }; // 법당·예배당·성당은 문 한가운데까지 걸어가면 저절로 들어간다
 function drawMapM() { const S = 300, k = S / 190, X = (x) => S / 2 + x * k, Z = (z) => S / 2 + z * k, mp = me.root.position;
   let svg = `<svg viewBox="0 0 ${S} ${S}" width="100%" style="max-width:340px;display:block;margin:6px auto;border-radius:18px;background:#3d4a35" role="img" aria-label="기억의 동산 지도"><circle cx="${S / 2}" cy="${S / 2}" r="${48 * k}" fill="#566b48"/>`;
   for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) svg += `<line x1="${S / 2}" y1="${S / 2}" x2="${X(dx * 80)}" y2="${Z(dz * 80)}" stroke="#e6dccb" stroke-width="7" stroke-linecap="round"/>`;
   svg += `<circle cx="${S / 2}" cy="${S / 2}" r="${5.4 * k}" fill="#6fa3b0"/>`;
   for (const [id, [x, z, e, n]] of Object.entries(MAPP)) { if (id === 'pond') continue; const cx = X(x * 1.17), cy = Z(z * 1.17); svg += `<g data-go="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="17" fill="#fffaf0" stroke="#c9a466" stroke-width="3"/><text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="17">${e}</text><text x="${cx}" y="${cy + (z > 0 ? -24 : 34)}" text-anchor="middle" font-size="11" font-weight="700" fill="#f6e7c8">${n}</text></g>`; }
   svg += `<circle cx="${X(mp.x)}" cy="${Z(mp.z)}" r="6" fill="#ffcf6a" stroke="#fff" stroke-width="2"/><text x="${X(mp.x) + 9}" y="${Z(mp.z) - 8}" font-size="10" font-weight="700" fill="#ffcf6a">나</text></svg>`; return svg; }
-function walkToM(id) { const [x, z] = MAPP[id], dest = new THREE.Vector3(x, 0, z), mp = me.root.position.clone(), path = [];
+function walkToM(id) { if (IN_SPACE) { if (id === IN_SPACE) { me.path = []; me.target = SPACES[id].spawn.clone(); $('#s-guide').hidden = true; send(); return; } $('#s-guide').hidden = true; leaveSpace(() => walkToM(id)); return; }
+  const [x, z] = MAPP[id], dest = new THREE.Vector3(x, 0, z), mp = me.root.position.clone(), path = [];
   const onX = Math.abs(mp.z) < 3 && Math.abs(mp.x) > 6, onZ = Math.abs(mp.x) < 3 && Math.abs(mp.z) > 6, same = (onX && Math.abs(z) < 3 && Math.sign(x) === Math.sign(mp.x)) || (onZ && Math.abs(x) < 3 && Math.sign(z) === Math.sign(mp.z));
   if (!same) { if (onX) path.push(new THREE.Vector3(Math.sign(mp.x) * 7, 0, 0)); else if (onZ) path.push(new THREE.Vector3(0, 0, Math.sign(mp.z) * 7)); else if (Math.hypot(mp.x, mp.z) > 7) path.push(new THREE.Vector3(mp.x, 0, mp.z).setLength(6.9));
     path.push(Math.abs(z) < 3 ? new THREE.Vector3(Math.sign(x) * 7, 0, 0) : new THREE.Vector3(0, 0, Math.sign(z || 1) * 7)); }
@@ -912,7 +978,7 @@ function townFrame(dt, t) {
       for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, 1.45 * k1); } }
     else if (!me.sit) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0) me.model.position.y = 0; } }
   if (!me.target && me.path && me.path.length) me.target = me.path.shift();
-  candleWalkFrame(); hallFrame();
+  candleWalkFrame(); hallFrame(); spaceFrame();
   { const off = controls.target.clone().sub(me.root.position); off.y = 0; const Lo = off.length(); if (Lo > 16) { const back = off.setLength(Lo - 16); controls.target.sub(back); camera.position.sub(back); } if (camera.position.y < 0.6) camera.position.y = 0.6; } // 12/14 화면은 자유롭게 옮기되 내 자리에서 16m 안
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
@@ -989,7 +1055,7 @@ renderer.setAnimationLoop(() => {
   controls.update(); if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__mg = { HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort };
+if (QS.get('shot')) window.__mg = { SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort };
 window.__ready = true;
 </script>
 </body>

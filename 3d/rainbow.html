@@ -1239,9 +1239,9 @@ function teleport(to, rotY) { const d = to.clone().sub(me.root.position); d.y = 
 function spaceGo(text, fn) { if (spaceBusy) return; spaceBusy = true; if (me.sit) standUp(); me.lie = false; sfade.textContent = text; sfade.style.opacity = '1';
   setTimeout(() => { fn(); renderer.shadowMap.needsUpdate = true; setTimeout(() => { sfade.style.opacity = '0'; spaceBusy = false; spaceCool = performance.now() + 1500; }, 350); }, 480); }
 function enterSpace(id, then) { const S = SPACES[id]; if (!S || IN_SPACE === id) { if (then) then(); return; }
-  spaceGo(S.name, () => { teleport(S.spawn, S.spawnRot); IN_SPACE = id; curZone = ''; renderChips(); toast(S.hello, 3400); send(); if (then) setTimeout(then, 60); }); }
+  spaceGo(S.name, () => { teleport(S.spawn, S.spawnRot); IN_SPACE = id; curZone = ''; renderChips(); toast(S.hello, 3400); send(); if (then) setTimeout(then, 450); }); } /* 화면이 다 밝아진 뒤(바쁨이 풀린 뒤) 이어서 */
 function leaveSpace(then) { const S = SPACES[IN_SPACE]; if (!S) { if (then) then(); return; }
-  spaceGo('🌈 별빛 동산', () => { teleport(S.out, S.outRot); IN_SPACE = null; curZone = ''; renderChips(); toast(`${S.name} 문 앞으로 나왔어요`, 2400); send(); if (then) setTimeout(then, 60); }); }
+  spaceGo('🌈 별빛 동산', () => { teleport(S.out, S.outRot); IN_SPACE = null; curZone = ''; renderChips(); toast(`${S.name} 문 앞으로 나왔어요`, 2400); send(); if (then) setTimeout(then, 450); }); }
 function spaceFrame(dt, t) {
   if (SKYM) SKYM.position.copy(camera.position);
   moon.target.position.copy(me.root.position); moon.position.copy(me.root.position).add(new THREE.Vector3(-30, 45, 20));
