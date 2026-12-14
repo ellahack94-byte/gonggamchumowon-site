@@ -774,7 +774,7 @@ function goSeat(s) { const fx = s.x - Math.sin(s.rot) * -1.6, fz = s.z - Math.co
 function walk(p, dt, t) {
   let moving = false;
   if (p === me && me.sitAt && !me.sit && p.target && p.root.position.distanceTo(me.sitAt.pos) < 1.1) p.target = null; // 자리 바로 앞이면 앉는다(의자에 막혀 맴돌지 않게)
-  if (p.target) { const via = gardenRoute(p.root.position, doorRoute(p.root.position, p.target)), d = via.clone().sub(p.root.position); d.y = 0; const len = via === p.target ? d.length() : Math.max(0.2, d.length());
+  if (p.target) { const via = roundRoute(p.root.position, gardenRoute(p.root.position, doorRoute(p.root.position, p.target))), d = via.clone().sub(p.root.position); d.y = 0; const len = via === p.target ? d.length() : Math.max(0.2, d.length());
     if (len < 0.12) p.target = null; else { moving = true; const runK = p === me && len > 10 ? 2.6 : 1; if (p.acts && p.acts.walk) p.acts.walk.timeScale = 1.45 * (runK > 1 ? 1.7 : 1); const stepL = Math.min(len, p.speed * runK * dt); p.root.position.addScaledVector(d.normalize(), stepL);
       // 12/14 연못 위를 걷지 않게: 연못 둘레(5.8m)를 따라 돌아간다. 목적지가 연못 안이면 둘레에서 멈춘다
       { const P = p.root.position, R = 5.8, r = Math.hypot(P.x, P.z) || 0.001;
@@ -802,7 +802,7 @@ function petFrame(dt, t) {
   else if (CARE.run) goal = CARE.run.phase === 'out' ? CARE.run.to.clone() : me.root.position.clone().add(side);
   else if (pet.zoomies > 0) { pet.zoomies -= dt; const a = t * 2.4; goal = me.root.position.clone().add(new THREE.Vector3(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2)); }
   if (me.sit && me.sitAt && me.sitAt.petAt && !pet.fetch && !CARE.task && !CARE.run) goal = me.sitAt.petAt.clone();
-  goal = doorRoute(o.root.position, goal).clone();
+  goal = roundRoute(o.root.position, doorRoute(o.root.position, goal)).clone();
   const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length();
   const eating = careFrame(o, dist, dt);
   const patting = pet.patT > 0 || eating; if (pet.patT > 0) pet.patT -= dt;
@@ -1084,7 +1084,9 @@ const benchFb = (g) => { add(new THREE.BoxGeometry(1.5, 0.08, 0.45), M('#b07a4a'
 function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); for (const sd of [-0.45, 0.45]) SEATS_T.push({ pos: new THREE.Vector3(x, 0, z).add(new THREE.Vector3(sd, 0, 0.05).applyAxisAngle(up, rot)), rot, zone }); }
 // --- 남: 몽실 카페 — 12/14 대표님: 막힌 작은 방이 아니라, 땅 위에 바로 선 넓은 유리 카페(밖 정원·하늘이 다 보인다). 문으로 걸어 들어가면 바로 안이다
 const CAFE = { doors: [] };
-const CAFE_B = { x: TOWN.cafe.x, z: TOWN.cafe.z + 7, hw: 9, hd: 6 }; // 건물 안쪽: x ±9, z 77~89 (앞문은 광장 쪽 z=77 가운데)
+const CO = new THREE.Vector3(0, 0, 1000); // 12/14 대표님: 카페는 따로 들어가는 넓은 '몽실 카페 정원'(멀리 떨어진 자리)
+const CAFE_B = { x: CO.x, z: CO.z + 14, hw: 16, hd: 11 }; // 건물 안쪽 가로 32m·세로 22m (앞문은 정원 쪽 가운데)
+const CAFE_DZ = CAFE_B.hd - 6; // 예전(세로 12m) 자리값을 뒤로 민 만큼
 const CAFE_DOOR_OUT = new THREE.Vector3(CAFE_B.x, 0, CAFE_B.z - CAFE_B.hd - 1.6), CAFE_DOOR_IN = new THREE.Vector3(CAFE_B.x, 0, CAFE_B.z - CAFE_B.hd + 1.6);
 const inCafe = (p) => Math.abs(p.x - CAFE_B.x) < CAFE_B.hw && p.z > CAFE_B.z - CAFE_B.hd && p.z < CAFE_B.z + CAFE_B.hd;
 // 안팎을 오갈 때는 꼭 문으로(벽을 뚫거나 벽에 붙어 멈추지 않게)
@@ -1108,11 +1110,11 @@ function cafeTable(x, z, rot, list, zone, opt = {}) { const g = new THREE.Group(
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(26, 14), M('#efe3cf', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 6), roughness: 0.8 })); pad.rotation.x = -Math.PI / 2; pad.position.set(C.x, 0.025, C.z - 1); pad.receiveShadow = true; scene.add(pad);
   // 바닥(나무)·유리벽·유리 지붕·나무 기둥
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(B.hw * 2, B.hd * 2), M('#c89a6a', { map: tex('assets/tex/oak_wood_planks_diff.jpg', 5), roughness: 0.7 })); floor.rotation.x = -Math.PI / 2; floor.position.set(B.x, 0.045, B.z); floor.receiveShadow = true; scene.add(floor);
-  const glassM = new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }), beamM = M('#8a5a36', { roughness: 0.6 }), H = 4.0;
+  const glassM = new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }), beamM = M('#8a5a36', { roughness: 0.6 }), H = 5.2;
   const glass = (x, z, w, h, ry, y = h / 2) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassM); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 2; scene.add(m); return m; };
   const post = (x, z) => add(new THREE.BoxGeometry(0.14, H, 0.14), beamM, x, H / 2, z);
   const zf = B.z - B.hd, zb = B.z + B.hd, xl = B.x - B.hw, xr = B.x + B.hw;
-  glass(B.x - 5.3, zf, 7.4, H, 0); glass(B.x + 5.3, zf, 7.4, H, 0); glass(B.x, zf, 3.2, H - 2.9, 0, 2.9 + (H - 2.9) / 2); // 앞(문 위 유리)
+  const FW = B.hw - 1.6, FX = 1.6 + FW / 2; glass(B.x - FX, zf, FW, H, 0); glass(B.x + FX, zf, FW, H, 0); glass(B.x, zf, 3.2, H - 2.9, 0, 2.9 + (H - 2.9) / 2); // 앞(문 위 유리)
   glass(xl, B.z, B.hd * 2, H, Math.PI / 2); glass(xr, B.z, B.hd * 2, H, Math.PI / 2);
   for (let k = -B.hw; k <= B.hw + 0.01; k += 2.25) { if (Math.abs(k) > 1.4) post(B.x + k, zf); post(B.x + k, zb); }
   for (let k = -B.hd; k <= B.hd + 0.01; k += 2.4) { post(xl, B.z + k); post(xr, B.z + k); }
@@ -1128,16 +1130,16 @@ function cafeTable(x, z, rot, list, zone, opt = {}) { const g = new THREE.Group(
   CAFE.doors = [-1, 1].map((sd) => { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.8), glassM); d.position.set(B.x + sd * 0.78, 1.4, zf + 0.04); d.renderOrder = 2; scene.add(d); const h = add(new THREE.BoxGeometry(0.04, 0.5, 0.05), M('#c9a466', { metalness: 0.5, roughness: 0.3 }), B.x + sd * 0.15, 1.1, zf - 0.02); return { d, h, sd, k: 0 }; });
   add(new THREE.BoxGeometry(2.6, 0.02, 1.3), M('#b5554a'), B.x, 0.05, zf - 0.9).castShadow = false;
   { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#5b3f4a'; x.beginPath(); x.roundRect(6, 6, 500, 116, 30); x.fill(); x.fillStyle = '#fff3e0'; x.font = '700 64px "IBM Plex Sans KR", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('☕ 몽실 카페', 256, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, side: THREE.DoubleSide })); sg.position.set(B.x, H + 0.75, zf - 0.05); sg.rotation.y = Math.PI; scene.add(sg); }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.75), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, side: THREE.DoubleSide })); sg.position.set(B.x, H + 1.1, zf - 0.05); sg.rotation.y = Math.PI; scene.add(sg); }
   // 문 앞 세움 간판: 들어가면 바로 주문
   { const c = document.createElement('canvas'); c.width = 320; c.height = 420; const x = c.getContext('2d'); x.fillStyle = '#2e3a33'; x.fillRect(0, 0, 320, 420); x.strokeStyle = '#c9a466'; x.lineWidth = 10; x.strokeRect(5, 5, 310, 410); x.fillStyle = '#f6e7c8'; x.textAlign = 'center'; x.font = '700 40px "IBM Plex Sans KR", sans-serif'; x.fillText('어서 오세요', 160, 70); x.font = '500 30px "IBM Plex Sans KR", sans-serif'; ['들어오면', '바로 주문해요', '', '☕ 음료', '🐾 아이 간식', '모두 무료'].forEach((l, i) => x.fillText(l, 160, 140 + i * 44));
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.05), new THREE.MeshBasicMaterial({ map: t })); bd.position.set(B.x + 2.4, 0.75, zf - 1.4); bd.rotation.set(-0.12, Math.PI, 0); scene.add(bd); bd.rotation.y = 0; bd.rotation.x = -0.12; }
   // 테라스: 파라솔 아래 탁자(밖)
-  [[-7.2, -3], [-3.8, -4.2], [3.8, -4.2], [7.2, -3], [-6, -7.4], [6, -7.4]].forEach(([tx, tz], i) => { const x = C.x + tx, z = C.z + tz; cafeTable(x, z, 0, SEATS_T, 'cafe', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3'][i % 3] });
-    add(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#ffffff'), x, 1.2, z); add(new THREE.ConeGeometry(1.25, 0.5, 8, 1, true), M(['#f3a9b8', '#9fd0f0', '#f6d36c'][i % 3], { side: THREE.DoubleSide }), x, 2.45, z); });
+  [[-7, -3], [-11, -3], [-15, -3.4], [7, -3], [11, -3], [15, -3.4], [-9, -7.2], [-13, -7.6], [9, -7.2], [13, -7.6], [-17, -7.8], [17, -7.8]].forEach(([tx, tz], i) => { const x = B.x + tx, z = zf + tz; /* 12/14 카페 앞 넓은 테라스(정원 안) */ cafeTable(x, z, 0, SEATS_T, 'cafe', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3'][i % 3] });
+    add(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#ffffff'), x, 1.2, z); add(new THREE.ConeGeometry(1.35, 0.5, 8, 1, true), M(['#f3a9b8', '#9fd0f0', '#f6d36c'][i % 3], { side: THREE.DoubleSide }), x, 2.45, z); });
   for (const sx of [-11.5, 11.5]) for (const sz of [-8, 0, 8]) { add(new THREE.CylinderGeometry(0.4, 0.3, 0.5, 12), M('#c98a5a'), C.x + sx, 0.25, C.z + sz); add(new THREE.SphereGeometry(0.55, 14, 10), M('#7cc46a'), C.x + sx, 0.85, C.z + sz); }
   // 부딪힘: 벽(문 자리만 비움)
-  CAFE_COLL.push({ x: B.x - 5.3, z: zf, hw: 3.7, hd: 0.14 }, { x: B.x + 5.3, z: zf, hw: 3.7, hd: 0.14 }, { x: xl, z: B.z, hw: 0.14, hd: B.hd }, { x: xr, z: B.z, hw: 0.14, hd: B.hd }, { x: B.x, z: zb, hw: B.hw, hd: 0.14 });
+  CAFE_COLL.push({ x: B.x - FX, z: zf, hw: FW / 2, hd: 0.14 }, { x: B.x + FX, z: zf, hw: FW / 2, hd: 0.14 }, { x: xl, z: B.z, hw: 0.14, hd: B.hd }, { x: xr, z: B.z, hw: 0.14, hd: B.hd }, { x: B.x, z: zb, hw: B.hw, hd: 0.14 });
 }
 // --- 동: 나란히 산책 정원 + 운동장
 { const C = TOWN.park;
@@ -1222,7 +1224,7 @@ SPACES.beach = { o: BO, hw: 128, zMax: 53, shore: -40, name: '🌊 파랑 바닷
     let best = c[0], bd = 1e9; for (const q of c) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } } return best; } };
 function spaceAt(P) { for (const [k, S] of Object.entries(SPACES)) if (Math.abs(P.x - S.o.x) < 400 && Math.abs(P.z - S.o.z) < 400) return k; return null; }
 function spaceClamp(P) { const id = spaceAt(P); if (!id) return; const S = SPACES[id]; let x = P.x - S.o.x, z = P.z - S.o.z;
-  x = Math.max(-S.hw, Math.min(S.hw, x)); z = Math.min(S.zMax, z); if (S.walkable) [x, z] = S.walkable(x, z); P.x = S.o.x + x; P.z = S.o.z + z; }
+  x = Math.max(-S.hw, Math.min(S.hw, x)); z = Math.max(S.zMin === undefined ? -1e9 : S.zMin, Math.min(S.zMax, z)); if (S.walkable) [x, z] = S.walkable(x, z); P.x = S.o.x + x; P.z = S.o.z + z; }
 const sfade = (() => { const d = document.createElement('div'); d.id = 'sfade'; d.style.cssText = 'position:fixed;inset:0;z-index:40;background:#fffaf0;opacity:0;pointer-events:none;transition:opacity .45s;display:grid;place-items:center;font:700 30px "IBM Plex Sans KR",sans-serif;color:#3d5a6b'; document.body.appendChild(d); return d; })();
 function teleport(to, rotY) { const d = to.clone().sub(me.root.position); d.y = 0; me.root.position.add(d); camera.position.add(d); controls.target.add(d);
   if (pet.obj) pet.obj.root.position.add(d); for (const f of PACK) f.o.root.position.add(d); if (pet.fetch) pet.fetch = null;
@@ -1239,7 +1241,7 @@ function spaceFrame(dt, t) {
   if (spaceBusy || performance.now() < spaceCool) return;
   const P = me.root.position;
   if (!IN_SPACE) { for (const [id, S] of Object.entries(SPACES)) { const g = S.gate; if (Math.abs(P.x - g.x) < g.hw && Math.abs(P.z - g.z) < g.hd) { enterSpace(id); return; } } }
-  else { const S = SPACES[IN_SPACE]; if (P.z - S.o.z > S.exitZ && Math.abs(P.x - S.o.x) < 3.2) leaveSpace(); }
+  else { const S = SPACES[IN_SPACE], lx = P.x - S.o.x, lz = P.z - S.o.z; if (S.exitAt ? S.exitAt(lx, lz) : (lz > S.exitZ && Math.abs(lx) < 3.2)) leaveSpace(); }
   if (pet.obj && IN_SPACE) spaceClamp(pet.obj.root.position);
 }
 
@@ -1276,6 +1278,89 @@ function goBeachSeat(b) { const go = () => { me.path = []; me.target = new THREE
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.2), new THREE.MeshBasicMaterial({ color: '#bfe8ff', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); glow.position.set(0, 2.1, 0); g.add(glow); SEA.gateGlow = glow; }
 // 문 양옆은 낮은 울타리(문으로만 들어가게)
 for (const sd of [-1, 1]) { for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.12, 0.9, 0.12), M('#f7f3ea'), sd * (3.8 + i * 1.2), 0.45, -71.2); add(new THREE.BoxGeometry(10.2, 0.1, 0.08), M('#f7f3ea'), sd * 8.6, 0.75, -71.2); COLL.push({ x: sd * 8.6, z: -71.2, hw: 5.1, hd: 0.2 }); }
+
+
+/* ---- 12/14 두 번째 따로 들어가는 곳: ☕ 몽실 카페 정원 ----
+   동산 북쪽 카페 자리의 문으로 걸어 들어가면 → 넓은 정원(분수·꽃길·연못·소풍 잔디) 한가운데 큰 유리 카페(가로 32m).
+   정원 입구(뒤쪽 아치)로 걸어 나가면 동산의 카페 문 앞으로 나온다 */
+const CL = (x, z) => new THREE.Vector3(CO.x + x, 0, CO.z + z);
+SPACES.cafe = { o: CO, hw: 70, zMin: -43, zMax: 62, name: '☕ 몽실 카페 정원', hello: '몽실 카페 정원에 왔어요. 앞의 큰 유리문으로 들어가면 바로 주문해요',
+  spawn: CL(0, -31), spawnRot: 0, gate: { x: 0, z: 71.2, hw: 2.4, hd: 1.2 }, out: new THREE.Vector3(0, 0, 66.2), outRot: Math.PI, exitAt: (x, z) => z < -41.2 && Math.abs(x) < 3.2 };
+const CAFE2 = { spray: [], ducks: [], gateGlow: null };
+// 둥근 것(분수·연못)이 가는 길을 막으면 옆으로 돌아간다(가운데서 멈춰 서지 않게)
+const ROUND = [];
+function roundRoute(pos, tgt) { if (!tgt) return tgt; for (const c of ROUND) { const ax = tgt.x - pos.x, az = tgt.z - pos.z, L2 = ax * ax + az * az; if (L2 < 0.01) continue;
+    const k = Math.max(0, Math.min(1, ((c.x - pos.x) * ax + (c.z - pos.z) * az) / L2)), qx = pos.x + ax * k - c.x, qz = pos.z + az * k - c.z; if (Math.hypot(qx, qz) > c.r + 0.45) continue;
+    if (Math.hypot(tgt.x - c.x, tgt.z - c.z) < c.r + 0.5) continue; const L = Math.sqrt(L2); let nx = -az / L, nz = ax / L; if ((pos.x - c.x) * nx + (pos.z - c.z) * nz < 0) { nx = -nx; nz = -nz; }
+    return new THREE.Vector3(c.x + nx * (c.r + 1.4) + ax / L * 0.6, 0, c.z + nz * (c.r + 1.4) + az / L * 0.6); } return tgt; }
+// 동산 쪽: 카페 정원으로 들어가는 문(바닷가 문과 같은 모양, 카페 색)
+{ const gt = SPACES.cafe.gate, g = new THREE.Group(); g.position.set(gt.x, 0, gt.z); scene.add(g); const wM = M('#fff6ea', { roughness: 0.5 }), bM = M('#c98a5a', { roughness: 0.5 });
+  for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.7, 4.6, 0.7), wM, sd * 3.0, 2.3, 0, g); add(new THREE.BoxGeometry(0.9, 0.3, 0.9), bM, sd * 3.0, 4.75, 0, g); COLL.push({ x: gt.x + sd * 3.0, z: gt.z, hw: 0.45, hd: 0.45 });
+    for (let k = 0; k < 7; k++) add(new THREE.SphereGeometry(0.16, 8, 6), M(FLOWER_C[k % 6]), sd * 3.0 + Math.cos(k) * 0.3, 0.4 + k * 0.6, -0.42 + Math.sin(k) * 0.1, g).castShadow = false; }
+  add(new THREE.BoxGeometry(7.2, 0.7, 0.8), wM, 0, 5.2, 0, g);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 40, Math.PI), M('#f3b6c6', { emissive: '#f3b6c6', emissiveIntensity: 0.25 })); arch.position.set(0, 2.2, 0); g.add(arch);
+  const sg = signText2('☕ 몽실 카페 정원 들어가기 · 큰 유리 카페와 꽃 정원'); sg.scale.setScalar(1.05); sg.position.set(0, 5.2, -0.42); sg.rotation.y = Math.PI; g.add(sg); const sb = sg.clone(); sb.position.z = 0.42; sb.rotation.y = 0; g.add(sb);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.2), new THREE.MeshBasicMaterial({ color: '#ffe2b8', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); gl.position.set(0, 2.1, 0); g.add(gl); CAFE2.gateGlow = gl;
+  for (const sd of [-1, 1]) { for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.12, 0.9, 0.12), M('#f7f3ea'), sd * (3.8 + i * 1.2), 0.45, gt.z); add(new THREE.BoxGeometry(10.2, 0.1, 0.08), M('#f7f3ea'), sd * 8.6, 0.75, gt.z); COLL.push({ x: sd * 8.6, z: gt.z, hw: 5.1, hd: 0.2 }); } }
+// 카페 정원 땅·길·광장
+{ const O = CO;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 260), M('#9fd47a', { map: tex('assets/leafy_grass_diff.jpg', 70), roughness: 0.95 })); grass.rotation.x = -Math.PI / 2; grass.position.set(O.x, 0, O.z + 10); grass.receiveShadow = true; scene.add(grass); SPACE_GROUNDS.push(grass);
+  const stoneM = M('#efe3cf', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 8), roughness: 0.8 });
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(50, 18), stoneM); plaza.rotation.x = -Math.PI / 2; plaza.position.set(O.x, 0.03, O.z - 6); plaza.receiveShadow = true; scene.add(plaza);
+  const pathM = M('#eadcc4', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 3), roughness: 0.85 });
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 30), pathM); path.rotation.x = -Math.PI / 2; path.position.set(O.x, 0.028, O.z - 29); path.receiveShadow = true; scene.add(path);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 5.0, 48), pathM); ring.rotation.x = -Math.PI / 2; ring.position.set(O.x, 0.031, O.z - 22); ring.receiveShadow = true; scene.add(ring);
+  // 분수(가운데 길에. 둘레 길로 돌아간다)
+  { const f = new THREE.Group(); f.position.set(O.x, 0, O.z - 22); scene.add(f); const sM = M('#f4efe6', { roughness: 0.6 });
+    add(new THREE.CylinderGeometry(2.8, 2.9, 0.55, 40), sM, 0, 0.27, 0, f); add(new THREE.CylinderGeometry(2.5, 2.5, 0.05, 40), M('#8fd3f0', { roughness: 0.1, metalness: 0.2 }), 0, 0.5, 0, f).castShadow = false;
+    add(new THREE.CylinderGeometry(0.28, 0.4, 1.5, 16), sM, 0, 1.0, 0, f); add(new THREE.CylinderGeometry(1.1, 0.5, 0.3, 28), sM, 0, 1.8, 0, f); add(new THREE.CylinderGeometry(1.0, 1.0, 0.03, 28), M('#a6e1f7', { roughness: 0.1 }), 0, 1.95, 0, f).castShadow = false;
+    add(new THREE.CylinderGeometry(0.14, 0.2, 0.7, 12), sM, 0, 2.3, 0, f);
+    for (let i = 0; i < 26; i++) { const d = add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: '#e6f8ff', transparent: true, opacity: 0.8, roughness: 0.1 }), 0, 2.7, 0, f); d.castShadow = false; CAFE2.spray.push({ m: d, ph: i / 26 }); }
+    COLL.push({ x: O.x, z: O.z - 22, r: 2.95 }); ROUND.push({ x: O.x, z: O.z - 22, r: 2.95 }); }
+  // 꽃길: 길 양옆 꽃밭과 가로등
+  { const pos = []; for (const sd of [-1, 1]) for (let z = -41; z <= -27; z += 0.45) for (let k = 0; k < 3; k++) pos.push([sd * (2.8 + k * 0.42 + Math.sin(z * 3 + k) * 0.08), z + (k % 2) * 0.2, k]);
+    for (const sd of [-1, 1]) for (let z = -16.5; z <= 2; z += 0.5) for (let k = 0; k < 2; k++) pos.push([sd * (25.4 + k * 0.45), z, k + 1]);
+    const geo = new THREE.SphereGeometry(0.13, 8, 6), cols = FLOWER_C.map((c) => new THREE.Color(c)), im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), pos.length), m4 = new THREE.Matrix4();
+    pos.forEach(([x, z, k], i) => { m4.makeTranslation(O.x + x, 0.2 + (i % 3) * 0.06, O.z + z); im.setMatrixAt(i, m4); im.setColorAt(i, cols[(i * 7 + k) % cols.length]); }); scene.add(im);
+    const leaf = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 8, 6), M('#6fb85a'), pos.length); pos.forEach(([x, z], i) => { m4.makeScale(1, 0.55, 1).setPosition(O.x + x, 0.09, O.z + z); leaf.setMatrixAt(i, m4); }); scene.add(leaf);
+    for (const sd of [-1, 1]) for (const z of [-39, -33, -27, -15, -9, -3]) { const x = O.x + sd * (z > -20 ? 23.5 : 4.4); add(new THREE.CylinderGeometry(0.06, 0.08, 3.0, 8), M('#3f4a45', { metalness: 0.4 }), x, 1.5, O.z + z); add(new THREE.SphereGeometry(0.22, 12, 10), M('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 0.9 }), x, 3.1, O.z + z); glow(x, 3.1, O.z + z, 1.3, '#ffe2a8'); COLL.push({ x, z: O.z + z, r: 0.15 }); } }
+  // 광장 가장자리 낮은 산울타리(카페 앞 테라스를 감싼다, 앞쪽 가운데·양옆은 열림)
+  { const hM = M('#5fa64e', { roughness: 0.95 }); for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.9, 0.9, 16), hM, O.x + sd * 26.4, 0.45, O.z - 7); COLL.push({ x: O.x + sd * 26.4, z: O.z - 7, hw: 0.45, hd: 8 });
+    add(new THREE.BoxGeometry(18, 0.9, 0.9), hM, O.x + sd * 15.6, 0.45, O.z - 15.4); COLL.push({ x: O.x + sd * 15.6, z: O.z - 15.4, hw: 9, hd: 0.45 }); } }
+  // 왼쪽: 오리 연못과 벤치
+  { const P0 = CL(-46, 6); const pond = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshStandardMaterial({ color: '#7fcfe6', roughness: 0.08, metalness: 0.2 })); pond.rotation.x = -Math.PI / 2; pond.position.set(P0.x, 0.04, P0.z); scene.add(pond);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(9, 9.9, 48), M('#d9cdb8')); rim.rotation.x = -Math.PI / 2; rim.position.set(P0.x, 0.05, P0.z); scene.add(rim); COLL.push({ x: P0.x, z: P0.z, r: 9.4 }); ROUND.push({ x: P0.x, z: P0.z, r: 9.4 });
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; add(new THREE.CircleGeometry(0.9, 16), M('#5fae63', { side: THREE.DoubleSide }), P0.x + Math.cos(a) * 6.5, 0.07, P0.z + Math.sin(a) * 6.5).rotation.x = -Math.PI / 2; }
+    for (let i = 0; i < 4; i++) { const d = new THREE.Group(); scene.add(d); const body = add(new THREE.SphereGeometry(0.32, 14, 10), M(i ? '#ffffff' : '#f6d36c'), 0, 0.2, 0, d); body.scale.set(1.3, 0.8, 1); add(new THREE.SphereGeometry(0.18, 12, 10), M(i ? '#ffffff' : '#f6d36c'), 0.32, 0.45, 0, d); add(new THREE.ConeGeometry(0.06, 0.16, 8), M('#ff9f40'), 0.5, 0.44, 0, d).rotation.z = -Math.PI / 2; CAFE2.ducks.push({ g: d, r: 3 + i * 1.3, ph: i * 1.7, c: P0 }); }
+    for (const [bx, bz, br] of [[-46, 18.5, Math.PI], [-34, 6, -Math.PI / 2], [-46, -6.5, 0]]) bench(O.x + bx, O.z + bz, br, 'cafe'); }
+  // 오른쪽: 소풍 잔디(돗자리·바구니·벤치)
+  { const chk = canvasTex(128, 128, (x, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#ffffff' : '#f39aa8'; x.fillRect(i * 16, j * 16, 16, 16); } });
+    for (const [px, pz, r] of [[40, -2, 0.3], [48, 10, -0.2], [36, 14, 0.1]]) { const mat = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.4), new THREE.MeshStandardMaterial({ map: chk, roughness: 1 })); mat.rotation.set(-Math.PI / 2, 0, r); mat.position.set(O.x + px, 0.05, O.z + pz); mat.receiveShadow = true; scene.add(mat);
+      const bk = add(new THREE.CylinderGeometry(0.3, 0.25, 0.32, 14), M('#c98a5a'), O.x + px + 0.9, 0.2, O.z + pz - 0.5); add(new THREE.TorusGeometry(0.24, 0.025, 6, 16, Math.PI), M('#8a5a36'), O.x + px + 0.9, 0.36, O.z + pz - 0.5); }
+    for (const [bx, bz, br] of [[34, -8, Math.PI / 2], [56, 2, -Math.PI / 2], [44, 22, Math.PI]]) bench(O.x + bx, O.z + bz, br, 'cafe'); }
+  // 분수 둘레 벤치(분수를 바라본다)
+  for (const sd of [-1, 1]) bench(O.x + sd * 7.2, O.z - 22, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 'cafe');
+  // 나무: 정원 둘레와 길가(부딪힘 있음)
+  { const T = []; for (let x = -64; x <= 64; x += 9) T.push([x, 56 + (Math.abs(x) % 4)]); for (let z = -36; z <= 50; z += 9) { T.push([-66, z]); T.push([66, z]); }
+    for (const z of [-36, -24]) for (const sd of [-1, 1]) T.push([sd * 14, z]); for (const sd of [-1, 1]) for (const z of [30, 40]) T.push([sd * 24, z]); T.push([-30, 30], [30, 34], [-58, -24], [58, -24], [-20, -36], [20, -36]);
+    T.forEach(([x, z], i) => { placeModel('sapling', O.x + x, O.z + z, i, 4.2 + (i % 4) * 0.7, (gg) => { add(new THREE.CylinderGeometry(0.12, 0.18, 1.6, 8), M('#6b4a32'), 0, 0.8, 0, gg); add(new THREE.SphereGeometry(1.0, 14, 10), M('#7cc46a'), 0, 2.0, 0, gg); }); COLL.push({ x: O.x + x, z: O.z + z, r: 0.5 }); }); }
+  // 먼 언덕(수평선)
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 160 + (i % 3) * 25; const h = add(new THREE.SphereGeometry(40 + (i % 4) * 10, 20, 12), M(i % 2 ? '#8cc96a' : '#7dbb63', { roughness: 1 }), O.x + Math.cos(a) * r, -18, O.z + 10 + Math.sin(a) * r); h.scale.y = 0.55; h.castShadow = false; }
+  // 나가는 문(뒤쪽 아치) + 낮은 울타리
+  { const g = new THREE.Group(); g.position.set(O.x, 0, O.z - 42.4); scene.add(g); const wM = M('#fff6ea');
+    for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.5, 3.6, 0.5), wM, sd * 2.8, 1.8, 0, g); COLL.push({ x: O.x + sd * 2.8, z: O.z - 42.4, hw: 0.3, hd: 0.3 }); }
+    const ar = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.14, 8, 40, Math.PI), M('#f3b6c6')); ar.position.set(0, 3.5, 0); g.add(ar);
+    const sg = signText2('🌈 별빛 동산으로 나가기'); sg.position.set(0, 4.3, 0.3); g.add(sg);
+    for (const sd of [-1, 1]) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), M('#f7f3ea'), 56), m4 = new THREE.Matrix4(); for (let i = 0; i < 56; i++) { m4.makeTranslation(O.x + sd * (3.6 + i * 1.2), 0.4, O.z - 42.4); im.setMatrixAt(i, m4); } scene.add(im); add(new THREE.BoxGeometry(67, 0.08, 0.08), M('#f7f3ea'), O.x + sd * 36.6, 0.7, O.z - 42.4); } }
+  // 들어온 자리 안내판
+  { const sg = signText2('☕ 몽실 카페 · 큰 유리문으로 들어가면 바로 주문해요'); sg.position.set(O.x, 2.6, O.z - 27); sg.rotation.y = Math.PI; scene.add(sg); }
+}
+function cafeFrame(dt, t) {
+  if (CAFE2.gateGlow) CAFE2.gateGlow.material.opacity = 0.22 + Math.sin(t * 2) * 0.12;
+  if (IN_SPACE !== 'cafe') return;
+  for (const s of CAFE2.spray) { const k = (t * 0.6 + s.ph) % 1, a = s.ph * Math.PI * 2; s.m.position.set(Math.cos(a) * k * 1.0, 2.7 + k * 0.6 - k * k * 2.6, Math.sin(a) * k * 1.0); }
+  for (const d of CAFE2.ducks) { const a = t * 0.18 + d.ph; d.g.position.set(d.c.x + Math.cos(a) * d.r, 0.02 + Math.sin(t * 2 + d.ph) * 0.02, d.c.z + Math.sin(a) * d.r); d.g.rotation.y = -a; }
+}
 
 // --- 넓은 바닷가(가로 256m, 모래 90m, 수평선까지 바다)
 const SEA2 = { mesh: null, base: null, tex: null, foam: [], wind: [] };
@@ -1519,7 +1604,6 @@ tmLoad('sapling').then((m) => { if (!m) return; for (const [k, C] of Object.entr
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, rr = 14.5 + (i % 3) * 0.9, dx = Math.cos(a) * rr, dz = Math.sin(a) * rr;
     if (dx * inward.x + dz * inward.y > rr * 0.86) continue; // 입구
     if (k === 'beach' && dz < -4) continue; // 바다 쪽
-    if (k === 'cafe' && dz > -2 && Math.abs(dx) < 12.5) continue; // 유리 카페 자리
     const o = m.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), h = 3.4 + ((i * 7) % 5) * 0.45, sc = h / (b.max.y - b.min.y); o.scale.setScalar(sc); o.position.set(C.x + dx, -b.min.y * sc, C.z + dz); o.rotation.y = i; o.traverse((c) => { if (c.isMesh) c.castShadow = true; }); scene.add(o); } } renderer.shadowMap.needsUpdate = true; });
 // 운동장 안 꽃밭
 for (const [fx, fz] of [[4, 4], [-4, -4], [4.5, -3.5]]) for (let k = 0; k < 18; k++) { const a = k * 2.4, r = 0.3 + Math.sqrt(k) * 0.3; add(new THREE.SphereGeometry(0.1, 8, 6), M(FLOWER_C[k % 6]), TOWN.park.x + fx + Math.cos(a) * r, 0.22, TOWN.park.z + fz + Math.sin(a) * r).castShadow = false; }
@@ -1536,7 +1620,7 @@ const CHIPS = {
   arbor: [['plant', '🌱 우리 아이 나무 심기'], ['lie', '😌 누워 쉬기'], ['waterTree', '💧 나무에 물 주기'], ['notes', '📝 나무에 메모'], ['sit', '🪑 벤치에 앉기']],
   beach: [['enterBeach', '🌊 넓은 바닷가로 들어가기'], ['leave', '🏡 동산으로 나가기'], ['sit', '⛱️ 파라솔 아래 앉기'], ['lie', '😌 누워 쉬기'], ['ball', '🎾 공 던지기'], ['run', '🐕 모래밭 뛰기']],
 };
-function renderChips() { const el = $('#chips'); if (!curZone) { el.hidden = true; return; } el.hidden = false; el.innerHTML = CHIPS[curZone].filter(([k]) => (k === 'leave' ? !!IN_SPACE : k === 'enterBeach' ? !IN_SPACE : true)).map(([k, n]) => `<button data-z="${k}">${n}</button>`).join('') + (me.sit ? '<button data-z="stand">🧍 일어나기</button>' : ''); }
+function renderChips() { const el = $('#chips'); if (!curZone) { el.hidden = true; return; } el.hidden = false; el.innerHTML = CHIPS[curZone].filter(([k, , w]) => (k === 'leave' || w === 'in' ? !!IN_SPACE : k === 'enterBeach' || w === 'out' ? !IN_SPACE : true)).map(([k, n]) => `<button data-z="${k}">${n}</button>`).join('') + (me.sit ? '<button data-z="stand">🧍 일어나기</button>' : ''); }
 // 앉기: 가까운 빈 자리로 걸어가 앉는다(다리를 굽혀 내려앉는 자세)
 function sitNearest() { const mp = me.root.position; let best = null, bd = 1e9; for (const s of SEATS_T) { if (s.zone !== curZone) continue; const d = s.pos.distanceTo(mp); if (d < bd) { bd = d; best = s; } } if (!best) return;
   me.sitAt = best; me.target = best.pos.clone().add(new THREE.Vector3(Math.sin(best.rot), 0, Math.cos(best.rot)).multiplyScalar(0.9)); me.sit = false; toast('자리로 가는 중이에요'); } /* 자리 앞까지 걸어가서 돌아 앉는다 */
@@ -1595,6 +1679,7 @@ $('#menu-list').addEventListener('click', (e) => { const b = e.target.closest('[
 $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z;
   if (k === 'leave') { leaveSpace(); return; }
   if (k === 'enterBeach') { enterSpace('beach'); return; }
+  if (k === 'enterCafe') { enterSpace('cafe'); return; }
   if (k === 'lie') { if (me.sit) standUp(); me.lie = !me.lie; toast(me.lie ? '잔디에 누워 하늘을 봐요. 다시 누르면 일어나요' : '일어났어요'); return; }
   if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'menu') { $('#s-menu').hidden = false; } else if (k === 'treat' || k === 'water') petBowl(k);
   else if (k === 'ball') { if (me.sit) standUp(); throwBall(); } else if (k === 'run') { if (pet.obj) { pet.zoomies = 4; say('신난다!', 1800); } else toast('함께 걷는 아이가 없어요'); }
@@ -1663,7 +1748,7 @@ ROOM.local = (x, z, y = 0) => new THREE.Vector3(ROOM.c.x + x, y, ROOM.c.z + z); 
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const MENU_D = [['latte', '포근 라테', '#d9b48a', '☕'], ['americano', '아메리카노', '#3b2a1e', '☕'], ['cocoa', '달콤 코코아', '#6b3e26', '🍫'], ['yuja', '유자차', '#f2c14e', '🍋'], ['strawberry', '딸기 라테', '#f4a7b9', '🍓']];
 const MENU_T = [['biscuit', '강아지 비스킷', '#c98a5a', '🦴'], ['pupcup', '퍼푸치노', '#fff6e8', '🥛'], ['churu', '고양이 츄르', '#f0c070', '🐟']];
-{ const R = ROOM, CZ = 4.3, wood = M('#e8c9a0', { map: tex('assets/tex/oak_wood_planks_diff.jpg', 1), roughness: 0.6 }), dark = M('#6b4a32', { roughness: 0.6 });
+{ const R = ROOM, CZ = 4.3 + CAFE_DZ, wood = M('#e8c9a0', { map: tex('assets/tex/oak_wood_planks_diff.jpg', 1), roughness: 0.6 }), dark = M('#6b4a32', { roughness: 0.6 });
   // 계산대 둘: 왼쪽 '주문하는 곳', 오른쪽 '받는 곳' (가운데는 직원이 드나드는 틈)
   const counterM = M('#f2e2cc', { roughness: 0.6 }), topM = M('#8a5a36', { roughness: 0.5 });
   for (const [cx, w, txt, col] of [[-3.7, 5.6, '주문하는 곳', '#7a4a2e'], [3.2, 4.6, '받는 곳', '#2f7d4f']]) { const p = R.local(cx, CZ);
@@ -1677,21 +1762,21 @@ const MENU_T = [['biscuit', '강아지 비스킷', '#c98a5a', '🦴'], ['pupcup'
   // 뒷벽 메뉴판(크게)
   { const b = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(920, 300, (c, w, h) => { c.fillStyle = '#2e3a33'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a466'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#f6e7c8'; c.font = '700 48px "IBM Plex Sans KR", sans-serif'; c.textAlign = 'center'; c.fillText('몽실 카페 메뉴 · 모두 무료', w / 2, 62); c.font = '500 34px "IBM Plex Sans KR", sans-serif'; c.textAlign = 'left';
       MENU_D.forEach((m, i) => c.fillText(m[3] + ' ' + m[1], 50, 118 + i * 36)); MENU_T.forEach((m, i) => c.fillText(m[3] + ' ' + m[1], 520, 118 + i * 36)); }) }));
-    const p = R.local(0, 5.85); b.position.set(p.x, 3.05, p.z); b.rotation.y = Math.PI; scene.add(b); }
+    const p = R.local(0, 5.85 + CAFE_DZ); b.position.set(p.x, 3.05, p.z); b.scale.setScalar(1.35); b.rotation.y = Math.PI; scene.add(b); }
   // 가운데 탁자 8개(2인), 양옆 창가 바 자리(밖을 보며 앉는다)
-  for (const x of [-5.4, -2.6, 2.6, 5.4]) for (const z of [-2.8, 0.8]) { const p = R.local(x, z); cafeTable(p.x, p.z, 0, CAFE_SEATS, 'cafeIn', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3', '#c9e7c0'][(x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)] });
+  for (const x of [-12, -8.4, -4.8, 4.8, 8.4, 12]) for (const z of [-7.6, -4.2, -0.8, 2.6]) { const p = R.local(x, z); /* 12/14 넓어진 카페: 탁자 24개(48자리) */ cafeTable(p.x, p.z, 0, CAFE_SEATS, 'cafeIn', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3', '#c9e7c0'][(x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)] });
     const L = R.local(x, z); add(new THREE.CylinderGeometry(0.008, 0.008, 1.6, 4), M('#333'), L.x, 3.2, L.z); const sh = add(new THREE.ConeGeometry(0.3, 0.28, 20, 1, true), M('#f3e3c2', { side: THREE.DoubleSide, emissive: '#ffd9a0', emissiveIntensity: 0.5 }), L.x, 2.32, L.z); sh.castShadow = false; glow(L.x, 2.18, L.z, 1.1, '#ffd9a0'); }
-  for (const sd of [-1, 1]) { const bx = R.c.x + sd * 8.45; add(new THREE.BoxGeometry(0.55, 0.06, 7.6), wood, bx, 1.05, R.c.z - 0.6); add(new THREE.BoxGeometry(0.1, 1.0, 7.6), dark, bx + sd * 0.2, 0.5, R.c.z - 0.6); CAFE_COLL.push({ x: bx, z: R.c.z - 0.6, hw: 0.3, hd: 3.8 });
-    for (const z of [-3.6, -1.6, 0.4, 2.4]) { const sp = R.local(sd * 7.75, z), st = new THREE.Group(); st.position.copy(sp); scene.add(st);
+  for (const sd of [-1, 1]) { const bx = R.c.x + sd * (CAFE_B.hw - 0.55), BL0 = CAFE_B.hd * 2 - 5; add(new THREE.BoxGeometry(0.55, 0.06, BL0), wood, bx, 1.05, R.c.z - 1); add(new THREE.BoxGeometry(0.1, 1.0, BL0), dark, bx + sd * 0.2, 0.5, R.c.z - 1); CAFE_COLL.push({ x: bx, z: R.c.z - 1, hw: 0.3, hd: BL0 / 2 });
+    for (const z of [-9, -7, -5, -3, -1, 1, 3, 5, 7]) { const sp = R.local(sd * (CAFE_B.hw - 1.25), z), st = new THREE.Group(); st.position.copy(sp); scene.add(st);
       add(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 16), M('#f3b6c6'), 0, 0.72, 0, st); add(new THREE.CylinderGeometry(0.03, 0.04, 0.7, 8), dark, 0, 0.36, 0, st); add(new THREE.TorusGeometry(0.15, 0.015, 6, 16), dark, 0, 0.28, 0, st).rotation.x = Math.PI / 2;
       const rot = sd > 0 ? Math.PI / 2 : -Math.PI / 2, fwd = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
       CAFE_SEATS.push({ pos: sp.clone(), rot, zone: 'cafeIn', h: 0.72, bar: true, table: sp.clone().addScaledVector(fwd, 0.62).setY(1.09), petAt: sp.clone().addScaledVector(fwd, -0.8).add(new THREE.Vector3(0, 0, 0.35)), used: false }); } }
   // 화분·러그·조명
-  for (const [x, z] of [[-8.3, 5.3], [8.3, 5.3], [-8.3, -5.3], [8.3, -5.3], [-1.6, -5.3], [1.6, -5.3]]) { const p = R.local(x, z); add(new THREE.CylinderGeometry(0.32, 0.25, 0.55, 14), M('#c98a5a'), p.x, 0.28, p.z); add(new THREE.SphereGeometry(0.55, 14, 10), M('#7cc46a'), p.x, 1.0, p.z); CAFE_COLL.push({ x: p.x, z: p.z, r: 0.4 }); }
-  { const p = R.local(0, -1); const rug = add(new THREE.BoxGeometry(2.2, 0.01, 8.4), M('#d9b8c4', { roughness: 1 }), p.x, 0.055, p.z); rug.castShadow = false; }
-  { const pl = new THREE.PointLight('#ffe2b8', 16, 16, 1.6); pl.position.copy(R.local(0, 0, 3.3)); scene.add(pl); }
+  { const W = CAFE_B.hw - 0.9, D = CAFE_B.hd - 0.8; for (const [x, z] of [[-W, D], [W, D], [-W, -D], [W, -D], [-2.2, -D], [2.2, -D]]) { const p = R.local(x, z); add(new THREE.CylinderGeometry(0.32, 0.25, 0.55, 14), M('#c98a5a'), p.x, 0.28, p.z); add(new THREE.SphereGeometry(0.55, 14, 10), M('#7cc46a'), p.x, 1.0, p.z); CAFE_COLL.push({ x: p.x, z: p.z, r: 0.4 }); } }
+  { const p = R.local(0, -2); const rug = add(new THREE.BoxGeometry(2.4, 0.01, 17), M('#d9b8c4', { roughness: 1 }), p.x, 0.055, p.z); rug.castShadow = false; }
+  for (const lx of [-9, 0, 9]) { const pl = new THREE.PointLight('#ffe2b8', 18, 20, 1.6); pl.position.copy(R.local(lx, -1, 4.2)); scene.add(pl); }
   // 직원 둘
-  for (const [x, look, nm] of [[-3.7, 'girl', '주문 받는 직원'], [3.2, 'youngman', '음료 내주는 직원']]) { const st = person(); skin(st, look); st.root.position.copy(R.local(x, 5.15)); st.root.rotation.y = Math.PI; st.home = st.root.position.clone(); st.speed = 1.8; st.path = [];
+  for (const [x, look, nm] of [[-3.7, 'girl', '주문 받는 직원'], [3.2, 'youngman', '음료 내주는 직원']]) { const st = person(); skin(st, look); st.root.position.copy(R.local(x, 5.15 + CAFE_DZ)); st.root.rotation.y = Math.PI; st.home = st.root.position.clone(); st.speed = 1.8; st.path = [];
     const apron = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.02), M('#5b8f6a')); apron.position.set(0, 1.0, 0.13); st.root.add(apron);
     const tag = petLabel(nm); tag.position.y = 2.05; st.root.add(tag); R.staff.push(st); }
   R.ready = true;
@@ -1720,17 +1805,17 @@ function leaveSeat() { if (ORD.seat) ORD.seat.used = false; ORD.seat = null; if 
 function clearOrder() { for (const o of [ORD.cup, ORD.plate, ORD.tray]) if (o) o.removeFromParent(); const st = ROOM.staff[1]; if (st) { st.path = []; st.target = st.home.clone(); } Object.assign(ORD, { stage: 'none', d: null, t: null, cup: null, plate: null, tray: null }); pet.fetch = null; }
 function placeOrder() { if (!ORD.d && !ORD.t) { toast('음료나 아이 간식을 하나 골라 주세요'); return; }
   for (const o of [ORD.cup, ORD.plate]) if (o) o.removeFromParent(); ORD.cup = ORD.plate = null;
-  ORD.stage = 'making'; ORD.readyAt = performance.now() + 8000; staffSay(0, '주문 받았어요! 자리로 가져다드릴게요'); const st = ROOM.staff[1]; if (st) st.target = ROOM.local(4.3, 5.1);
+  ORD.stage = 'making'; ORD.readyAt = performance.now() + 8000; staffSay(0, '주문 받았어요! 자리로 가져다드릴게요'); const st = ROOM.staff[1]; if (st) st.target = ROOM.local(4.3, 5.1 + CAFE_DZ);
   cafeMode = 'act'; if (!ORD.seat) goSitInside(); renderCafe(); toast('주문했어요. 앉아서 기다리면 직원이 가져다드려요', 3000); }
 function orderReady() { readyChime(); if (navigator.vibrate) try { navigator.vibrate(80); } catch (e) {} ORD.stage = 'serving';
   const D = MENU_D.find((x) => x[0] === ORD.d), T = MENU_T.find((x) => x[0] === ORD.t), st = ROOM.staff[1];
   ORD.tray = new THREE.Group(); add(new THREE.BoxGeometry(0.5, 0.02, 0.34), M('#8a5a36'), 0, 0, 0, ORD.tray);
   if (D) { ORD.cup = makeCup(D[2]); ORD.cup.position.set(-0.1, 0.01, 0); ORD.tray.add(ORD.cup); } if (T) { ORD.plate = makePlate(T[2]); ORD.plate.position.set(0.12, 0.01, 0); ORD.tray.add(ORD.plate); }
   ORD.tray.position.set(0, 1.05, 0.32); st.root.add(ORD.tray); staffSay(1, '주문하신 메뉴 가져갈게요!');
-  st.path = [ROOM.local(0, 5.1), ROOM.local(0, 3.2)]; st.serveTo = true; st.target = st.path.shift(); renderCafe(); }
+  st.path = [ROOM.local(0, 5.1 + CAFE_DZ), ROOM.local(0, 3.2 + CAFE_DZ)]; st.serveTo = true; st.target = st.path.shift(); renderCafe(); }
 function serveArrive() { const st = ROOM.staff[1], s = ORD.seat; if (!s) return;
   if (ORD.cup) putDown(ORD.cup, s.table); if (ORD.plate) { const at = s.petAt.clone().setY(0.02); putDown(ORD.plate, at); pet.fetch = at.clone(); pet.eatT = 4; }
-  if (ORD.tray) { ORD.tray.removeFromParent(); ORD.tray = null; } st.serveTo = false; st.path = [ROOM.local(0, 3.2), ROOM.local(0, 5.1)]; st.target = st.path.shift(); st.goHome = true;
+  if (ORD.tray) { ORD.tray.removeFromParent(); ORD.tray = null; } st.serveTo = false; st.path = [ROOM.local(0, 3.2 + CAFE_DZ), ROOM.local(0, 5.1 + CAFE_DZ)]; st.target = st.path.shift(); st.goHome = true;
   ORD.stage = 'served'; staffSay(1, '맛있게 드세요!'); const D = MENU_D.find((x) => x[0] === ORD.d), T = MENU_T.find((x) => x[0] === ORD.t);
   toast(`${[D && D[1], T && T[1]].filter(Boolean).join('와 ')} 나왔어요. 천천히 쉬어 가세요`, 3200); earn('cafe', 1, 2); renderCafe(); }
 function sip() { if (!ORD.cup || !ORD.seat) return; holdIn(ORD.cup, 'R_Hand', 0.06); setTimeout(() => { if (ORD.seat && ORD.cup) putDown(ORD.cup, ORD.seat.table); }, 1800);
@@ -1769,8 +1854,8 @@ cafeUI.addEventListener('click', (e) => { const b = e.target.closest('[data-cf]'
 // 들어오고 나가기는 걸어서(문을 지나면 저절로)
 function onEnterCafe() { INSIDE = 'cafe'; cafeMode = ORD.stage === 'none' ? 'menu' : 'act'; renderChips(); renderCafe(); staffSay(0, '어서 오세요! 몽실 카페예요'); }
 function onLeaveCafe() { INSIDE = null; if (ORD.seat) ORD.seat.used = false; ORD.seat = null; clearOrder(); renderCafe(); renderChips(); toast('카페에서 나왔어요. 밖 테라스에도 앉을 수 있어요', 2800); }
-function goEnterCafe() { me.path = []; me.target = ROOM.local(0, -3.6); me.onArrive = null; toast('카페로 들어가요'); }
-CHIPS.cafe = [['enter', '☕ 카페 들어가기'], ['sit', '⛱️ 테라스에 앉기'], ['treat', '🍪 아이 간식']];
+function goEnterCafe() { me.path = []; me.target = ROOM.local(0, -(CAFE_B.hd - 2.4)); me.onArrive = null; toast('카페로 들어가요'); }
+CHIPS.cafe = [['enterCafe', '☕ 몽실 카페 정원으로 들어가기', 'out'], ['enter', '☕ 카페 안으로 들어가기', 'in'], ['leave', '🏡 동산으로 나가기'], ['sit', '⛱️ 테라스에 앉기', 'in'], ['treat', '🍪 아이 간식', 'in']];
 const _renderChips0 = renderChips;
 renderChips = function () { const el = $('#chips'); if (INSIDE === 'cafe') { el.hidden = true; return; } _renderChips0(); };
 $('#chips').addEventListener('click', (e) => { const z = e.target.closest('[data-z="enter"]'); if (z) goEnterCafe(); });
@@ -1806,7 +1891,7 @@ function petSitPose(o, k) { const obj = o.root.children[0]; if (!obj) return; if
    뛰어!: 멀리 뛰어갔다가 돌아옴 / 아이 안기·내려놓기 / 등에 타기·내리기(큰 아이) */
 const CARE = { task: null, run: null, carry: false, ride: false, poop: null, bag: null, treatAt: 0, walked: 0, lastPos: null };
 const BINS = [new THREE.Vector3(TOWN.park.x - 10.5, 0, TOWN.park.z - 9), new THREE.Vector3(TOWN.park.x + 10.5, 0, TOWN.park.z + 9), new THREE.Vector3(3.2, 0, 10.5), new THREE.Vector3(-3.2, 0, -10.5), new THREE.Vector3(TOWN.beach.x + 5, 0, TOWN.beach.z + 15), new THREE.Vector3(TOWN.arbor.x + 12, 0, TOWN.arbor.z + 2), new THREE.Vector3(TOWN.cafe.x + 10, 0, TOWN.cafe.z - 10)];
-BINS.push(BL(7, 41), BL(-7, -33), BL(64, -33), BL(-64, -33)); // 12/14 넓은 바닷가 안 휴지통
+BINS.push(BL(7, 41), BL(-7, -33), BL(64, -33), BL(-64, -33), CL(6.5, -36), CL(-28, -10), CL(28, -10), CL(-46, -9)); // 12/14 넓은 바닷가 안 휴지통
 for (const b of BINS) { const g = new THREE.Group(); g.position.copy(b); scene.add(g); add(new THREE.CylinderGeometry(0.28, 0.24, 0.8, 16), M('#6fa58a', { roughness: 0.5 }), 0, 0.4, 0, g); add(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 16), M('#4f7f68'), 0, 0.82, 0, g); const lb = petLabel('🗑️ 휴지통'); lb.position.y = 1.25; lb.scale.set(0.8, 0.2, 1); g.add(lb); COLL.push({ x: b.x, z: b.z, r: 0.3 }); }
 function careBlocked() { if (CARE.carry || CARE.ride) { toast('아이를 먼저 내려놓아 주세요'); return true; } if (CARE.task || CARE.run) { toast('아이가 하던 일을 마칠 때까지 잠깐만 기다려 주세요'); return true; } return false; }
 function needPet() { if (!pet.obj) { toast('함께 걷는 아이가 없어요. 아래 "우리 아이"에서 골라 주세요'); return false; } return true; }
@@ -2037,7 +2122,7 @@ renderer.setAnimationLoop(() => {
   for (const o of LIVE.others.values()) walk(o, dt, t);
   const before = me.root.position.clone(); walk(me, dt, t); const moved = me.root.position.clone().sub(before);
   camera.position.add(moved); controls.target.add(moved);
-  petFrame(dt, t); packFrame(dt, t); m3dFrame(dt, t); townFrame(dt, t); spaceFrame(dt, t); beachFrame(dt, t); roomFrame(dt, t); HUB.frame(t); climbFrame(dt); bigBallFrame(dt); lanternFrame(dt, t);
+  petFrame(dt, t); packFrame(dt, t); m3dFrame(dt, t); townFrame(dt, t); spaceFrame(dt, t); beachFrame(dt, t); cafeFrame(dt, t); roomFrame(dt, t); HUB.frame(t); climbFrame(dt); bigBallFrame(dt); lanternFrame(dt, t);
   // 가까운 집
   const mp = me.root.position; let best = null, bd = 3.2;
   for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
