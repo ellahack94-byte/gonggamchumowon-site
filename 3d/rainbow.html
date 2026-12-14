@@ -221,6 +221,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const APP = QS.get('app') === '1';
+// 12/15 대표님: 앱으로 들어왔거나 로그인한 분(이미 모신 분)에게는 걸어 지나갈 때마다 '빈 자리' 안내가 뜨지 않게(빈 자리를 직접 누르면 보인다)
+let QUIET_EMPTY = APP; (async () => { if (QUIET_EMPTY) return; try { if (typeof loadFb === 'function') await loadFb(); if (window.GG && GG.user) { const u = await GG.user(); if (GG.isMember ? GG.isMember(u) : !!u) QUIET_EMPTY = true; } } catch (e) {} })();
+
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const WEB_API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
 const store = { get(k, d) { try { const v = localStorage.getItem('rb_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rb_' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -626,13 +629,17 @@ const ACC = {
   flower: { n: '꽃 화관', e: '🌸', price: 60, slot: 'head' }, halo: { n: '천사 고리', e: '😇', price: 90, slot: 'halo' },
   crown: { n: '별 왕관', e: '👑', price: 120, slot: 'head' }, wings: { n: '천사 날개', e: '🕊️', price: 200, slot: 'back' },
 };
-function accMesh(id) {
+function accMesh(id, onNeck) {
   const g = new THREE.Group(), sph = (r) => new THREE.SphereGeometry(r, 14, 10);
   if (id === 'ribbon') { const m = M('#f28fb0', { roughness: 0.5 }); [-1, 1].forEach((sd) => { const c = add(new THREE.ConeGeometry(0.045, 0.08, 12), m, sd * 0.045, 0, 0, g); c.rotation.z = sd * Math.PI / 2; }); add(sph(0.024), m, 0, 0, 0, g); g.position.set(0.07, 0, 0); g.rotation.z = -0.3; }
   if (id === 'flower') { const cols = ['#f6a5c0', '#fff3a8', '#bfe3ff', '#ffffff']; add(new THREE.TorusGeometry(0.105, 0.01, 6, 28), M('#6fae5a'), 0, 0, 0, g).rotation.x = Math.PI / 2; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; add(sph(0.026), M(cols[i % 4], { roughness: 0.6 }), Math.cos(a) * 0.105, 0.01, Math.sin(a) * 0.105, g); } g.position.y = -0.03; }
   if (id === 'crown') { const m = M('#e8c45a', { metalness: 0.8, roughness: 0.3, emissive: '#6a5020', emissiveIntensity: 0.3 }); add(new THREE.CylinderGeometry(0.07, 0.075, 0.05, 20, 1, true), m, 0, 0.02, 0, g).material.side = THREE.DoubleSide; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.ConeGeometry(0.016, 0.05, 6), m, Math.cos(a) * 0.07, 0.07, Math.sin(a) * 0.07, g); } add(sph(0.016), M('#8fd3ff', { emissive: '#8fd3ff', emissiveIntensity: 0.6 }), 0, 0.03, 0.074, g); }
   if (id === 'halo') { const t = add(new THREE.TorusGeometry(0.1, 0.013, 8, 32), new THREE.MeshBasicMaterial({ color: '#ffe6a0' }), 0, 0.16, 0, g); t.rotation.x = Math.PI / 2; t.castShadow = false; }
-  if (id === 'scarf') { const m = M('#d9534f', { roughness: 0.9 }); add(new THREE.TorusGeometry(0.1, 0.035, 10, 24), m, 0, -0.17, -0.07, g).rotation.x = Math.PI / 2 - 0.3; add(new THREE.BoxGeometry(0.05, 0.11, 0.02), m, 0.05, -0.24, 0.02, g).rotation.z = 0.2; }
+  if (id === 'scarf' && onNeck) { const m = M('#d9534f', { roughness: 0.9 }), m2 = M('#f6f1e7', { roughness: 0.9 }); // 12/14 목뼈를 따라 목에 감긴다(링 = 목 굵기)
+    const ring = add(new THREE.TorusGeometry(1, 0.2, 12, 32), m, 0, 0, 0, g); ring.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(new THREE.TorusGeometry(0.21, 0.04, 6, 12), m2, Math.cos(a) * 1, 0, Math.sin(a) * 1, g).rotation.y = -a; }
+    const tail = new THREE.Group(); tail.position.set(0.55, -0.1, 0.75); tail.rotation.set(0.5, 0, 0.25); g.add(tail); add(new THREE.BoxGeometry(0.42, 1.3, 0.12), m, 0, -0.6, 0, tail); add(new THREE.BoxGeometry(0.44, 0.12, 0.14), m2, 0, -1.0, 0, tail); add(new THREE.BoxGeometry(0.44, 0.12, 0.14), m2, 0, -0.75, 0, tail); }
+  else if (id === 'scarf') { const m = M('#d9534f', { roughness: 0.9 }); add(new THREE.TorusGeometry(0.1, 0.035, 10, 24), m, 0, -0.17, -0.07, g).rotation.x = Math.PI / 2 - 0.3; add(new THREE.BoxGeometry(0.05, 0.11, 0.02), m, 0.05, -0.24, 0.02, g).rotation.z = 0.2; }
   if (id === 'wings') { const m = M('#ffffff', { roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.15 }); [-1, 1].forEach((sd) => { const w = new THREE.Group(); w.position.set(sd * 0.06, -0.3, -0.46); w.userData.sd = sd; g.add(w); const f = add(sph(0.1), m, sd * 0.09, 0.04, 0, w); f.scale.set(1, 0.55, 0.14); f.rotation.z = sd * 0.5; }); g.userData.wings = true; }
   return g;
 }
@@ -643,8 +650,20 @@ function wearAcc() {
   if (o.type === 'cat') { a.position.set(0, o.rabbit ? 0.45 : 0.47, 0.25); a.scale.setScalar(1 / 1.8); }
   else { a.position.set(0, o.h * 0.97, o.len * 0.36); a.scale.setScalar(o.h * (o.type === 'm3d' ? 0.9 : 1.45)); }
   const worn = store.get('worn', {});
-  Object.values(worn).forEach((id) => { if (ACC[id]) a.add(accMesh(id)); });
+  // 12/14 대표님 '목도리가 이상하다': 강아지 모형은 움직이는 뼈가 있어, 장신구를 머리뼈·목뼈에 맞춰 매 순간 따라가게 한다
+  if (pet.anchorN) { pet.anchorN.removeFromParent(); pet.anchorN = null; }
+  if (o.type === 'dog') { if (!o.bn) { o.bn = {}; o.root.traverse((n) => { if (n.isBone) o.bn[n.name] = n; }); }
+    if (o.bn.Head) a.userData.bone = o.bn.Head;
+    if (o.bn.Neck1 && o.bn.Head) { const an = new THREE.Group(); o.root.add(an); pet.anchorN = an; } }
+  Object.values(worn).forEach((id) => { if (!ACC[id]) return; if (ACC[id].slot === 'neck' && pet.anchorN) pet.anchorN.add(accMesh(id, true)); else a.add(accMesh(id)); });
+  accFollow(o);
 }
+const _af = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _afQ = new THREE.Quaternion(), _afUp = new THREE.Vector3(0, 1, 0);
+function accFollow(o) { if (!o || o.type !== 'dog' || !o.bn || !pet.anchor) return; const a = pet.anchor, B = o.bn; o.root.updateMatrixWorld(true);
+  const inv = o.root.matrixWorld.clone().invert(), w = (b, v) => b.getWorldPosition(v).applyMatrix4(inv);
+  const head = w(B.Head, _af[0]), n1 = w(B.Neck1, _af[1]), n3 = w(B.Neck3 || B.Neck2 || B.Neck1, _af[2]);
+  if (a.userData.bone) { a.position.copy(head).add(_af[3].set(0, o.h * 0.085, o.len * 0.03)); }
+  const an = pet.anchorN; if (an) { const dir = head.clone().sub(n1); const L = dir.length(); dir.normalize(); an.position.copy(n1).lerp(n3, 0.55); an.quaternion.setFromUnitVectors(_afUp, dir); an.scale.setScalar(Math.max(0.05, L * (o.neckR || 0.4))); } }
 /* 별빛: 마음을 전할 때마다 모인다(이 휴대폰). 하루에 셀 수 있는 횟수가 정해져 있다 */
 function earn(kind, n, cap) {
   let e = store.get('earn', {}); if (e.d !== today()) e = { d: today() };
@@ -793,7 +812,7 @@ function petFrame(dt, t) {
   resolveColl(o.root.position, 0.3, true);
   { const want = me.sit && !moving && !eating && pet.patT <= 0 && dist < 0.6 ? 1 : 0; pet.sitK = (pet.sitK || 0) + (want - (pet.sitK || 0)) * Math.min(1, dt * 4); if (want && me.sitAt && me.sitAt.petAt) { let df = me.sitAt.rot - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 3); } }
   if (o.type === 'm3d') { o.speed = CARE.run && moving ? 2.4 : dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : eating ? 'eat' : patting ? 'pat' : 'idle'); petSitPose(o, pet.sitK); return; }
-  if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : eating ? 'Eating' : patting ? 'Idle_2' : 'Idle'); petSitPose(o, pet.sitK); return; }
+  if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : eating ? 'Eating' : patting ? 'Idle_2' : 'Idle'); petSitPose(o, pet.sitK); accFollow(o); return; }
   // 고양이(앉으면 앉은 자세)
   const catSit = patting || pet.sitK > 0.5;
   o.walkT += dt * (moving ? 6 : 0); const w = o.walkT;
@@ -1614,7 +1633,7 @@ function townFrame(dt, t) {
   ballFrame(dt);
   if (SEA.mesh && !reduceMotion && !IN_SPACE) { const a = SEA.mesh.geometry.attributes.position, B = SEA.base; for (let i = 0; i < a.count; i++) { const x = B[i * 3], zz = B[i * 3 + 2]; a.array[i * 3 + 1] = (Math.sin(x * 0.12 + t * 1.1) * 0.06 + Math.cos(zz * 0.18 - t * 1.4) * 0.07) * Math.min(1, (180 - zz) / 30 + 0.2); } a.needsUpdate = true;
     SEA.tex.offset.set(t * 0.004, -t * 0.012); SEA.foam.forEach((f) => { const k = ((t * 0.18 + f.ph / 6.28) % 1); f.m.position.z = SEA.shore - 5 + k * 6.2; f.m.material.opacity = Math.sin(k * Math.PI) * 0.9; }); }
-  { const nb = INSIDE ? null : nearBeach(me.root.position); if (nb) showBeach(nb); else if (beachKey) { beachKey = ''; focusBeach = null; if (!focusSeat) $('#card').hidden = true; } }
+  { let nb = INSIDE ? null : nearBeach(me.root.position); if (nb && QUIET_EMPTY && !BEACH_FILLED.get(nb.no) && focusBeach !== nb) nb = null; if (nb) showBeach(nb); else if (beachKey) { beachKey = ''; focusBeach = null; if (!focusSeat) $('#card').hidden = true; } }
 }
 
 
@@ -2022,6 +2041,7 @@ renderer.setAnimationLoop(() => {
   // 가까운 집
   const mp = me.root.position; let best = null, bd = 3.2;
   for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
+  if (best && QUIET_EMPTY && !FILLED.get(best.no) && focusSeat !== best) best = null;
   if (best) { focusSeat = best; showSeat(best); } else if (!me.target && cardKey) { $('#card').hidden = true; cardKey = ''; }
   // 효과
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.life -= dt; f.sp.position.addScaledVector(f.v, dt); if (!f.star) f.v.y *= 0.98; f.sp.material.opacity = Math.min(1, f.life); if (f.life <= 0) { scene.remove(f.sp); FX.splice(i, 1); } }

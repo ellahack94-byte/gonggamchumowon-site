@@ -199,6 +199,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const APP = QS.get('app') === '1';
+// 12/15 대표님: 앱으로 들어왔거나 로그인한 분(이미 모신 분)에게는 걸어 지나갈 때마다 '빈 자리' 안내가 뜨지 않게(빈 자리를 직접 누르면 보인다)
+let QUIET_EMPTY = APP; (async () => { if (QUIET_EMPTY) return; try { if (typeof loadFb === 'function') await loadFb(); if (window.GG && GG.user) { const u = await GG.user(); if (GG.isMember ? GG.isMember(u) : !!u) QUIET_EMPTY = true; } } catch (e) {} })();
+
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const WEB_API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
 // 광장과 같은 저장(빛·발도장·고른 가족·모습을 함께 쓴다)
@@ -972,6 +975,7 @@ renderer.setAnimationLoop(() => {
   for (const o of LIVE.others.values()) walk(o, dt, t);
   const before = me.root.position.clone(); walk(me, dt, t); townFrame(dt, t); HUB.frame(t); const moved = me.root.position.clone().sub(before); camera.position.add(moved); controls.target.add(moved);
   const mp = me.root.position; let best = null, bd = 3.4; for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
+  if (best && QUIET_EMPTY && !FILLED.get(best.no) && focusSeat !== best) best = null;
   if (best) { focusSeat = best; showSeat(best); } else if (!me.target && cardKey) { $('#card').hidden = true; cardKey = ''; focusSeat = null; }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.life -= dt; f.o.position.addScaledVector(f.v, dt); if (f.life <= 0) { scene.remove(f.o); FX.splice(i, 1); } }
   for (const g of frames) for (const o of g.userData.smoke || []) { o.t = (o.t + dt) % 3.6; o.sp.position.y = 0.45 + o.t * 0.35; o.sp.position.x = Math.sin(o.t * 1.7) * 0.04; o.sp.scale.setScalar(0.1 + o.t * 0.12); o.sp.material.opacity = 0.28 * (1 - o.t / 3.6); }
