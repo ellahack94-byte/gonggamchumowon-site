@@ -283,7 +283,7 @@ const flyGeo = new THREE.BufferGeometry(); flyGeo.setAttribute('position', new T
 scene.add(new THREE.Points(flyGeo, new THREE.PointsMaterial({ map: glowTex, size: 0.16, color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 })));
 // 둘레 나무
 { const trunk = M('#5b4130'), leafs = ['#7cc46a', '#f6b6c8', '#9bd47a', '#ffd3a8', '#6fb86a'].map((c) => M(c, { roughness: 0.85 }));
-  for (let i = 0; i < 54; i++) { const a = (i / 54) * Math.PI * 2 + Math.random() * 0.05, r = 50 + Math.random() * 14; if (Math.abs(Math.cos(a) * r) < 7 || Math.abs(Math.sin(a) * r) < 7) continue; const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); scene.add(g);
+  for (let i = 0; i < 54; i++) { const a = (i / 54) * Math.PI * 2 + Math.random() * 0.05, r = 50 + Math.random() * 14; if (Math.abs(Math.cos(a) * r) < 7 || Math.abs(Math.sin(a) * r) < 7 || (Math.sin(a) * r < -50 && Math.abs(Math.cos(a) * r) < 78)) continue; const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); scene.add(g);
     add(new THREE.CylinderGeometry(0.25, 0.35, 2.6, 7), trunk, 0, 1.3, 0, g); const rr = 1.8 + Math.random(), lm = leafs[i % 5]; add(new THREE.SphereGeometry(rr, 18, 14), lm, 0, 3.6, 0, g); add(new THREE.SphereGeometry(rr * 0.7, 16, 12), lm, rr * 0.6, 3.1, 0.2, g); add(new THREE.SphereGeometry(rr * 0.65, 16, 12), lm, -rr * 0.55, 3.2, -0.2, g); } }
 /* 12/14 밝은 낮 동산: 뭉게구름, 꽃밭, 하얀 울타리, 나비 */
 const CLOUDS = [];
@@ -1163,7 +1163,7 @@ const inZone = (x, z, pad = 15.5) => (z < -52 && Math.abs(x) < 78) || Object.val
   im.count = n; im.castShadow = true; im.receiveShadow = true; scene.add(im); }
 tmLoad('sapling').then((m) => { if (!m) return; let n = 0, guard = 0; while (n < 46 && guard++ < 4000) { const a = Math.random() * 6.283, r = 66 + Math.random() * 26, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 5 || Math.abs(z) < 5 || inZone(x, z, 15)) continue;
   const o = m.clone(true); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), h = 3.2 + Math.random() * 2.2, sc = h / (b.max.y - b.min.y); o.scale.setScalar(sc); o.position.set(x, -b.min.y * sc, z); o.rotation.y = Math.random() * 6.28; o.name = 'decoTree'; o.traverse((c) => { if (c.isMesh) { c.castShadow = true; } }); scene.add(o); n++; } renderer.shadowMap.needsUpdate = true; });
-tmLoad('sapling').then((m) => { if (!m) return; for (const [k, C] of Object.entries(TOWN)) { const inward = new THREE.Vector2(-C.x, -C.z).normalize();
+tmLoad('sapling').then((m) => { if (!m) return; for (const [k, C] of Object.entries(TOWN)) { if (k === 'beach') continue; /* 바닷가는 비석·모래 자리라 나무를 두지 않는다 */ const inward = new THREE.Vector2(-C.x, -C.z).normalize();
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, rr = 14.5 + (i % 3) * 0.9, dx = Math.cos(a) * rr, dz = Math.sin(a) * rr;
     if (dx * inward.x + dz * inward.y > rr * 0.86) continue; // 입구
     if (k === 'beach' && dz < -4) continue; // 바다 쪽
@@ -1249,6 +1249,7 @@ function townFrame(dt, t) {
    ① 건물·탁자에 부딪힘(벽을 뚫고 지나가지 않음) ② 카페는 문으로 들어가고 나온다(실내가 따로 있음)
    ③ 주문 → 직원이 만듦(기다림) → 준비됐다는 알림 → 받는 곳에서 받기 → 자리에 앉으면 탁자에 잔, 아이 앞에 간식 접시 ④ 길 찾기 지도에서 누르면 걸어간다 */
 const COLL = []; // 바깥: { x, z, r } 원 또는 { x, z, hw, hd } 상자
+for (const b of BEACH_SEATS) COLL.push({ x: b.x, z: b.z, hw: 0.55, hd: 0.3 }); // 바닷가 비석 사이로만 걷는다
 const ROOM_Y = -60; // 실내는 땅 아래 따로 지은 방(바깥에서 보면 카페 안 자리와 같은 위치)
 let INSIDE = null;
 function pushOut(P, c, rad) {
