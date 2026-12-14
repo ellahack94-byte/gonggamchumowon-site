@@ -397,10 +397,10 @@ function m3dFrame(dt, t) {
   for (const m of M3D) {
     if (m.obj) loaded++;
     const wx = m.g.position.x, wz = m.g.position.z, near = Math.hypot(wx - me.root.position.x, wz - me.root.position.z) < 28;
-    if (!m.obj && !m.loading && near && loaded < 12) { m.loading = true; loadM3d(m3dUrl(m.it), 0.95).then((o) => { m.obj = o; m.g.add(o.root); }).catch(() => {}); }
+    if (!m.obj && !m.loading && near && loaded < 12) { m.loading = true; loadM3d(m3dUrl(m.it), 0.95).then((o) => { if (!M3D.includes(m) || !m.g.parent) return; m.obj = o; m.g.add(o.root); }).catch(() => {}); }
     if (!m.obj) continue;
     // 12/14 대표님: 나를 따라오는 아이가 자기 집 앞에도 또 있었다 → 지금 함께 걷는 아이는 집 앞에서 숨긴다
-    const walkingWithMe = pal && pal.code === m.it.code && pet.obj && pet.obj.type === 'm3d';
+    const walkingWithMe = !!(pal && pal.code && pal.code === m.it.code); // 함께 걷는 아이로 고른 아이는 집 앞에 두지 않는다(산책 중)
     m.obj.root.visible = !walkingWithMe;
     if (walkingWithMe) continue;
     // 6초 걷고 3초 쉬기를 되풀이한다. 앞마당(집 앞 1.2~2.0)에서 작은 타원을 그린다
@@ -539,16 +539,24 @@ async function buildDog(model, h, fur) {
   return { type: 'dog', root, mixer, clips, cur: null, h, len: Math.max(sz.x, sz.z) };
 }
 function playClip(d, name) { const a = d.clips[name] || d.clips.Idle; if (!a || d.cur === name) return; a.reset().fadeIn(0.3).play(); if (d.cur && d.clips[d.cur]) d.clips[d.cur].fadeOut(0.3); d.cur = name; }
+// 12/14 대표님 '강아지가 세 마리': 이 함수가 거의 동시에 두 번 불리면 먼저 만든 아이가 지워지지 않고 남았다.
+// → 부를 때마다 번호를 붙이고, 마지막 번호만 남긴다. 화면에 둔 함께 걷는 아이는 언제나 하나(PET_OBJS로 모두 지운다)
+let spawnSeq = 0; const PET_OBJS = new Set();
+function clearPets() { for (const o of PET_OBJS) scene.remove(o); PET_OBJS.clear(); pet.obj = null; }
 async function spawnPet() {
-  if (pet.obj) { scene.remove(pet.obj.root); pet.obj = null; }
-  if (!pal) return;
+  const my = ++spawnSeq;
+  if (!pal) { clearPets(); return; }
   const k = SIZES[pal.size] ? SIZES[pal.size][1] : 1;
   const mine3d = pal.code && (DATA.items || []).find((x) => x.code === pal.code && x.m3d);
-  if (mine3d || (QS.get('m3dtest') && pal.code)) { try { pet.obj = await loadM3d(mine3d ? m3dUrl(mine3d) : 'assets/models/pets/_test_web.glb', 0.85 * k); scene.add(pet.obj.root); pet.obj.root.position.copy(me.root.position).add(new THREE.Vector3(0.9, 0, 0.6)); wearAcc(); return; } catch (e) { /* 못 불러오면 고른 모습으로 */ } }
-  try { pet.obj = SOFT(pal.kind) ? buildCat(pal.fur, { pattern: pal.pattern, ears: pal.ears, rabbit: pal.kind === 'rabbit' }) : await buildDog(pal.kind === 'husky' ? 'Husky' : 'ShibaInu', (pal.kind === 'husky' ? 0.85 : 0.52) * k, pal.fur); } catch (e) { pet.obj = buildCat(pal.fur); }
-  if (SOFT(pal.kind) || pet.obj.type === 'cat') pet.obj.root.scale.setScalar(1.8 * k);
-  pet.obj.root.position.copy(me.root.position).add(new THREE.Vector3(0.9, 0, 0.6));
-  applyCollar(); wearAcc();
+  let obj = null;
+  if (mine3d || (QS.get('m3dtest') && pal.code)) { try { obj = await loadM3d(mine3d ? m3dUrl(mine3d) : 'assets/models/pets/_test_web.glb', 0.85 * k); } catch (e) { obj = null; } }
+  if (!obj) { try { obj = SOFT(pal.kind) ? buildCat(pal.fur, { pattern: pal.pattern, ears: pal.ears, rabbit: pal.kind === 'rabbit' }) : await buildDog(pal.kind === 'husky' ? 'Husky' : 'ShibaInu', (pal.kind === 'husky' ? 0.85 : 0.52) * k, pal.fur); } catch (e) { obj = buildCat(pal.fur); }
+    if (SOFT(pal.kind) || obj.type === 'cat') obj.root.scale.setScalar(1.8 * k); }
+  if (my !== spawnSeq) return; // 그 사이에 새로 불렸으면 이건 버린다
+  const at = pet.obj ? pet.obj.root.position.clone() : me.root.position.clone().add(new THREE.Vector3(0.9, 0, 0.6));
+  clearPets();
+  pet.obj = obj; scene.add(obj.root); PET_OBJS.add(obj.root); obj.root.position.copy(at);
+  if (obj.type !== 'm3d') applyCollar(); wearAcc();
 }
 const COLLARS = ['#e8c45a', '#f3b6c6', '#86b9e8', '#93d08c', '#a995dc', '#f08f97', '#ffffff'];
 function applyCollar() { if (pet.obj && pet.obj.collar) { const n = Math.floor((store.get('stampTotal', 0)) / 7); const c = COLLARS[Math.min(COLLARS.length - 1, n)]; pet.obj.collar.material.color.set(c); pet.obj.collar.material.emissive.set(c); } }
