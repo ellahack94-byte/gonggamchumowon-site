@@ -222,7 +222,10 @@ const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const APP = QS.get('app') === '1';
 // 12/15 대표님: 앱으로 들어왔거나 로그인한 분(이미 모신 분)에게는 걸어 지나갈 때마다 '빈 자리' 안내가 뜨지 않게(빈 자리를 직접 누르면 보인다)
-let QUIET_EMPTY = APP; (async () => { if (QUIET_EMPTY) return; try { if (typeof loadFb === 'function') await loadFb(); if (window.GG && GG.user) { const u = await GG.user(); if (GG.isMember ? GG.isMember(u) : !!u) QUIET_EMPTY = true; } } catch (e) {} })();
+let QUIET_EMPTY = APP; // 로그인 여부는 이 브라우저에 남은 로그인 기록만 읽는다(로그인 프로그램을 따로 불러오지 않는다 — 두 번 불러오면 로그인이 깨진다)
+if (!QUIET_EMPTY) try { const rq = indexedDB.open('firebaseLocalStorageDb'); rq.onupgradeneeded = (e) => { try { e.target.transaction.abort(); } catch (x) {} };
+  rq.onsuccess = () => { try { const db = rq.result; if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; } const q = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAll();
+    q.onsuccess = () => { if ((q.result || []).some((r) => String(r.fbase_key || '').startsWith('firebase:authUser:') && r.value && !r.value.isAnonymous)) QUIET_EMPTY = true; db.close(); }; } catch (x) {} }; } catch (e) {}
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const WEB_API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
@@ -881,8 +884,11 @@ const draft = { kind: 'cat', fur: 'cream', size: 'm', code: '' };
    홈페이지는 로그인한 계정의 추모관을 불러온다. */
 const MINE_Q = QS.get('mine');
 let mineCache;
+let FB_P = null;
 function loadFb() {
-  if (window.GG) return Promise.resolve();
+  if (window.GG) return Promise.resolve(); if (FB_P) return FB_P; return (FB_P = loadFb0());
+}
+function loadFb0() {
   const add = (src) => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
   return add(V + 'firebase-app-compat.js').then(() => Promise.all([add(V + 'firebase-auth-compat.js'), add(V + 'firebase-functions-compat.js')])).then(() => add('/js/fb.js?v=20'));
