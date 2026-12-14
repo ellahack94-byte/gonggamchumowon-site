@@ -903,8 +903,8 @@ function skinVisitor(A, root, legs, upper, held) {
       turn(B.Spine01, bend * 0.6); turn(B.Spine02, bend * 0.4); turn(B.Head, nod * 0.9);
       if (Math.abs(armR) > 0.05) { turn(B.R_Upperarm, armR * 0.9); turn(B.R_Forearm, armR * 0.5); }
       if (Math.abs(armL) > 0.05) { turn(B.L_Upperarm, armL * 0.9); turn(B.L_Forearm, armL * 0.5); }
-      if (ease > 0) { turn(B.L_Thigh, -1.5 * ease); turn(B.R_Thigh, -1.5 * ease); turn(B.L_Calf, 0.35 * ease); turn(B.R_Calf, 0.35 * ease); }
-      wrap.position.y = -0.38 * ease / 0.96;
+      if (ease > 0) { turn(B.L_Thigh, -1.45 * ease); turn(B.R_Thigh, -1.45 * ease); turn(B.L_Calf, 2.75 * ease); turn(B.R_Calf, 2.75 * ease); } // 12/14 바닥에 앉을 땐 무릎 꿇고 앉기(다리가 바닥 밑으로 들어가지 않게)
+      wrap.position.y = -0.54 * ease / 0.96;
     } };
   }).catch(() => {});
 }

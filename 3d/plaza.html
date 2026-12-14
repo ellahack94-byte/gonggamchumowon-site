@@ -1428,15 +1428,19 @@ const SPOTS = [
   { name: '추모의 전당', sub: `공개 추모관 ${FIGS.length}분 · 칸을 누르면 그분 추모관으로`, pos: new THREE.Vector3(0, 0, -80.5), act: 'figs', btn: '모신 분 찾기' },
   { name: '기억의 동산', sub: '한 분마다 한옥 사당 · 내 가족을 모시고 향을 올려요', pos: new THREE.Vector3(-30.2, 0, 1), act: 'memhall', btn: '들어가기' }
 ];
+// 12/14 광장 벤치 넷: 다가가면 '앉기'
+const BENCH_SPOTS = []; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, r = 12.2, bx = Math.cos(a) * r, bz = Math.sin(a) * r, inx = -Math.cos(a), inz = -Math.sin(a);
+  const sp = { name: '쉼터 벤치', sub: '앉아서 추모의 불을 바라보며 쉬어요', pos: new THREE.Vector3(bx + inx * 0.9, 0, bz + inz * 0.9), act: 'sit', btn: '앉기', seat: new THREE.Vector3(bx + inx * 0.05, 0, bz + inz * 0.05), rot: Math.atan2(inx, inz) }; SPOTS.push(sp); BENCH_SPOTS.push(sp); }
 let near = SPOTS[0];
 // 12/14 길 찾기: 광장의 주요 장소(공개 추모관·장지 한 분씩은 '추모의 전당'·'장지 동산'으로 묶음)
-{ const G = SPOTS.filter((s) => !["hall", "grave"].includes(s.act)), escH = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+{ const G = SPOTS.filter((s) => !["hall", "grave", "sit"].includes(s.act)), escH = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   $('#guide-list').innerHTML = G.map((s, i) => `<button class="btn" data-sp="${i}" style="text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px">${escH(s.name)}<br><small style="opacity:.7">${escH(s.sub)}</small></button>`).join('');
   $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b) return; const sp = G[+b.dataset.sp]; $('#s-guide').hidden = true; goTo(sp.pos.clone()); toast(`${sp.name}(으)로 가요`); });
   $('#guide').onclick = () => { $('#s-guide').hidden = false; }; }
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
 $('#go').addEventListener('click', () => {
-  if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
+  if (near.act === 'sit') { me.sitAt = near; me.sit = false; me.target = near.pos.clone(); send(); toast('벤치로 가서 앉아요'); }
+  else if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
   else if (near.act === 'hall') location.href = '/m/?c=' + encodeURIComponent(near.code);
   else if (near.act === 'memhall') location.href = '/3d/memory.html' + (MOBILE ? '?app=1&err=1' : ''); // 12/14 사람 추모는 '기억의 동산'(한 분마다 한옥 사당)으로
   else if (near.act === 'figs') openFigs();
@@ -1808,6 +1812,7 @@ renderer.setAnimationLoop(() => {
   walk(me, dt, t);
   const moved = me.root.position.clone().sub(before);
   camera.position.add(moved); controls.target.add(moved);
+  benchSitFrame();
   // 시선 높이는 내 키를 따라가고(언덕 위에서도), 옆으로 옮긴 시선은 내 자리에서 너무 멀어지지 않게
   { const want = me.root.position.y + 1.2, dy = want - controls.target.y; controls.target.y += dy * Math.min(1, dt * 6); camera.position.y += dy * Math.min(1, dt * 6);
     const off = new THREE.Vector3(controls.target.x - me.root.position.x, 0, controls.target.z - me.root.position.z), L = off.length();
@@ -1904,15 +1909,25 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
   if (ch && !window.__appCall) throw new Error('앱을 최신 버전으로 업데이트하면 올릴 수 있어요');
   await loadFb(); const u = await GG.user(); if (!GG.isMember(u)) { const kind = { storyPost: 'upload', storyReact: 'write' }[fn] || 'write'; if (window.CMNudge) window.CMNudge.show(kind, true); else location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('로그인한 뒤 할 수 있어요'); }
   return GG.call(fn, data); }
-const HUBR = 8.2, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
+const HUBR = 16.8, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && bloomOn) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'person', api: PZ_API, toast, call: callFn, theme: { bg: '#fbf7ef', fg: '#2f2a26', accent: '#b98a52', wood: '#5f4632' },
-  place: { board: hubAt(45), screen: hubAt(135), notice: hubAt(-45), map: hubAt(-135) },
+  place: { board: hubAt(67.5), screen: hubAt(112.5), notice: hubAt(-67.5), map: hubAt(-112.5) }, // 12/14 광장 바깥 둘레(추모의 불을 가리지 않게)
   mapLabels: [['🕯️ 분향소 거리', 0, -1], ['🏠 우리 가족 추모관', 0, 1], ['⛰️ 장지 동산', 1, 0], ['🏯 기억의 동산', -1, 0]],
   noticeLines: () => [`지금 광장에 ${LIVE.others.size + 1}분`, '추모의 불 앞에서 함께 묵념해요', '하늘 우체통 · 기억의 종 · 마음 나무', '밤 9시 함께 묵념해요'],
   onMap: () => { $('#guide').click(); }, onNotice: () => { $('#guide').click(); } });
-for (const k of ['board', 'screen', 'notice', 'map']) { const [x, z] = hubAt({ board: 45, screen: 135, notice: -45, map: -135 }[k]); OBST.push({ x, z, r: 1.1 }); }
+for (const k of ['board', 'screen', 'notice', 'map']) { const [x, z] = hubAt({ board: 67.5, screen: 112.5, notice: -67.5, map: -112.5 }[k]); OBST.push({ x, z, r: 1.1 }); }
 { const pb = document.createElement('button'); pb.className = 'pill'; pb.id = 'photo'; pb.textContent = '📸 사진'; pb.style.cssText = 'position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 184px);z-index:4'; pb.onclick = () => HUB.photo(); document.body.appendChild(pb); }
-if (new URLSearchParams(location.search).get('shot') === '1') { window.__pz = { camera, controls, me, THREE, LIVE, HUB, patOther, toggleComfort }; window.__figWorld = (i) => figWorld(i); window.__openFigs = () => openFigs(); }
+/* 12/14 벤치에 앉기: 벤치 앞까지 걸어가 → 돌아앉아 다리를 굽히고 앉는다. 땅을 누르면 일어난다 */
+const _sitAx = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
+function sitTurn(b, ax, a) { b.parent.getWorldQuaternion(_sq2); _sq.setFromAxisAngle(ax, a); b.quaternion.premultiply(_sq2.clone().invert().multiply(_sq).multiply(_sq2)); }
+function benchSitFrame() {
+  if (me.sit && me.target) { me.sit = false; me.sitAt = null; if (me.model) me.model.position.y = 0; }
+  if (me.sitAt && !me.sit && !me.target) { me.root.position.copy(me.sitAt.seat); me.root.rotation.y = me.sitAt.rot; me.sit = true; toast('앉았어요. 땅을 누르면 일어나요'); }
+  if (me.sit && me.model) { me.model.position.y = -0.42; me.root.updateMatrixWorld(true); _sitAx.set(1, 0, 0).applyQuaternion(me.root.quaternion);
+    if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
+    for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); sitTurn(me.legB[n], _sitAx, -1.45); }
+    for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); sitTurn(me.legB[n], _sitAx, 1.45); } } }
+if (new URLSearchParams(location.search).get('shot') === '1') { window.__pz = { BENCH_SPOTS, get near() { return near; }, camera, controls, me, THREE, LIVE, HUB, patOther, toggleComfort }; window.__figWorld = (i) => figWorld(i); window.__openFigs = () => openFigs(); }
 </script>
 </body>
 </html>

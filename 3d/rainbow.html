@@ -584,7 +584,7 @@ async function spawnPet() {
   if (mine3d || (QS.get('m3dtest') && pal.code)) { try { obj = await loadM3d(mine3d ? m3dUrl(mine3d) : 'assets/models/pets/_test_web.glb', 0.85 * k); } catch (e) { obj = null; } }
   if (!obj) { try { obj = SOFT(pal.kind) ? buildCat(pal.fur, { pattern: pal.pattern, ears: pal.ears, rabbit: pal.kind === 'rabbit' }) : await buildDog(pal.kind === 'husky' ? 'Husky' : 'ShibaInu', (pal.kind === 'husky' ? 0.85 : 0.52) * k, pal.fur); } catch (e) { obj = buildCat(pal.fur); }
     if (SOFT(pal.kind) || obj.type === 'cat') obj.root.scale.setScalar(1.8 * k); }
-  if (my !== spawnSeq) return; // 그 사이에 새로 불렸으면 이건 버린다
+  if (my !== spawnSeq) { if (obj) scene.remove(obj.root); return; } // 그 사이에 새로 불렸으면 이건 버린다(화면에서도 지운다 — 12/14 연못 가운데 남던 강아지)
   const at = pet.obj ? pet.obj.root.position.clone() : me.root.position.clone().add(new THREE.Vector3(0.9, 0, 0.6));
   clearPets();
   pet.obj = obj; scene.add(obj.root); PET_OBJS.add(obj.root); obj.root.position.copy(at);
@@ -604,7 +604,7 @@ async function spawnPack() {
     if (nm) { const lb = petLabel(nm); lb.position.y = o.type === 'm3d' ? 1.05 : 1.0 / (o.root.scale.x || 1); o.root.add(lb); }
     made.push({ code, o });
   }
-  if (my !== packSeq) return;
+  if (my !== packSeq) { for (const m of made) scene.remove(m.o.root); return; }
   for (const f of PACK) scene.remove(f.o.root); PACK.length = 0;
   made.forEach((m, i) => { m.o.root.position.copy(me.root.position).add(new THREE.Vector3(PACK_SPOTS[i][0], 0, PACK_SPOTS[i][1])); scene.add(m.o.root); PACK.push({ ...m, i }); });
 }
