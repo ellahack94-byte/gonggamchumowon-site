@@ -209,7 +209,7 @@ setTimeout(function () {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeHub } from './hub.js?v=2';
+import { makeHub } from './hub.js?v=3';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1700,7 +1700,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB };  // 화면 점검용
 window.__ready = true;
 </script>
 </body>

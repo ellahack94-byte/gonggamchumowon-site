@@ -74,6 +74,7 @@ export function makeHub(o) {
   const $s = (q) => sheet.querySelector(q);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const liked = new Set((() => { try { return JSON.parse(localStorage.getItem('st_liked') || '[]'); } catch (e) { return []; } })());
+  const mine = new Set((() => { try { return JSON.parse(localStorage.getItem('st_mine') || '[]'); } catch (e) { return []; } })()); // 이 휴대폰에서 올린 글(지우기 단추)
   let tab = 'story';
   const DESC = { story: (space === 'pet' ? '우리 아이 사진과 이야기를 나눠요.' : '함께 기억하고 싶은 사진과 이야기를 나눠요.') + ' 욕설·전화번호·링크는 올라가지 않고, 신고가 3번 쌓이면 가려져요.', doodle: '오늘의 마음을 그림으로 남겨요. 색과 굵기를 고르고, 지우개·되돌리기도 있어요.', lost: '잃어버린 아이를 함께 찾아요. 사진·이름·마지막으로 본 곳을 올리면, 본 분들이 댓글로 알려 줘요. 전화번호는 적을 수 없어요(댓글로 연락해요).' };
   const SUM = { story: '📷 사진 올리기', doodle: '🎨 그림 그리기', lost: '🔎 찾는 전단지 올리기' };
@@ -83,7 +84,7 @@ export function makeHub(o) {
   const openCm = new Set(), cmCache = new Map();
   function renderList() { const L = posts.filter((p) => (p.kind || 'story') === tab);
     $s('#st-list').innerHTML = L.length ? L.map((p) => `<div class="st-card">${p.img ? `<img src="${api}?simg=${p.id}" alt="${esc(p.name)}님이 올린 ${p.kind === 'doodle' ? '그림' : '사진'}" loading="lazy">` : ''}<div class="st-b">${p.lost ? `<div class="st-lost"><b>🔎 ${esc(p.lost.pet)}를 찾습니다</b><br>마지막으로 본 곳: ${esc(p.lost.seen)}${p.lost.date ? `<br>잃어버린 날: ${esc(p.lost.date)}` : ''}</div>` : ''}<b>${esc(p.name)}</b> <small>${new Date(p.at).toLocaleDateString('ko-KR')}</small><p>${esc(p.text)}</p>
-      <div class="st-acts"><button data-like="${p.id}" aria-pressed="${liked.has(p.id)}">♥ 공감 ${p.likes}</button><button data-cm="${p.id}" aria-expanded="${openCm.has(p.id)}">💬 ${p.kind === 'lost' ? '봤어요·댓글' : '댓글'} ${p.comments || 0}</button><button data-report="${p.id}">신고</button></div>
+      <div class="st-acts"><button data-like="${p.id}" aria-pressed="${liked.has(p.id)}">♥ 공감 ${p.likes}</button><button data-cm="${p.id}" aria-expanded="${openCm.has(p.id)}">💬 ${p.kind === 'lost' ? '봤어요·댓글' : '댓글'} ${p.comments || 0}</button>${mine.has(p.id) ? `<button data-del="${p.id}">지우기</button>` : `<button data-report="${p.id}">신고</button>`}</div>
       ${openCm.has(p.id) ? `<div class="st-cm">${(cmCache.get(p.id) || []).map((c) => `<p><b>${esc(c.name)}</b> ${esc(c.text)}</p>`).join('') || '<p style="opacity:.7">아직 댓글이 없어요</p>'}<form data-cmf="${p.id}"><input maxlength="150" placeholder="${p.kind === 'lost' ? '본 곳과 때를 알려 주세요' : '따뜻한 한마디'}" aria-label="댓글"><button class="btn" style="flex:0 0 auto">남기기</button></form></div>` : ''}</div></div>`).join('')
       : `<p>${tab === 'lost' ? '지금 찾는 아이가 없어요. 모두 무사히 집에 있기를.' : tab === 'doodle' ? '첫 마음을 그려 주세요.' : '아직 올라온 사진이 없어요. 첫 사진을 올려 주세요.'}</p>`; }
   async function loadCm(id) { try { const r = await fetch(`${api}?scomments=${id}`, { cache: 'no-store' }); cmCache.set(id, (await r.json()).items || []); } catch (e) { cmCache.set(id, []); } renderList(); }
@@ -94,7 +95,9 @@ export function makeHub(o) {
   async function call(fn, data) { if (o.call) return o.call(fn, data); throw new Error('로그인이 필요해요'); }
   $s('#st-list').addEventListener('submit', async (e) => { const f = e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault(); const inp = f.querySelector('input'), text = inp.value.trim(); if (!text) return; const btn = f.querySelector('button'); btn.disabled = true;
     try { await call('storyComment', { id: f.dataset.cmf, text, name: ($s('#st-name').value.trim() || '') }); inp.value = ''; const p = posts.find((x) => x.id === f.dataset.cmf); if (p) p.comments = (p.comments || 0) + 1; toast('댓글을 남겼어요'); await loadCm(f.dataset.cmf); } catch (er) { toast((er && er.message) || '남기지 못했어요'); } btn.disabled = false; });
-  $s('#st-list').addEventListener('click', async (e) => { const l = e.target.closest('[data-like]'), rp = e.target.closest('[data-report]'), cm = e.target.closest('[data-cm]');
+  $s('#st-list').addEventListener('click', async (e) => { const l = e.target.closest('[data-like]'), rp = e.target.closest('[data-report]'), cm = e.target.closest('[data-cm]'), dl = e.target.closest('[data-del]');
+    if (dl) { if (!dl.dataset.sure) { dl.dataset.sure = '1'; dl.textContent = '정말 지울까요? 한 번 더 누르기'; setTimeout(() => { if (dl.isConnected) { delete dl.dataset.sure; dl.textContent = '지우기'; } }, 4000); return; }
+      dl.disabled = true; try { await call('storyReact', { id: dl.dataset.del, kind: 'delete' }); posts = posts.filter((x) => x.id !== dl.dataset.del); mine.delete(dl.dataset.del); try { localStorage.setItem('st_mine', JSON.stringify([...mine])); } catch (er) {} renderList(); drawBoard(); drawScreen(); toast('내 글을 지웠어요'); } catch (er) { toast((er && er.message) || '지우지 못했어요'); dl.disabled = false; } return; }
     if (cm) { const id = cm.dataset.cm; if (openCm.has(id)) { openCm.delete(id); renderList(); } else { openCm.add(id); renderList(); loadCm(id); } return; }
     if (l) { l.disabled = true; try { const r = await call('storyReact', { id: l.dataset.like, kind: 'like' }); const p = posts.find((x) => x.id === l.dataset.like); if (p) p.likes = r.likes; if (r.liked) liked.add(l.dataset.like); else liked.delete(l.dataset.like); try { localStorage.setItem('st_liked', JSON.stringify([...liked])); } catch (er) {} renderList(); drawBoard(); } catch (er) { toast((er && er.message) || '공감하지 못했어요'); l.disabled = false; } }
     if (rp) { rp.disabled = true; try { const r = await call('storyReact', { id: rp.dataset.report, kind: 'report' }); toast(r.already ? '이미 신고했어요' : '신고했어요. 살펴볼게요'); if (r.hidden) { posts = posts.filter((x) => x.id !== rp.dataset.report); renderList(); drawBoard(); drawScreen(); } } catch (er) { toast((er && er.message) || '신고하지 못했어요'); rp.disabled = false; } } });
@@ -118,7 +121,7 @@ export function makeHub(o) {
     else data.jpeg = jpeg;
     if (tab === 'lost') { data.pet = $s('#st-pet').value.trim(); data.seen = $s('#st-seen').value.trim(); data.date = $s('#st-date').value; if (!data.pet || !data.seen || !jpeg) { toast('아이 사진·이름·마지막으로 본 곳을 적어 주세요'); return; } }
     const b = $s('#st-go'); b.disabled = true; b.textContent = '올리는 중…';
-    try { await call('storyPost', data); toast(tab === 'lost' ? '전단지를 올렸어요. 함께 찾을게요' : tab === 'doodle' ? '그림을 남겼어요' : '마음 사진첩에 올렸어요. 큰 화면에도 나와요'); $s('#st-text').value = ''; $s('#st-file').value = ''; $s('#st-prev').hidden = true; jpeg = ''; if (tab === 'doodle') { g2.fillStyle = '#fffdf8'; g2.fillRect(0, 0, cv.width, cv.height); hist.length = 0; } $s('#st-new').open = false; setTimeout(load, 600); }
+    try { const pr = await call('storyPost', data); if (pr && pr.id) { mine.add(pr.id); try { localStorage.setItem('st_mine', JSON.stringify([...mine].slice(-200))); } catch (er) {} } toast(tab === 'lost' ? '전단지를 올렸어요. 함께 찾을게요' : tab === 'doodle' ? '그림을 남겼어요' : '마음 사진첩에 올렸어요. 큰 화면에도 나와요'); $s('#st-text').value = ''; $s('#st-file').value = ''; $s('#st-prev').hidden = true; jpeg = ''; if (tab === 'doodle') { g2.fillStyle = '#fffdf8'; g2.fillRect(0, 0, cv.width, cv.height); hist.length = 0; } $s('#st-new').open = false; setTimeout(load, 600); }
     catch (er) { toast((er && er.message) || '올리지 못했어요'); } b.disabled = false; b.textContent = '올리기'; });
   setTab('story');
   // 12/14 사진 찍기: 지금 화면을 그대로 담는다 → 저장 / 마음 사진첩에 올리기
