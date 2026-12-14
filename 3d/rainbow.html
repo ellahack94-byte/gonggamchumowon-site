@@ -426,12 +426,24 @@ function m3dFrame(dt, t) {
     m3dPose(m.obj, dt, t, walking ? 'walk' : 'idle');
   }
 }
+// 12/14 놓인 선물이 숫자로만 있던 것 → 아이 집 앞에 3D로 놓인다(꽃·간식·장난감, 한 집에 12개까지, 많이 받은 선물부터)
+const GIFT_OBJS = [];
+function giftMesh(kind) { const g = new THREE.Group();
+  if (kind === 'flower') { add(new THREE.CylinderGeometry(0.01, 0.01, 0.22, 5), M('#5aa04a'), 0, 0.11, 0, g); for (let k = 0; k < 6; k++) { const pt = add(new THREE.SphereGeometry(0.035, 8, 6), M(FLOWER_C[(k + 1) % 6]), Math.cos(k) * 0.04, 0.24, Math.sin(k) * 0.04, g); pt.scale.set(1, 0.6, 1); } }
+  else if (kind === 'treat') { const b = add(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8), M('#d9b48a'), 0, 0.03, 0, g); b.rotation.z = Math.PI / 2; for (const sd of [-1, 1]) for (const sz of [-1, 1]) add(new THREE.SphereGeometry(0.03, 8, 6), M('#d9b48a'), sd * 0.08, 0.03, sz * 0.022, g); }
+  else { add(new THREE.SphereGeometry(0.07, 14, 10), M('#d8f05a', { roughness: 0.6 }), 0, 0.07, 0, g); }
+  return g; }
+function drawGifts() { GIFT_OBJS.forEach((o) => scene.remove(o)); GIFT_OBJS.length = 0;
+  for (const [no, it] of FILLED) { const s = SEATS[no - 1]; if (!s) continue; const g = it.gifts || {}; const list = [...Array(Math.min(12, g.flower || 0)).fill('flower'), ...Array(Math.min(12, g.treat || 0)).fill('treat'), ...Array(Math.min(12, g.toy || 0)).fill('toy')].slice(0, 12);
+    if (!list.length) continue; const grp = new THREE.Group(); grp.position.set(s.x, 0, s.z); grp.rotation.y = s.rot; scene.add(grp); GIFT_OBJS.push(grp);
+    list.forEach((k, i) => { const m = giftMesh(k), row = Math.floor(i / 6), col = i % 6; m.position.set(-0.75 + col * 0.3, 0, 1.25 + row * 0.28); m.rotation.y = i * 0.7; grp.add(m); }); } }
 function applyData() {
   FILLED.clear(); M3D.forEach((m) => m.obj && m.obj.root.removeFromParent()); M3D.length = 0;
   frames.forEach((f) => scene.remove(f)); frames.length = 0;
   for (const it of DATA.items) { if (it.place) continue; if (!it.seat || it.seat > CAP) continue; FILLED.set(it.seat, it); } // 바닷가·나무숲으로 옮긴 아이는 동산 집을 비운다
   try { applyBeach(); } catch (e) {} // 바닷가 준비 전이면 아래에서 한 번 더 부른다
   try { syncTrees(); } catch (e) {}
+  try { drawGifts(); } catch (e) {}
   SEATS.forEach((s, i) => { const it = FILLED.get(s.no); winIM.setColorAt(i, col.set(it ? '#ffd88f' : '#a9d6f2'));
     // 12/14 아이가 있는 자리는 고급 동화 집(Tripo 모형)으로 바꾸고, 간단한 집은 숨긴다
     q.setFromAxisAngle(up, s.rot); mtx.compose(new THREE.Vector3(s.x, it ? -50 : 0, s.z), q, it ? new THREE.Vector3(0.001, 0.001, 0.001) : one);
@@ -816,7 +828,7 @@ $('#c-acts').addEventListener('click', async (e) => {
   try {
     const r = await fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: it.code, tribute: kind }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { it.gifts = it.gifts || {}; if (!j.already) { it.gifts[kind] = (it.gifts[kind] || 0) + 1; DATA.stats.gifts = (DATA.stats.gifts || 0) + 1; applyStatsOnly(); }
+    if (r.ok && j.ok) { it.gifts = it.gifts || {}; if (!j.already) { it.gifts[kind] = (it.gifts[kind] || 0) + 1; DATA.stats.gifts = (DATA.stats.gifts || 0) + 1; applyStatsOnly(); drawGifts(); }
       toast(j.already ? `오늘은 이미 ${GIFTS[kind][1]}을 놓았어요. 내일 또 와 주세요` : `${it.name}에게 ${GIFTS[kind][1]}을 놓았어요`); hearts(new THREE.Vector3(focusSeat.x, 0, focusSeat.z), 6); cardKey = ''; showSeat(focusSeat); stampToday(true); if (!j.already) earn('gift', 3, 3); }
     else toast(j.error || '놓지 못했어요. 잠시 뒤 다시 해 주세요');
   } catch (err) { toast('연결이 잠시 끊겼어요'); }
