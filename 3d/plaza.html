@@ -18,6 +18,7 @@ canvas{display:block;touch-action:none}
 .brand{display:flex;flex-direction:column;gap:2px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 .brand b{font-family:'Song Myung',serif;font-weight:400;font-size:26px;color:var(--gold);letter-spacing:.02em}
 .brand span{font-size:12.5px;color:var(--sub)}
+.talk{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 96px);z-index:4}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b;animation:p 2s ease-in-out infinite}
 @keyframes p{50%{opacity:.35}}
@@ -138,6 +139,9 @@ canvas{display:block;touch-action:none}
   <div><small id="near-label">가까운 곳</small><strong id="near">추모의 불</strong><em id="near-sub">광장 한가운데 · 함께 묵념해요</em></div>
   <button id="go">묵념하기</button>
 </div>
+<button class="pill talk" id="talk" aria-label="말 걸기">💬 말 걸기</button>
+<div class="sheet" id="s-talk" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="stk-t"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="stk-t">말 걸기</h2><p>고른 말이 내 머리 위 말풍선으로 떠서, 지금 함께 있는 분들께 보여요. 서로 마음 편하도록 정해진 말만 쓸 수 있어요.</p><div class="talk-list" id="talk-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div></div>
 <nav class="menu fbar" aria-label="추모 광장 메뉴">
   <button id="f-fam"><span class="ic" aria-hidden="true">👪</span>우리 가족</button>
   <button id="f-shop"><span class="ic" aria-hidden="true">🎀</span>꾸미기</button>
@@ -166,7 +170,7 @@ canvas{display:block;touch-action:none}
   <div id="pz-letter"></div>
 </div></div>
 <div class="sheet" id="s-hall" hidden><div class="panel" role="dialog" aria-labelledby="sh-h"><button class="x" data-close aria-label="닫기">✕</button>
-  <h2 id="sh-h">기억의 집 1관</h2>
+  <h2 id="sh-h">기억의 동산 1관</h2>
   <p id="hall-sum">사람 봉안당 · 500자리</p>
   <div id="hall-mine"></div>
   <input class="in" id="hall-q" type="search" placeholder="성함이나 자리 번호로 찾기" autocomplete="off">
@@ -624,7 +628,7 @@ const trail = (s) => ({ x: 27 + s * 26, z: 2 + Math.sin(s * Math.PI) * 2 });
 }
 label('장지 동산', '봉분 · 수목장 · 봉안당', HILL.x, HILL.h + 5.2, HILL.z, 0.7);
 
-/* ================= 12/14 기억의 집 1관(사람 봉안당) — 광장 서쪽. 반려동물 공간은 '무지개 별빛 동산'으로 완전히 분리 =================
+/* ================= 12/14 기억의 동산 1관(사람 봉안당) — 광장 서쪽. 반려동물 공간은 '무지개 별빛 동산'으로 완전히 분리 =================
    돌담처럼 둘러선 봉안벽 세 면(뒤 40칸 × 6단, 양옆 22칸 × 6단, 모두 500자리). 칸마다 유리문과 금빛 테두리, 모신 분 칸은 안쪽에 불이 켜지고 성함이 보인다.
    가운데 향로와 제단, 앞에는 일주문, 둘레에 석등과 소나무 */
 const CH = { x: -35, z: 1 }, NP = 0.45, NROW = 6, NY0 = 0.42;
@@ -1169,6 +1173,7 @@ function upsert(key, v) {
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   skin(o, LOOK_KINDS.includes(v.k) ? v.k : 'man');
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
+  if (v.qt && v.qt !== o.lastQ) { if (o.lastQ !== undefined && typeof v.q === 'number' && PHR[v.q]) bubble(o, PHR[v.q]); o.lastQ = v.qt; }
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(v.x, v.z, v.lc | 0); o.lastL = v.l; }
   if (v.r && v.r !== o.lastR) { if (o.lastR !== undefined) tieRibbon(Math.max(0, Math.min(5, v.rc | 0)), true); o.lastR = v.r; }
   if (v.g && v.g !== o.lastG) { if (o.lastG !== undefined) ringBell(true); o.lastG = v.g; }
@@ -1194,7 +1199,7 @@ function remove(key) { const o = LIVE.others.get(key); if (o) { scene.remove(o.r
 showCount();
 
 /* 12/14 대표님 '봉안당이 안 들어가진다': 벽 뒤를 누르면 목적지가 이상해지고, 비스듬히 가면 벽·기둥에 막혀 멈췄다
-   → 기억의 집 안팎을 오갈 때는 일주문 앞 → 문 안쪽을 차례로 지나간다 */
+   → 기억의 동산 안팎을 오갈 때는 일주문 앞 → 문 안쪽을 차례로 지나간다 */
 const inHall = (v) => v.x < -30.3 && v.x > -41 && v.z > -8.2 && v.z < 10.2;
 const inFig = (v) => Math.abs(v.x) < 9.6 && v.z < -79.2 && v.z > -88.2;
 function goTo(pt, who = me) {
@@ -1553,7 +1558,7 @@ function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = 
 
 /* ================= 12/14 사람 추모 광장 메뉴(별빛 동산과 같은 수준) =================
    우리 가족(함께 기리는 분 고르기·내 모습) · 꾸미기(빛으로 등불 색·국화·촛불·근조 리본) · 향 올리기(고른 분 추모관에 실제로)
-   · 등불(다른 분 화면에도) · 발도장(7일 보상·오늘의 위로·하루 편지) · 기억의 집(봉안당 자리) */
+   · 등불(다른 분 화면에도) · 발도장(7일 보상·오늘의 위로·하루 편지) · 기억의 동산(봉안당 자리) */
 const PZ = { get(k, d) { try { const v = localStorage.getItem('pz_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pz_' + k, JSON.stringify(v)); } catch (e) {} } };
 const kday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const escH = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1653,10 +1658,10 @@ function renderStampPZ() {
 }
 $('#pz-stamp-go').onclick = () => { if (PZ.get('stampDay', '') === kday()) return; PZ.set('stampDay', kday()); const tot = PZ.get('stampTotal', 0) + 1; PZ.set('stampTotal', tot); earn('stamp', tot % 7 === 0 ? 50 : 10, 1); renderStampPZ(); toast(tot % 7 === 0 ? '일곱 번의 마음이 모였어요! 빛 +50 ✨' : '오늘의 발도장을 찍었어요 🕯️'); };
 $('#f-stamp').onclick = () => { renderStampPZ(); openSheet('#s-stamp'); };
-// --- 기억의 집(봉안당): 자리로 걸어간다
-$('#f-seat').onclick = () => { location.href = '/3d/memory.html' + (MOBILE ? '?app=1&err=1' : ''); }; const _oldSeat = () => { if (window.COL_POS) { goTo(window.COL_POS.clone()); send(); toast('기억의 집으로 걸어가요'); } else location.href = '/create/'; };
+// --- 기억의 동산(봉안당): 자리로 걸어간다
+$('#f-seat').onclick = () => { location.href = '/3d/memory.html' + (MOBILE ? '?app=1&err=1' : ''); }; const _oldSeat = () => { if (window.COL_POS) { goTo(window.COL_POS.clone()); send(); toast('기억의 동산으로 걸어가요'); } else location.href = '/create/'; };
 
-// --- 기억의 집: 모신 분 찾기 · 그 칸으로 걸어가 불 밝히기 · 향 올리기
+// --- 기억의 동산: 모신 분 찾기 · 그 칸으로 걸어가 불 밝히기 · 향 올리기
 function hallRow(it) { return `<div class="hrow"><span class="no">${it.seat}</span><b>故 ${escH(it.name)}${it.title ? ' ' + escH(it.title) : ''}<small>${escH([it.born, it.died].filter(Boolean).join(' ~ '))}${it.incense ? ' · 향 ' + it.incense : ''}</small></b><button data-go="${it.seat}">자리로</button><button class="k" data-m="${escH(it.code)}">추모관</button></div>`; }
 function renderHall() {
   const q = $('#hall-q').value.trim(), L = (HALL.items || []).slice().sort((a, b) => a.seat - b.seat);
@@ -1675,7 +1680,7 @@ async function renderMine(L) {
   if (F === 'error' || !Array.isArray(F)) { el.innerHTML = head + '<p>내 추모관을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!F.length) { el.innerHTML = head + '<p>아직 만든 추모관이 없어요.</p><a class="btn k" href="/create/">추모관 만들기 · 무료</a>'; return; }
   el.innerHTML = head + F.map((m) => { const it = L.find((x) => x.code === m.code), seat = it ? it.seat : m.seat;
-    return `<div class="frow${seat ? ' on' : ''}"><b>故 ${escH(m.name)}<small>${seat ? `기억의 집 ${seat}번 자리에 모셨어요` : '아직 모시지 않았어요'}</small></b>${seat ? `<button class="k" data-go="${seat}">자리로 가기</button>` : `<button class="k" data-ens="${escH(m.code)}">모시기</button>`}</div>`; }).join('');
+    return `<div class="frow${seat ? ' on' : ''}"><b>故 ${escH(m.name)}<small>${seat ? `기억의 동산 ${seat}번 자리에 모셨어요` : '아직 모시지 않았어요'}</small></b>${seat ? `<button class="k" data-go="${seat}">자리로 가기</button>` : `<button class="k" data-ens="${escH(m.code)}">모시기</button>`}</div>`; }).join('');
 }
 async function enshrine(code, btn) {
   if (btn) { btn.disabled = true; btn.textContent = '모시는 중…'; }
@@ -1689,11 +1694,11 @@ async function enshrine(code, btn) {
     }
     const r = await GG.call('enshrine', { code }); seat = r.seat;
     const m = (famCache || []).find((x) => x.code === code); if (m) m.seat = seat;
-    await loadHall(); renderHall(); toast(`기억의 집 ${seat}번 자리에 모셨어요`);
+    await loadHall(); renderHall(); toast(`기억의 동산 ${seat}번 자리에 모셨어요`);
     setTimeout(() => { const b = document.querySelector(`#s-hall [data-go="${seat}"]`); if (b) b.click(); }, 500);
   } catch (e) { toast((e && e.message) || '모시지 못했어요. 잠시 뒤 다시 해 주세요'); if (btn) { btn.disabled = false; btn.textContent = '모시기'; } }
 }
-window.chumowonEnshrined = (code, seat) => { const m = (famCache || []).find((x) => x.code === code); if (m) m.seat = seat; loadHall().then(() => { renderHall(); toast(`기억의 집 ${seat}번 자리에 모셨어요`); }); };
+window.chumowonEnshrined = (code, seat) => { const m = (famCache || []).find((x) => x.code === code); if (m) m.seat = seat; loadHall().then(() => { renderHall(); toast(`기억의 동산 ${seat}번 자리에 모셨어요`); }); };
 function openHall() { renderHall(); openSheet('#s-hall'); loadHall().then(renderHall); }
 $('#hall-q').addEventListener('input', renderHall);
 $('#s-hall').addEventListener('click', (e) => {
@@ -1749,6 +1754,17 @@ function evBarP() { const d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCHou
   else el.hidden = true; }
 evBarP(); setInterval(evBarP, 20e3);
 function pzFrame(dt) { for (let i = SMOKE.length - 1; i >= 0; i--) { const o = SMOKE[i]; o.t += dt; if (o.t < 0) { o.sp.visible = false; continue; } o.sp.visible = true; o.sp.position.y += dt * 0.6; o.sp.position.x += Math.sin(o.t * 2 + o.ph) * dt * 0.1; o.sp.scale.setScalar(0.25 + o.t * 0.35); o.sp.material.opacity = Math.max(0, 0.5 - o.t * 0.18); if (o.t > 2.8) { scene.remove(o.sp); SMOKE.splice(i, 1); } } }
+
+/* 12/14 말풍선: 정해진 말만(욕설·개인정보 걱정 없이) — 실시간 q(번호)·qt(시각) */
+const PHR = ["안녕하세요", "반갑습니다", "함께 기억해요", "편히 쉬세요", "보고 싶어요", "힘내세요", "위로를 보냅니다", "고맙습니다", "오늘도 찾아왔어요", "같이 묵념해요", "따뜻한 하루 되세요", "당신 곁에 있어요", "사랑합니다", "또 올게요", "좋은 곳에서 평안하시길"];
+function bubble(p, text) { if (!p || !p.root) return; if (p.bub) p.root.remove(p.bub); const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.font = '600 40px "IBM Plex Sans KR", sans-serif'; const w = Math.min(504, g.measureText(text).width + 64);
+  g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect((512 - w) / 2, 6, w, 88, 40); g.fill(); g.beginPath(); g.moveTo(240, 92); g.lineTo(256, 118); g.lineTo(272, 92); g.fill(); g.fillStyle = '#3a2f3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true, color: '#e6e6e6' })); sp.scale.set(2.1, 0.525, 1); sp.position.y = 2.3; sp.renderOrder = 20; p.root.add(sp); p.bub = sp;
+  clearTimeout(p.bubT); p.bubT = setTimeout(() => { if (p.bub === sp) { p.root.remove(sp); p.bub = null; } }, 5500); }
+let talkAt = 0;
+document.getElementById('talk-list').innerHTML = PHR.map((x, i) => `<button class="btn" data-q="${i}" style="flex:0 0 auto">${x}</button>`).join('');
+document.getElementById('talk-list').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; if (Date.now() - talkAt < 3000) { toast('조금 뒤에 다시 말해 주세요'); return; } talkAt = Date.now(); const q = +b.dataset.q; bubble(me, PHR[q]); send({ q, qt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); document.getElementById('s-talk').hidden = true; });
+document.getElementById('talk').onclick = () => { document.getElementById('s-talk').hidden = false; };
 renderer.setAnimationLoop(() => {
   const nowT = performance.now();
   if (nowT - frameAt < 200) ftAvg += (nowT - frameAt - ftAvg) * 0.05; // 가려졌다 돌아온 긴 틈은 빼고 잰다
@@ -1794,7 +1810,7 @@ renderer.setAnimationLoop(() => {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
 /* 공간마다 테마곡(잔잔한 피아노, Pixabay 콘텐츠 라이선스): 공간마다 여러 곡을 차례로 틀고, 걸어가면 천천히 바뀐다 */
 const THEME = {
-  plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 5 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '기억의 집', n: 2 }
+  plaza: { name: '광장', n: 4 }, street: { name: '분향소 거리', n: 5 }, hill: { name: '장지 동산', n: 4 }, garden: { name: '기억의 동산', n: 2 }
 };
 const next = {}; // 공간마다 다음에 틀 곡 번호(처음엔 무작위)
 const players = [new Audio(), new Audio()].map((a) => { a.volume = 0; a.preload = 'none'; return a; });

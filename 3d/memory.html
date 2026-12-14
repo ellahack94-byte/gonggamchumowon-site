@@ -27,6 +27,7 @@ button{font-family:inherit}
 .brand span{font-size:12.5px;color:var(--sub);white-space:nowrap}
 .brand span em{font-style:normal;color:var(--pink);font-weight:600}
 .right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.talk{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 140px);z-index:4}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b}
 .stats{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 58px);text-align:center;font-size:12px;color:#4a3a30;background:rgba(255,248,236,.82);padding:5px 12px;border-radius:999px;white-space:nowrap;pointer-events:none;z-index:4}
@@ -132,13 +133,16 @@ setTimeout(function () {
   <div class="acts" id="c-acts"></div>
 </div>
 <div class="chips" id="chips" hidden></div>
-<button class="pill guide" id="guide">🗺️ 동산 안내</button>
+<button class="pill guide" id="guide">🧭 길 찾기</button>
 <div class="sheet" id="s-guide" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sg-t"><button class="x" data-close aria-label="닫기">✕</button>
-  <h2 id="sg-t">기억의 동산 안내</h2><p>누르면 그곳으로 바로 가요. 믿음과 상관없이 누구나 머물 수 있어요.</p><div class="mine" id="guide-list"></div></div></div>
+  <h2 id="sg-t">기억의 동산 길 찾기</h2><p>누르면 그곳으로 바로 가요. 믿음과 상관없이 누구나 머물 수 있어요.</p><div class="mine" id="guide-list"></div></div></div>
 <div class="sheet" id="s-tea" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="st-t"><button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="st-t">기억 찻집</h2><p>따뜻한 차 한 잔 하며 쉬어 가세요.</p><div class="shop" id="tea-list"></div></div></div>
 <div class="sheet" id="s-word" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sw-t"><button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="sw-t">위로의 기도</h2><div class="verse" id="word"></div><button class="btn" id="word-next" style="width:100%">다른 기도 보기</button></div></div>
+<button class="pill talk" id="talk" aria-label="말 걸기">💬 말 걸기</button>
+<div class="sheet" id="s-talk" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="stk-t"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="stk-t">말 걸기</h2><p>고른 말이 내 머리 위 말풍선으로 떠서, 지금 함께 있는 분들께 보여요. 서로 마음 편하도록 정해진 말만 쓸 수 있어요.</p><div class="talk-list" id="talk-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div></div>
 <nav class="bar" aria-label="기억의 동산 메뉴">
   <button id="b-fam"><span class="ic" aria-hidden="true">👪</span>모시기</button>
   <button id="b-find"><span class="ic" aria-hidden="true">🔎</span>찾아뵙기</button>
@@ -398,6 +402,7 @@ function upsert(key, v) {
   let o = LIVE.others.get(key); if (!o) { o = person(); o.root.position.set(v.x, 0, v.z); LIVE.others.set(key, o); } else if (Math.hypot(o.root.position.x - v.x, o.root.position.z - v.z) > 6) o.root.position.set(v.x, 0, v.z);
   skin(o, v.k); o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.b && v.b !== o.lastB) { if (o.lastB !== undefined) o.bow = 0; o.lastB = v.b; }
+  if (v.qt && v.qt !== o.lastQ) { if (o.lastQ !== undefined && typeof v.q === 'number' && PHR[v.q]) bubble(o, PHR[v.q]); o.lastQ = v.qt; }
   if (v.l && v.l !== o.lastL) { if (o.lastL !== undefined) launchLantern(o.root.position); o.lastL = v.l; }
   showCount();
 }
@@ -729,6 +734,17 @@ function townFrame(dt, t) {
   if (!reduceMotion) TEMPLE_LANT.forEach((o) => { o.l.position.y = o.y + Math.sin(t * 1.3 + o.k) * 0.04; o.l.rotation.z = Math.sin(t * 0.9 + o.k) * 0.08; });
 }
 
+
+/* 12/14 말풍선: 정해진 말만(욕설·개인정보 걱정 없이) — 실시간 q(번호)·qt(시각) */
+const PHR = ["안녕하세요", "반갑습니다", "함께 기억해요", "편히 쉬세요", "보고 싶어요", "힘내세요", "위로를 보냅니다", "고맙습니다", "오늘도 찾아왔어요", "같이 묵념해요", "따뜻한 하루 되세요", "당신 곁에 있어요", "사랑합니다", "또 올게요", "좋은 곳에서 평안하시길"];
+function bubble(p, text) { if (!p || !p.root) return; if (p.bub) p.root.remove(p.bub); const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.font = '600 40px "IBM Plex Sans KR", sans-serif'; const w = Math.min(504, g.measureText(text).width + 64);
+  g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect((512 - w) / 2, 6, w, 88, 40); g.fill(); g.beginPath(); g.moveTo(240, 92); g.lineTo(256, 118); g.lineTo(272, 92); g.fill(); g.fillStyle = '#3a2f3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true, color: '#e6e6e6' })); sp.scale.set(2.1, 0.525, 1); sp.position.y = 2.3; sp.renderOrder = 20; p.root.add(sp); p.bub = sp;
+  clearTimeout(p.bubT); p.bubT = setTimeout(() => { if (p.bub === sp) { p.root.remove(sp); p.bub = null; } }, 5500); }
+let talkAt = 0;
+document.getElementById('talk-list').innerHTML = PHR.map((x, i) => `<button class="btn" data-q="${i}" style="flex:0 0 auto">${x}</button>`).join('');
+document.getElementById('talk-list').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; if (Date.now() - talkAt < 3000) { toast('조금 뒤에 다시 말해 주세요'); return; } talkAt = Date.now(); const q = +b.dataset.q; bubble(me, PHR[q]); send({ q, qt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); document.getElementById('s-talk').hidden = true; });
+document.getElementById('talk').onclick = () => { document.getElementById('s-talk').hidden = false; };
 /* ---------- 그리기 ---------- */
 let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.88)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }

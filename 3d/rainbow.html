@@ -27,6 +27,7 @@ button{font-family:inherit}
 .brand span{font-size:12.5px;color:var(--sub);white-space:nowrap}
 .brand span em{font-style:normal;color:var(--pink);font-weight:600}
 .right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.talk{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 140px);z-index:4}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b}
 .stats{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 58px);text-align:center;font-size:12px;color:#4a3d52;background:rgba(255,255,255,.78);padding:5px 12px;border-radius:999px;white-space:nowrap;pointer-events:none;z-index:4}
@@ -133,11 +134,14 @@ setTimeout(function () {
   <div class="acts" id="c-acts"></div>
 </div>
 <div class="chips" id="chips" hidden></div>
-<button class="pill guide" id="guide">🗺️ 마을 안내</button>
+<button class="pill guide" id="guide">🧭 길 찾기</button>
 <div class="sheet" id="s-guide" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sg-t"><button class="x" data-close aria-label="닫기">✕</button>
-  <h2 id="sg-t">별빛 마을 안내</h2><p>누르면 그곳으로 바로 가요.</p><div class="mine" id="guide-list"></div></div></div>
+  <h2 id="sg-t">무지개 길 찾기</h2><p>누르면 그곳으로 바로 가요.</p><div class="mine" id="guide-list"></div></div></div>
 <div class="sheet" id="s-menu" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sm-t"><button class="x" data-close aria-label="닫기">✕</button>
-  <h2 id="sm-t">별빛 카페 메뉴</h2><p>주문하면 내 손에 음료가, 아이 앞에 간식이 놓여요.</p><div class="shop" id="menu-list"></div></div></div>
+  <h2 id="sm-t">몽실 카페 메뉴</h2><p>주문하면 내 손에 음료가, 아이 앞에 간식이 놓여요.</p><div class="shop" id="menu-list"></div></div></div>
+<button class="pill talk" id="talk" aria-label="말 걸기">💬 말 걸기</button>
+<div class="sheet" id="s-talk" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="stk-t"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="stk-t">말 걸기</h2><p>고른 말이 내 머리 위 말풍선으로 떠서, 지금 함께 있는 분들께 보여요. 서로 마음 편하도록 정해진 말만 쓸 수 있어요.</p><div class="talk-list" id="talk-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div></div>
 <nav class="bar" aria-label="별빛 동산 메뉴">
   <button id="b-pet"><span class="ic" aria-hidden="true">🐾</span>우리 아이</button>
   <button id="b-shop"><span class="ic" aria-hidden="true">🎀</span>꾸미기</button>
@@ -183,10 +187,10 @@ setTimeout(function () {
 <div class="sheet" id="s-shop" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sh-t">
   <button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="sh-t">우리 아이 꾸미기</h2>
-  <p>동산에 와서 마음을 전할 때마다 별빛이 모여요. 모은 별빛으로 아이를 꾸며 주세요. 돈으로 사는 게 아니라, 다녀간 마음으로만 모여요.</p>
-  <div class="pts"><span>모은 별빛</span><b id="pts">0</b></div>
+  <p>동산에 와서 마음을 전할 때마다 마음 구슬이 모여요. 모은 마음 구슬로 아이를 꾸며 주세요. 돈으로 사는 게 아니라, 다녀간 마음으로만 모여요.</p>
+  <div class="pts"><span>모은 마음 구슬</span><b id="pts">0</b></div>
   <div class="shop" id="shop"></div>
-  <p style="font-size:13px">별빛 모으는 법 · 발도장 +10 (7일째 +30 더) · 답장 쓰기 +5 · 선물 놓기 +3 (하루 3번) · 별 띄우기 +2 (하루 3번, 밤 9시 함께 별 띄우는 시간엔 두 배) · 쓰다듬기 +1 (하루 5번)<br>별빛과 꾸미기는 이 휴대폰에만 저장돼요.</p>
+  <p style="font-size:13px">마음 구슬 모으는 법 · 발도장 +10 (7일째 +30 더) · 답장 쓰기 +5 · 선물 놓기 +3 (하루 3번) · 별 띄우기 +2 (하루 3번, 밤 9시 함께 별 띄우는 시간엔 두 배) · 쓰다듬기 +1 (하루 5번)<br>별빛과 꾸미기는 이 휴대폰에만 저장돼요.</p>
 </div></div>
 
 <!-- 앱 소개(웹으로 들어왔을 때 한 번) -->
@@ -625,14 +629,14 @@ function earn(kind, n, cap) {
   if (cap && (e[kind] || 0) >= cap) return 0;
   e[kind] = (e[kind] || 0) + 1; store.set('earn', e);
   const pts = store.get('pts', 0) + n; store.set('pts', pts);
-  setTimeout(() => toast(`별빛 +${n} ✨ (모은 별빛 ${pts})`, 1800), 2700);
+  setTimeout(() => toast(`마음 구슬 +${n} 🔮 (모은 구슬 ${pts})`, 1800), 2700);
   return n;
 }
 function renderShop() {
   const pts = store.get('pts', 0), owned = store.get('owned', []), worn = store.get('worn', {});
   $('#pts').textContent = pts.toLocaleString();
   $('#shop').innerHTML = Object.entries(ACC).map(([id, a]) => { const has = owned.includes(id), on = worn[a.slot] === id;
-    return `<button class="item" data-acc="${id}" aria-pressed="${on}" ${!has && pts < a.price ? 'disabled' : ''}><span class="e">${a.e}</span>${a.n}<small>${has ? (on ? '입고 있어요 · 벗기' : '입히기') : `별빛 ${a.price}`}</small></button>`; }).join('');
+    return `<button class="item" data-acc="${id}" aria-pressed="${on}" ${!has && pts < a.price ? 'disabled' : ''}><span class="e">${a.e}</span>${a.n}<small>${has ? (on ? '입고 있어요 · 벗기' : '입히기') : `구슬 ${a.price}`}</small></button>`; }).join('');
 }
 $('#shop').addEventListener('click', (e) => {
   const b = e.target.closest('[data-acc]'); if (!b) return; const id = b.dataset.acc, a = ACC[id];
@@ -670,6 +674,7 @@ function upsert(key, v) {
   skin(o, v.k);
   o.target = new THREE.Vector3(v.tx, 0, v.tz);
   if (v.h && v.h !== o.lastH) { if (o.lastH !== undefined) hearts(o.root.position, 6); o.lastH = v.h; }
+  if (v.qt && v.qt !== o.lastQ) { if (o.lastQ !== undefined && typeof v.q === 'number' && PHR[v.q]) bubble(o, PHR[v.q]); o.lastQ = v.qt; }
   if (v.s && v.s !== o.lastS) { if (o.lastS !== undefined) launchStar(o.root.position); o.lastS = v.s; }
   showCount();
 }
@@ -835,7 +840,7 @@ async function renderMine() {
   if (L === 'oldapp') { el.innerHTML = '<p>앱의 "무지개 정원 → 3D 별빛 동산 들어가기"로 들어오면 내 아이가 여기에 보여요. (앱을 최신으로 업데이트해 주세요)</p>'; $('#p-custom').open = true; return; }
   if (L === 'error') { el.innerHTML = '<p>불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!L.length) { el.innerHTML = '<p>아직 반려동물 추모관이 없어요. 추모관을 만들면 이 동산에 자리가 생기고, 사진으로 3D도 만들 수 있어요.</p><button class="btn main" style="width:100%" data-mk>우리 아이 추모관 만들기</button>'; el.querySelector('[data-mk]').onclick = makeSeat; return; }
-  el.innerHTML = (L.length > 1 ? `<button class="btn main" data-all style="width:100%;margin-bottom:8px">🐾 ${L.length > 4 ? '네 아이' : '모두'} 함께 산책하기</button>` : '') + '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = pal && pal.code === m.code, inPack = pack.includes(m.code);
+  el.innerHTML = (L.length > 1 ? `<button class="btn main" data-all style="width:100%;margin-bottom:8px">🐾 ${L.length > 4 ? '네 아이' : '모두'} 데리고 걷기</button>` : '') + '<div class="mine">' + L.map((m) => { const it = (DATA.items || []).find((x) => x.code === m.code), on = pal && pal.code === m.code, inPack = pack.includes(m.code);
     return `<div class="mrow${on || inPack ? ' on' : ''}" data-row="${esc(m.code)}"><div class="h"><span>🐾</span><b>${esc(m.name || (it && it.name) || m.code)}</b>${it && it.m3d ? '<small>3D 있음</small>' : ''}${on ? '<small>· 함께 걷는 중</small>' : inPack ? '<small>· 같이 산책 중</small>' : ''}</div>
       <div class="r"><button class="main" data-walk="${esc(m.code)}">${on ? '함께 걷는 중' : '이 아이와 걷기'}</button>${L.length > 1 && !on ? `<button data-pack="${esc(m.code)}">${inPack ? '산책에서 빼기' : '같이 데려가기'}</button>` : ''}<button data-up="${esc(m.code)}">${it && it.m3d ? '사진으로 3D 다시 만들기' : '사진으로 3D 만들기'}</button></div><div class="up" data-upbox="${esc(m.code)}" hidden></div></div>`; }).join('') + '</div>';
   el.onclick = async (e) => {
@@ -987,8 +992,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicOn) music.play().catch(() => {}); };
 
 
-/* ================= 12/14 별빛 마을: 동산 둘레 네 곳(별꾹을 참고해 우리 것으로 새로 만듦) =================
-   남: 별빛 카페(테라스 앉기·주문·아이 간식) / 동: 함께 산책 정원·운동장(공 던지기·뛰어·물·간식) / 서: 별빛 수목원(아이 이름 나무) / 북: 별빛 해변(파도·파라솔·벤치)
+/* ================= 12/14 무지개 마을: 동산 둘레 네 곳(별꾹을 참고해 우리 것으로 새로 만듦) =================
+   남: 몽실 카페(테라스 앉기·주문·아이 간식) / 동: 나란히 산책길·놀이마당(공 던지기·뛰어·물·간식) / 서: 추억 나무숲(아이 이름 나무) / 북: 파랑 바닷가(파도·파라솔·벤치)
    소품은 Tripo로 만든 고품질 모형(assets/models/town/*.glb), 아직 없으면 간단한 모양으로 대신한다 */
 function glow(x, y, z, sc, col) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); sp.position.set(x, y, z); sp.scale.setScalar(sc); scene.add(sp); return sp; }
 const TOWN = { cafe: new THREE.Vector3(0, 0, 76), park: new THREE.Vector3(76, 0, 0), arbor: new THREE.Vector3(-76, 0, 0), beach: new THREE.Vector3(0, 0, -76) };
@@ -1002,12 +1007,12 @@ function placeModel(k, x, z, rot, h, fallback) { const g = new THREE.Group(); g.
 const SEATS_T = []; // 앉을 자리 { pos, rot, zone }
 const benchFb = (g) => { add(new THREE.BoxGeometry(1.5, 0.08, 0.45), M('#b07a4a'), 0, 0.45, 0, g); add(new THREE.BoxGeometry(1.5, 0.4, 0.06), M('#b07a4a'), 0, 0.72, -0.22, g); [-0.65, 0.65].forEach((x) => add(new THREE.BoxGeometry(0.06, 0.45, 0.4), M('#333'), x, 0.22, 0, g)); };
 function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); for (const sd of [-0.45, 0.45]) SEATS_T.push({ pos: new THREE.Vector3(x, 0, z).add(new THREE.Vector3(sd, 0, 0.05).applyAxisAngle(up, rot)), rot, zone }); }
-// --- 남: 별빛 카페
+// --- 남: 몽실 카페
 { const C = TOWN.cafe;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), M('#efe3cf', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 6), roughness: 0.8 })); pad.rotation.x = -Math.PI / 2; pad.position.set(C.x, 0.025, C.z + 2); pad.receiveShadow = true; scene.add(pad);
   placeModel('cafe', C.x, C.z + 8.5, Math.PI, 6.4, (g) => { add(new THREE.BoxGeometry(10, 4, 6), M('#fbe7d6'), 0, 2, 0, g); add(new THREE.ConeGeometry(7.5, 2.2, 4), M('#f3a9b8'), 0, 5.1, 0, g).rotation.y = Math.PI / 4; add(new THREE.BoxGeometry(8, 2.2, 0.05), new THREE.MeshStandardMaterial({ color: '#bfe3f7', emissive: '#ffd9a0', emissiveIntensity: 0.35 }), 0, 1.6, -3.03, g); });
   // 간판
-  { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#5b3f4a'; x.beginPath(); x.roundRect(6, 6, 500, 116, 30); x.fill(); x.fillStyle = '#fff3e0'; x.font = '700 64px "IBM Plex Sans KR", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('별빛 카페', 256, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#5b3f4a'; x.beginPath(); x.roundRect(6, 6, 500, 116, 30); x.fill(); x.fillStyle = '#fff3e0'; x.font = '700 64px "IBM Plex Sans KR", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('몽실 카페', 256, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); sg.position.set(C.x, 7.4, C.z + 4.4); sg.rotation.y = Math.PI; sg.scale.setScalar(1.4); scene.add(sg); }
   { const rf = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.35, 7.2), M('#f3d9c4', { roughness: 0.7 })); rf.position.set(C.x, 6.25, C.z + 8.7); rf.castShadow = true; scene.add(rf);
     const rg = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.18, 7.6), M('#e9a8b6')); rg.position.set(C.x, 6.5, C.z + 8.7); rg.castShadow = true; scene.add(rg); }
@@ -1020,7 +1025,7 @@ function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); 
   for (const sx of [-11, 11]) for (const sz of [-9, 0]) { add(new THREE.CylinderGeometry(0.4, 0.3, 0.5, 12), M('#c98a5a'), C.x + sx, 0.25, C.z + sz); add(new THREE.SphereGeometry(0.55, 14, 10), M('#7cc46a'), C.x + sx, 0.85, C.z + sz); }
   for (let i = 0; i < 10; i++) glow(C.x - 9 + i * 2, 3.2, C.z + 4.2, 0.6, '#ffd6a0');
 }
-// --- 동: 함께 산책 정원 + 운동장
+// --- 동: 나란히 산책 정원 + 운동장
 { const C = TOWN.park;
   const field = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), M('#9fd47a', { map: tex('assets/leafy_grass_diff.jpg', 10), roughness: 0.95 })); field.rotation.x = -Math.PI / 2; field.position.set(C.x, 0.02, C.z); field.receiveShadow = true; scene.add(field);
   // 둥근 산책길
@@ -1035,7 +1040,7 @@ function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); 
   add(new THREE.CylinderGeometry(0.28, 0.22, 0.12, 20), M('#f3b6c6'), C.x - 2.2, 0.06, C.z + 4); for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(0.08, 0.04, 0.04), M('#c98a5a'), C.x - 2.2 + Math.cos(k) * 0.1, 0.14, C.z + 4 + Math.sin(k) * 0.1);
   bench(C.x - 9.8, C.z - 5, Math.PI / 2, 'park'); bench(C.x - 9.8, C.z + 5, Math.PI / 2, 'park'); bench(C.x + 9.8, C.z + 5, -Math.PI / 2, 'park');
 }
-// --- 서: 별빛 수목원(아이 이름 나무)
+// --- 서: 추억 나무숲(아이 이름 나무)
 const ARBOR_SPOTS = [];
 { const C = TOWN.arbor;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), M('#8fc56a', { map: tex('assets/leafy_grass_diff.jpg', 10) })); pad.rotation.x = -Math.PI / 2; pad.position.set(C.x, 0.02, C.z); scene.add(pad);
@@ -1049,7 +1054,7 @@ function drawTrees() { treeObjs.forEach((o) => scene.remove(o)); treeObjs.length
   trees.forEach((t, i) => { const at = ARBOR_SPOTS[i % ARBOR_SPOTS.length]; const g = placeModel('sapling', at.x, at.z, 0, 1.6 + Math.min(1.4, (t.water || 0) * 0.1), (gg) => { add(new THREE.CylinderGeometry(0.06, 0.09, 1.0, 8), M('#6b4a32'), 0, 0.5, 0, gg); add(new THREE.SphereGeometry(0.6, 14, 10), M('#7cc46a'), 0, 1.3, 0, gg); });
     const lb = petLabel(`${t.name} 나무`); lb.position.y = 2.6 + Math.min(1.4, (t.water || 0) * 0.1); g.add(lb); treeObjs.push(g); }); }
 drawTrees();
-// --- 북: 별빛 해변
+// --- 북: 파랑 바닷가
 const SEA = { mesh: null, base: null };
 { const C = TOWN.beach;
   const sand = new THREE.Mesh(new THREE.PlaneGeometry(46, 17), M('#f6e6c2', { roughness: 1 })); sand.rotation.x = -Math.PI / 2; sand.position.set(C.x, 0.03, C.z); sand.receiveShadow = true; scene.add(sand);
@@ -1064,11 +1069,11 @@ const SEA = { mesh: null, base: null };
   { const g = new THREE.Group(); g.position.set(C.x - 1, 0, C.z + 1.5); scene.add(g); add(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 12), M('#e8cf9c'), 0, 0.2, 0, g); add(new THREE.CylinderGeometry(0.3, 0.38, 0.35, 12), M('#e8cf9c'), 0, 0.57, 0, g); for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 8), M('#e8cf9c'), Math.cos(k * 1.57) * 0.55, 0.15, Math.sin(k * 1.57) * 0.55, g); add(new THREE.ConeGeometry(0.03, 0.25, 6), M('#f08f97'), 0, 0.88, 0, g); }
   for (let k = 0; k < 14; k++) add(new THREE.SphereGeometry(0.08 + Math.random() * 0.06, 8, 6), M(['#fff3e0', '#f3b6c6', '#cfe8ff'][k % 3]), C.x - 18 + Math.random() * 36, 0.06, C.z - 6 + Math.random() * 10);
 }
-// 마을 안내판(각 장소 입구)
+// 길 찾기판(각 장소 입구)
 function signpost(x, z, rot, text) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); add(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), M('#6b4a32'), 0, 1.1, 0, g);
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x2 = c.getContext('2d'); x2.fillStyle = '#fffaf0'; x2.beginPath(); x2.roundRect(4, 4, 504, 120, 24); x2.fill(); x2.strokeStyle = '#c9a466'; x2.lineWidth = 6; x2.stroke(); x2.fillStyle = '#5b3f4a'; x2.font = '700 54px "IBM Plex Sans KR", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(text, 256, 66);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide })); m.position.y = 2.1; g.add(m); }
-signpost(2.4, 63, Math.PI, '☕ 별빛 카페'); signpost(63, -2.4, -Math.PI / 2, '🐾 산책 정원·운동장'); signpost(-63, 2.4, Math.PI / 2, '🌳 별빛 수목원'); signpost(-2.4, -63, 0, '🌊 별빛 해변');
+signpost(2.4, 63, Math.PI, '☕ 몽실 카페'); signpost(63, -2.4, -Math.PI / 2, '🐾 나란히 산책길·놀이마당'); signpost(-63, 2.4, Math.PI / 2, '🌳 추억 나무숲'); signpost(-2.4, -63, 0, '🌊 파랑 바닷가');
 
 
 // 12/14 마을 꾸미기: 마을 사이 빈 풀밭에 나무·덤불·꽃, 길가 가로등
@@ -1099,7 +1104,7 @@ for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let d = 48; d <=
 /* 마을에서 할 수 있는 일 */
 const zoneOf = (p) => { for (const [k, c] of Object.entries(TOWN)) if (Math.abs(p.x - c.x) < 14 && Math.abs(p.z - c.z) < 14) return k; return ''; };
 let curZone = '';
-const ZONE_NAME = { cafe: '별빛 카페', park: '산책 정원·운동장', arbor: '별빛 수목원', beach: '별빛 해변' };
+const ZONE_NAME = { cafe: '몽실 카페', park: '나란히 산책길·놀이마당', arbor: '추억 나무숲', beach: '파랑 바닷가' };
 const CHIPS = {
   cafe: [['sit', '🪑 테이블에 앉기'], ['menu', '☕ 메뉴 주문'], ['treat', '🍪 아이 간식']],
   park: [['ball', '🎾 공 던지기'], ['run', '🐕 뛰어!'], ['water', '💧 물'], ['treat', '🦴 간식'], ['sit', '🪑 벤치에 앉기']],
@@ -1140,8 +1145,8 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
   if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'menu') { $('#s-menu').hidden = false; } else if (k === 'treat' || k === 'water') petBowl(k);
   else if (k === 'ball') { if (me.sit) standUp(); throwBall(); } else if (k === 'run') { if (pet.obj) { pet.zoomies = 4; say('신난다!', 1800); } else toast('함께 걷는 아이가 없어요'); }
   else if (k === 'plant') plantTree(); else if (k === 'waterTree') waterTree(); });
-// 마을 안내(바로 가기)
-const GUIDE = [['pond', '🌈 별빛 연못(처음 자리)', new THREE.Vector3(0, 0, 8.8)], ['cafe', '☕ 별빛 카페', TOWN.cafe.clone().add(new THREE.Vector3(0, 0, -11))], ['park', '🐾 산책 정원·운동장', TOWN.park.clone().add(new THREE.Vector3(-11, 0, 0))], ['arbor', '🌳 별빛 수목원', TOWN.arbor.clone().add(new THREE.Vector3(11, 0, 0))], ['beach', '🌊 별빛 해변', TOWN.beach.clone().add(new THREE.Vector3(0, 0, 7))]];
+// 길 찾기(바로 가기)
+const GUIDE = [['pond', '🌈 무지개 연못(처음 자리)', new THREE.Vector3(0, 0, 8.8)], ['cafe', '☕ 몽실 카페', TOWN.cafe.clone().add(new THREE.Vector3(0, 0, -11))], ['park', '🐾 나란히 산책길·놀이마당', TOWN.park.clone().add(new THREE.Vector3(-11, 0, 0))], ['arbor', '🌳 추억 나무숲', TOWN.arbor.clone().add(new THREE.Vector3(11, 0, 0))], ['beach', '🌊 파랑 바닷가', TOWN.beach.clone().add(new THREE.Vector3(0, 0, 7))]];
 $('#guide-list').innerHTML = GUIDE.map(([k, n]) => `<button class="btn" data-g="${k}" style="text-align:left">${n}</button>`).join('');
 function goTo(k) { const g = GUIDE.find((x) => x[0] === k); if (!g) return; standUp(); const to = g[2].clone(), from = me.root.position.clone(), d = to.clone().sub(from);
   me.root.position.copy(to); me.target = null; camera.position.add(d); controls.target.add(d); if (pet.obj) pet.obj.root.position.copy(to).add(new THREE.Vector3(0.9, 0, 0.6)); for (const f of PACK) f.o.root.position.copy(to).add(new THREE.Vector3(-0.9, 0, 0.4));
@@ -1163,6 +1168,17 @@ function townFrame(dt, t) {
   if (SEA.mesh && !reduceMotion) { const a = SEA.mesh.geometry.attributes.position, B = SEA.base; for (let i = 0; i < a.count; i++) { const x = B[i * 3], zz = B[i * 3 + 2]; a.array[i * 3 + 1] = Math.sin(x * 0.18 + t * 1.2) * 0.12 + Math.cos(zz * 0.25 + t * 0.9) * 0.1; } a.needsUpdate = true; SEA.foam.position.z = TOWN.beach.z - 8.1 + Math.sin(t * 0.8) * 0.35; SEA.foam.material.opacity = 0.45 + Math.sin(t * 0.8) * 0.25; }
 }
 
+
+/* 12/14 말풍선: 정해진 말만(욕설·개인정보 걱정 없이) — 실시간 q(번호)·qt(시각) */
+const PHR = ["안녕하세요", "반가워요", "우리 아이 예쁘죠?", "같이 산책해요", "너무 귀여워요!", "힘내세요", "보고 싶다 우리 아이", "고마워요", "무지개 너머에서 행복하길", "또 만나요", "간식 줄까?", "같이 놀아요", "사랑해", "오늘도 왔어", "토닥토닥"];
+function bubble(p, text) { if (!p || !p.root) return; if (p.bub) p.root.remove(p.bub); const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.font = '600 40px "IBM Plex Sans KR", sans-serif'; const w = Math.min(504, g.measureText(text).width + 64);
+  g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect((512 - w) / 2, 6, w, 88, 40); g.fill(); g.beginPath(); g.moveTo(240, 92); g.lineTo(256, 118); g.lineTo(272, 92); g.fill(); g.fillStyle = '#3a2f3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true, color: '#e6e6e6' })); sp.scale.set(2.1, 0.525, 1); sp.position.y = 2.3; sp.renderOrder = 20; p.root.add(sp); p.bub = sp;
+  clearTimeout(p.bubT); p.bubT = setTimeout(() => { if (p.bub === sp) { p.root.remove(sp); p.bub = null; } }, 5500); }
+let talkAt = 0;
+document.getElementById('talk-list').innerHTML = PHR.map((x, i) => `<button class="btn" data-q="${i}" style="flex:0 0 auto">${x}</button>`).join('');
+document.getElementById('talk-list').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; if (Date.now() - talkAt < 3000) { toast('조금 뒤에 다시 말해 주세요'); return; } talkAt = Date.now(); const q = +b.dataset.q; bubble(me, PHR[q]); send({ q, qt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); document.getElementById('s-talk').hidden = true; });
+document.getElementById('talk').onclick = () => { document.getElementById('s-talk').hidden = false; };
 /* ---------- 빛 번짐 + 그리기 ---------- */
 let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.3, 0.45, 0.96)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
