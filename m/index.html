@@ -222,6 +222,7 @@ footer a { color: var(--sub); }
 
 .placebox .kv{display:grid;grid-template-columns:5.5em 1fr;gap:6px 12px;margin:10px 0 14px}.placebox .kv dt{color:var(--sub,#8a8378)}.placebox .kv dd{margin:0}
 </style>
+<script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../"><img src="../icon.png" alt="">공감 추모원</a><nav class="hd-nav" aria-label="바로 가기"><a href="/hall/">다른 추모관</a><a href="/bugo/">부고장</a></nav></div></header>
@@ -428,7 +429,7 @@ async function placeInfo(v) {
 async function letters(v) {
   const box = $('#lt-box');
   const u = await GG.user();
-  if (!GG.isMember(u)) { box.innerHTML = `<p class="lt-note">하늘 편지는 로그인한 뒤 쓸 수 있어요. <a href="/login/?next=${encodeURIComponent(location.pathname + location.search)}">로그인 · 회원가입</a></p>`; return; }
+  if (!GG.isMember(u)) { if (window.CMNudge) window.CMNudge.show('write', true); box.innerHTML = `<p class="lt-note">하늘 편지는 로그인한 뒤 쓸 수 있어요. <a href="/login/?next=${encodeURIComponent(location.pathname + location.search)}">로그인 · 회원가입</a></p>`; return; }
   const col = firebase.firestore().collection('users').doc(u.uid).collection('letters');
   const draw = async () => {
     let list = [];
@@ -446,6 +447,36 @@ async function letters(v) {
     });
   };
   draw();
+}
+
+// 12/14 대표님: 홈페이지에서도 추모관을 고친다(가족만). 앱과 같은 길로 저장한다
+//  이름·날짜 → registerMemorial(만든 분만) · 한 줄 글 → settings(가족) · 생애 이야기 → story(가족) · 영정 사진 → webPortrait(가족)
+async function editBox(v) {
+  const w = $('#edit-wrap'); if (!w || FIGP[v.code]) return;
+  let u = null; try { u = await GG.user(); } catch (e) {} if (!u || u.isAnonymous || !v.member) return;
+  w.innerHTML = `<button class="btn wide" id="ed-open" style="margin-top:14px;border:1px solid var(--line);background:transparent;color:inherit">✏️ 추모관 수정하기 (가족만 보여요)</button>
+  <form id="ed-form" hidden style="margin-top:12px;display:flex;flex-direction:column;gap:10px;text-align:left">
+    <label>성함·이름<input id="ed-name" maxlength="20" value="${esc(v.name)}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit"></label>
+    <div style="display:flex;gap:8px"><label style="flex:1">태어난 날<input id="ed-born" type="date" value="${esc(v.born)}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit"></label><label style="flex:1">${v.pet ? '무지개다리 건넌 날' : '돌아가신 날'}<input id="ed-died" type="date" value="${esc(v.died)}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit"></label></div>
+    <small style="opacity:.75">성함과 날짜는 추모관을 만든 분만 바꿀 수 있어요.</small>
+    <label>한 줄 글 (30자)<input id="ed-phrase" maxlength="30" value="${esc(v.phrase)}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit"></label>
+    <label>생애 이야기 (2000자)<textarea id="ed-bio" maxlength="2000" rows="5" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit">${esc((v.story && v.story.bio) || '')}</textarea></label>
+    <label>영정 사진 바꾸기 (고르지 않으면 그대로)<input id="ed-photo" type="file" accept="image/*"></label><img id="ed-prev" hidden alt="새 영정 사진 미리보기" style="max-width:160px;border-radius:10px">
+    <div style="display:flex;gap:8px"><button type="submit" class="btn gold" style="flex:1" id="ed-save">저장하기</button><button type="button" class="btn" id="ed-cancel" style="flex:0 0 auto;border:1px solid var(--line);background:transparent;color:inherit">닫기</button></div>
+  </form>`;
+  const f = $('#ed-form'); $('#ed-open').onclick = () => { f.hidden = false; $('#ed-open').hidden = true; }; $('#ed-cancel').onclick = () => { f.hidden = true; $('#ed-open').hidden = false; };
+  let jpeg = '';
+  $('#ed-photo').onchange = (e) => { const file = e.target.files && e.target.files[0]; if (!file) return; const im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const url = c.toDataURL('image/jpeg', 0.88); jpeg = url.split(',')[1]; $('#ed-prev').src = url; $('#ed-prev').hidden = false; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(file); };
+  f.onsubmit = async (e) => { e.preventDefault(); const b = $('#ed-save'); b.disabled = true; b.textContent = '저장하는 중…'; const done = [], fail = [];
+    const name = $('#ed-name').value.trim(), born = $('#ed-born').value, died = $('#ed-died').value, phrase = $('#ed-phrase').value.trim(), bio = $('#ed-bio').value.trim();
+    const ref = firebase.firestore().doc('memorials/' + v.code), ts = firebase.firestore.FieldValue.serverTimestamp();
+    if (name && (name !== v.name || born !== v.born || died !== v.died)) { try { await GG.call('registerMemorial', { code: v.code, name, born, died, target: v.pet ? 'pet' : 'person' }); done.push('성함·날짜'); } catch (x) { fail.push('성함·날짜: ' + (x.message || '만든 분만 바꿀 수 있어요')); } }
+    if (phrase !== v.phrase) { try { await ref.update({ 'settings.phrase': 'custom', 'settings.phraseText': phrase, updatedAt: ts }); done.push('한 줄 글'); } catch (x) { fail.push('한 줄 글'); } }
+    if (bio !== ((v.story && v.story.bio) || '')) { try { await ref.update({ 'story.bio': bio, updatedAt: ts }); done.push('생애 이야기'); } catch (x) { fail.push('생애 이야기'); } }
+    if (jpeg) { try { await GG.call('webPortrait', { code: v.code, jpeg }); done.push('영정 사진'); } catch (x) { fail.push('영정 사진: ' + (x.message || '올리지 못했어요')); } }
+    b.disabled = false; b.textContent = '저장하기';
+    if (fail.length) toast('일부를 저장하지 못했어요 — ' + fail.join(' · ')); else if (done.length) toast(done.join('·') + '을(를) 고쳤어요'); else toast('바뀐 내용이 없어요');
+    if (done.length) setTimeout(() => location.reload(), 1400); };
 }
 function render(v) {
   const pet = v.pet;
@@ -468,6 +499,7 @@ function render(v) {
     <div class="phrase">${esc(v.phrase)}</div>
     <div class="tally" id="tally" aria-live="polite"></div>
     <div class="tally visits" id="visits"></div>
+    <div id="edit-wrap"></div>
     ${v.gbOpen && v.notes.length ? `<a class="recent" href="#gb">“${esc(v.notes[0].text.length > 46 ? v.notes[0].text.slice(0, 46) + '…' : v.notes[0].text)}” <span>${esc(v.notes[0].name)}</span></a>` : ''}
   </section>
   <div class="acts one">
@@ -560,6 +592,7 @@ function render(v) {
   if ($('#wr-list')) $('#wr-list').addEventListener('click', (e) => { const b = e.target.closest('.wr-see'); if (b) seeWreath(Number(b.closest('li').dataset.i)); });
   $('#b-letter').onclick = () => letters(v);
   placeInfo(v);
+  editBox(v);
   $('#cancel').onclick = () => f.classList.remove('on');
   $('#cp').onclick = () => copy(v.code);
   $('#cplink').onclick = () => copy('https://b.gonggamchumowon.co.kr/m/' + v.code);

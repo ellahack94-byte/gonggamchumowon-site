@@ -480,6 +480,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -866,11 +867,45 @@ function makeVisitor(scene, cfg) {
       }
       arms[0].rotation.x = la; arms[1].rotation.x = ra;
       upper.rotation.x = bend; head.rotation.x = nod;
+      if (A.sk) A.sk.apply(moving, la, ra, bend, nod, ease, dt);
       upper.position.y = 0.68 + (moving ? Math.abs(Math.sin(A.walkT)) * 0.025 : Math.sin(t * 1.4) * 0.005);
     }
   };
   A.q = [A.walk(home), A.face(cfg.home[2])];
+  // 12/14 대표님: 추모관 안에서도 광장·동산과 같은 사람 모형(내가 고른 모습). 지금 인형은 움직임만 맡고 보이지 않는다
+  skinVisitor(A, root, legs, upper, held);
   return A;
+}
+const VIS_KINDS = ['man', 'woman', 'elder', 'girl', 'grandpa', 'midman', 'midwoman', 'youngman', 'boystudent', 'girlstudent', 'child', 'childgirl'];
+const VIS_H = { man: 1.74, woman: 1.63, elder: 1.55, girl: 1.62, grandpa: 1.66, midman: 1.72, midwoman: 1.6, youngman: 1.76, boystudent: 1.7, girlstudent: 1.6, child: 1.25, childgirl: 1.22 };
+const visGLB = {};
+function skinVisitor(A, root, legs, upper, held) {
+  let kind = 'man'; try { const v = JSON.parse(localStorage.getItem('pz_look') || '"man"'); if (VIS_KINDS.includes(v)) kind = v; } catch (e) {}
+  const ld = visGLB[kind] || (visGLB[kind] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${kind}.glb`, ok, undefined, no)));
+  ld.then((g) => {
+    const obj = SkeletonUtils.clone(g.scene); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((VIS_H[kind] || 1.7) / 0.96 / Math.max(0.1, bx.max.y - bx.min.y)); } root.add(wrap);
+    const mixer = new THREE.AnimationMixer(obj), acts = {}; g.animations.forEach((c) => { const cc = c.clone(); cc.tracks = cc.tracks.filter((t) => !t.name.endsWith('.position')); acts[cc.name] = mixer.clipAction(cc); acts[cc.name].play(); });
+    if (acts.walk) { acts.walk.setEffectiveWeight(0); acts.walk.timeScale = 1.3; }
+    const B = {}; obj.traverse((o) => { if (o.isBone) B[o.name] = o; });
+    // 예전 인형은 감춘다(손에 든 꽃·향은 새 모형의 오른손으로 옮긴다)
+    const keep = new Set(Object.values(held));
+    legs.forEach((l) => l.traverse((o) => { if (o.isMesh) o.visible = false; })); upper.traverse((o) => { if (o.isMesh && ![...keep].some((h) => h === o || h.getObjectById(o.id))) o.visible = false; });
+    if (B.R_Hand) { B.R_Hand.updateMatrixWorld(true); const ws = B.R_Hand.getWorldScale(new THREE.Vector3()).x || 1; for (const h of keep) { const was = h.position.clone(); h.removeFromParent(); h.scale.setScalar(1 / ws); h.position.set(0, (was.y + 0.5) / ws, 0); B.R_Hand.add(h); } }
+    const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = new THREE.Vector3();
+    const turn = (b, a) => { if (!b || !a) return; b.updateMatrixWorld(true); b.parent.getWorldQuaternion(q2); q.setFromAxisAngle(ax, a); b.quaternion.premultiply(q2.clone().invert().multiply(q).multiply(q2)); };
+    let ww = 0;
+    A.sk = { apply(moving, la, ra, bend, nod, ease, dt) {
+      ww += ((moving ? 1 : 0) - ww) * Math.min(1, dt * 6); if (acts.walk) acts.walk.setEffectiveWeight(ww * (1 - ease)); if (acts.idle) acts.idle.setEffectiveWeight(1 - ww * (1 - ease)); mixer.update(dt);
+      root.updateMatrixWorld(true); ax.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+      const armL = (1 - ww) * la, armR = (1 - ww) * ra; // 걸을 때 팔 흔들기는 걷기 동작에 맡긴다
+      turn(B.Spine01, bend * 0.6); turn(B.Spine02, bend * 0.4); turn(B.Head, nod * 0.9);
+      if (Math.abs(armR) > 0.05) { turn(B.R_Upperarm, armR * 0.9); turn(B.R_Forearm, armR * 0.5); }
+      if (Math.abs(armL) > 0.05) { turn(B.L_Upperarm, armL * 0.9); turn(B.L_Forearm, armL * 0.5); }
+      if (ease > 0) { turn(B.L_Thigh, -1.5 * ease); turn(B.R_Thigh, -1.5 * ease); turn(B.L_Calf, 0.35 * ease); turn(B.R_Calf, 0.35 * ease); }
+      wrap.position.y = -0.38 * ease / 0.96;
+    } };
+  }).catch(() => {});
 }
 
 function buildAltar() {

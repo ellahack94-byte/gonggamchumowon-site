@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
+[hidden]{display:none!important}
 /* 12/14 대표님: 사람 추모 공간도 별빛 동산처럼 한 분 한 분의 자리가 예쁘고 잘 보이게. 노을빛 '기억의 동산', 한 분마다 한옥 사당 */
 :root{--ink:#f5f2ec;--sub:#c4c6d4;--gold:#f0d9a6;--pink:#f2c9a0;--glass:rgba(28,22,30,.66);--line:rgba(255,255,255,.15)}
 *{box-sizing:border-box}
@@ -118,6 +119,7 @@ setTimeout(function () {
 <script type="importmap">
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>
+<script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
 <div class="top">
@@ -184,6 +186,7 @@ setTimeout(function () {
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeHub } from './hub.js?v=1';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -383,7 +386,7 @@ function skin(p, kind = 'man') {
 function skinTick(p, dt, moving) {
   if (!p.mixer) return; p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
   if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww); if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
-  p.mixer.update(reduceMotion ? 0 : dt); if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
+  p.mixer.update(dt); if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
   if (p.bow >= 0 && p.bones.Spine01) { const a = 0.55 * Math.sin(Math.PI * Math.min(1, p.bow)); _ax.set(1, 0, 0).applyQuaternion(p.root.quaternion); p.root.updateMatrixWorld(true);
     turnBoneWorld(p.bones.Spine01, _ax, a * 0.6); if (p.bones.Spine02) { p.bones.Spine02.updateMatrixWorld(true); turnBoneWorld(p.bones.Spine02, _ax, a * 0.4); } if (p.bones.Head) { p.bones.Head.updateMatrixWorld(true); turnBoneWorld(p.bones.Head, _ax, a * 0.3); } }
 }
@@ -434,6 +437,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8 || performance.now() - downAt[2] > 450) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  { const hb = ray.intersectObjects(HUB.targets, false)[0]; if (hb && hb.distance < 40 && HUB.hit(hb.object)) return; }
   const hh = ray.intersectObjects([bodyIM, roofIM, doorIM, baseIM], false)[0];
   if (hh && hh.instanceId !== undefined) { goSeat(SEATS[hh.instanceId]); return; }
   const fh = ray.intersectObjects(frames, true)[0]; if (fh) { let o = fh.object; while (o.parent && o.parent !== scene) o = o.parent; const i = frames.indexOf(o); if (i >= 0) { const no = [...FILLED.keys()][i]; goSeat(SEATS[no - 1]); return; } }
@@ -446,7 +450,7 @@ function walk(p, dt, t) {
   let moving = false;
   if (p.target) { const d = p.target.clone().sub(p.root.position); d.y = 0; const len = d.length();
     if (len < 0.12) { p.target = null; if (p === me && focusSeat) { const f = new THREE.Vector3(focusSeat.x, 0, focusSeat.z).sub(me.root.position); me.root.rotation.y = Math.atan2(f.x, f.z); } }
-    else { moving = true; const stepL = Math.min(len, p.speed * dt); p.root.position.addScaledVector(d.normalize(), stepL);
+    else { moving = true; const runK = p === me && len > 10 ? 2.6 : 1; if (p.acts && p.acts.walk) p.acts.walk.timeScale = 1.45 * (runK > 1 ? 1.7 : 1); const stepL = Math.min(len, p.speed * runK * dt); p.root.position.addScaledVector(d.normalize(), stepL);
       { const P = p.root.position, R = 5.8, r = Math.hypot(P.x, P.z) || 0.001; const tr = Math.hypot(p.target.x, p.target.z); if (tr < R) p.target.set(p.target.x / (tr || 1) * R, 0, p.target.z / (tr || 1) * R);
         if (r < R) { const nx = P.x / r, nz = P.z / r, tx = -nz, tz = nx, sg = (p.target.x * tx + p.target.z * tz) >= 0 ? 1 : -1; P.x = nx * R + tx * sg * stepL * 0.5; P.z = nz * R + tz * sg * stepL * 0.5; } }
       let diff = Math.atan2(d.x, d.z) - p.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); p.root.rotation.y += diff * Math.min(1, dt * 10); } }
@@ -503,7 +507,7 @@ async function loadFam() {
 }
 async function renderFam() {
   const el = $('#fam-list'); let F; try { F = await loadFam(); } catch (e) { F = 'error'; }
-  if (F === 'login') { el.innerHTML = `<p>로그인하면 내 추모관이 여기에 보이고, 바로 모실 수 있어요.</p><a class="btn main" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/login/?next=${encodeURIComponent('/3d/memory.html')}">로그인하고 내 가족 모시기</a>`; return; }
+  if (F === 'login') { if (window.CMNudge) window.CMNudge.show('enshrine'); el.innerHTML = `<p>로그인하면 내 추모관이 여기에 보이고, 바로 모실 수 있어요.</p><a class="btn main" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/login/?next=${encodeURIComponent('/3d/memory.html')}">로그인하고 내 가족 모시기</a>`; return; }
   if (F === 'app') { el.innerHTML = '<p>앱을 최신으로 업데이트하면 내 추모관이 여기에 보여요. 지금은 홈페이지에 로그인해서 모실 수 있어요.</p>'; return; }
   if (!Array.isArray(F)) { el.innerHTML = '<p>내 추모관을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!F.length) { el.innerHTML = '<p>아직 만든 추모관이 없어요.</p>'; return; }
@@ -700,7 +704,7 @@ async function playHymn() { if (hymnStop) { hymnStop(); hymnStop = null; toast('
     [1, 2, 4].forEach((hm, hi) => { const o = c.createOscillator(), g = c.createGain(); o.type = hi ? 'sine' : 'triangle'; o.frequency.value = f * hm; const amp = (vi ? 0.45 : 0.7) / (hi * 2 + 1); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(amp, a + 0.06); g.gain.setValueAtTime(amp, b - 0.05); g.gain.linearRampToValueAtTime(0, b); o.connect(g); g.connect(out); o.start(a); o.stop(b + 0.02); nodes.push(o); }); }));
   hymnStop = () => { nodes.forEach((o) => { try { o.stop(); } catch (e) {} }); out.disconnect(); };
   setTimeout(() => { hymnStop = null; }, (end - c.currentTime + 0.5) * 1000);
-  toast(`${h.no ? h.no + '장 ' : ''}${h.ko || ''} 찬송이 흘러나와요 (다시 누르면 멈춰요)`, 3600); }
+  toast(curZone === 'cathedral' ? `'${h.ko || ''}' 노래가 흘러나와요 (다시 누르면 멈춰요)` : `${h.no ? h.no + '장 ' : ''}${h.ko || ''} 찬송이 흘러나와요 (다시 누르면 멈춰요)`, 3600); }
 const WORDS = ['사랑하는 이를 먼저 보낸 마음을 아시는 분이시여, 오늘도 이 슬픔 곁에 함께 계셔 주소서.', '함께한 날들의 웃음과 따뜻함이 오래 기억되게 하시고, 그리움이 감사로 바뀌는 날을 주소서.', '남은 가족이 서로의 손을 놓지 않고, 서로에게 위로가 되게 하소서.', '아픔 없는 곳에서 평안히 쉬고 있음을 믿으며, 우리도 오늘 하루를 살아 낼 힘을 얻게 하소서.', '보고 싶은 마음이 밀려올 때, 혼자가 아님을 잊지 않게 하소서.', '떠난 이가 우리에게 남긴 사랑을, 우리가 또 다른 이에게 나누며 살게 하소서.', '눈물 흘리는 시간도 사랑의 다른 이름임을 알게 하시고, 그 눈물을 닦아 주소서.'];
 let wordI = Math.floor(Math.random() * WORDS.length);
 function showWord() { const nm = famName(); $('#word').textContent = (nm ? `故 ${nm} 님을 기억하며. ` : '') + WORDS[wordI++ % WORDS.length]; $('#s-word').hidden = false; }
@@ -722,8 +726,31 @@ function goTown(k) { const g = GUIDE.find((x) => x[0] === k); if (!g) return; st
   const look = k === 'pond' ? new THREE.Vector3(0, 0, 0) : TOWN[k], f = look.clone().sub(to); me.root.rotation.y = Math.atan2(f.x, f.z); send(); $('#s-guide').hidden = true; if (ZONE_NAME[k]) toast(`${ZONE_NAME[k]}에 왔어요`); }
 $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) goTown(b.dataset.g); });
 $('#guide').onclick = () => { $('#s-guide').hidden = false; };
+
+/* 12/14 길 찾기 지도: 누르면 그곳까지 걸어간다(멀면 뛰어서) · 네 갈래 입구 아치와 현판 */
+const MAPP = { pond: [0, 8.8, '🪷', '연꽃 연못'], arbor: [0, 65, '🌳', '추모 수목원·기억 찻집'], temple: [65, 0, '🪷', '공감 법당'], chapel: [-65, 0, '✝️', '공감 예배당'], cathedral: [0, -65, '⛪', '공감 성당'] };
+function drawMapM() { const S = 300, k = S / 190, X = (x) => S / 2 + x * k, Z = (z) => S / 2 + z * k, mp = me.root.position;
+  let svg = `<svg viewBox="0 0 ${S} ${S}" width="100%" style="max-width:340px;display:block;margin:6px auto;border-radius:18px;background:#3d4a35" role="img" aria-label="기억의 동산 지도"><circle cx="${S / 2}" cy="${S / 2}" r="${48 * k}" fill="#566b48"/>`;
+  for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) svg += `<line x1="${S / 2}" y1="${S / 2}" x2="${X(dx * 80)}" y2="${Z(dz * 80)}" stroke="#e6dccb" stroke-width="7" stroke-linecap="round"/>`;
+  svg += `<circle cx="${S / 2}" cy="${S / 2}" r="${5.4 * k}" fill="#6fa3b0"/>`;
+  for (const [id, [x, z, e, n]] of Object.entries(MAPP)) { if (id === 'pond') continue; const cx = X(x * 1.17), cy = Z(z * 1.17); svg += `<g data-go="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="17" fill="#fffaf0" stroke="#c9a466" stroke-width="3"/><text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="17">${e}</text><text x="${cx}" y="${cy + (z > 0 ? -24 : 34)}" text-anchor="middle" font-size="11" font-weight="700" fill="#f6e7c8">${n}</text></g>`; }
+  svg += `<circle cx="${X(mp.x)}" cy="${Z(mp.z)}" r="6" fill="#ffcf6a" stroke="#fff" stroke-width="2"/><text x="${X(mp.x) + 9}" y="${Z(mp.z) - 8}" font-size="10" font-weight="700" fill="#ffcf6a">나</text></svg>`; return svg; }
+function walkToM(id) { const [x, z] = MAPP[id], dest = new THREE.Vector3(x, 0, z), mp = me.root.position.clone(), path = [];
+  const onX = Math.abs(mp.z) < 3 && Math.abs(mp.x) > 6, onZ = Math.abs(mp.x) < 3 && Math.abs(mp.z) > 6, same = (onX && Math.abs(z) < 3 && Math.sign(x) === Math.sign(mp.x)) || (onZ && Math.abs(x) < 3 && Math.sign(z) === Math.sign(mp.z));
+  if (!same) { if (onX) path.push(new THREE.Vector3(Math.sign(mp.x) * 7, 0, 0)); else if (onZ) path.push(new THREE.Vector3(0, 0, Math.sign(mp.z) * 7)); else if (Math.hypot(mp.x, mp.z) > 7) path.push(new THREE.Vector3(mp.x, 0, mp.z).setLength(6.9));
+    path.push(Math.abs(z) < 3 ? new THREE.Vector3(Math.sign(x) * 7, 0, 0) : new THREE.Vector3(0, 0, Math.sign(z || 1) * 7)); }
+  path.push(dest); standUp(); me.path = path; me.target = me.path.shift(); focusSeat = null; $('#s-guide').hidden = true; toast(`${MAPP[id][3]}(으)로 가요`); send(); }
+$('#guide').onclick = () => { $('#guide-list').innerHTML = drawMapM() + '<p style="text-align:center;font-size:13px;margin:4px 0 10px">장소를 누르면 그곳까지 걸어가요(멀면 뛰어가요)</p>' + Object.entries(MAPP).map(([id, [, , e, n]]) => `<div style="display:flex;gap:6px"><button class="btn" data-go="${id}" style="flex:1;text-align:left">${e} ${n} · 걸어가기</button><button class="btn" data-g="${id}" style="flex:0 0 auto">바로</button></div>`).join(''); $('#s-guide').hidden = false; };
+$('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) walkToM(b.dataset.go); });
+for (const [id, dx, dz] of [['arbor', 0, 1], ['temple', 1, 0], ['chapel', -1, 0], ['cathedral', 0, -1]]) { const x = dx * 9.1, z = dz * 9.1, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(dx, dz); scene.add(g);
+  for (const sd of [-1.5, 1.5]) add(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 10), M('#7a2f24'), sd, 1.6, 0, g);
+  add(new THREE.BoxGeometry(4.0, 0.22, 0.5), M('#3f3d40'), 0, 3.25, 0, g); add(new THREE.BoxGeometry(3.4, 0.16, 0.3), M('#7a2f24'), 0, 2.85, 0, g);
+  const sg = signText(`${MAPP[id][2]} ${MAPP[id][3]} 가는 길`, 3.0, '#2b2230', '#f3d27a'); sg.position.set(0, 2.45, 0.08); sg.scale.setScalar(0.78); g.add(sg); const sb = sg.clone(); sb.rotation.y = Math.PI; sb.position.z = -0.08; g.add(sb); }
+// 길 중간 방향 표지(연못 쪽에서 보면 남은 거리)
+for (const [id, dx, dz] of [['arbor', 0, 1], ['temple', 1, 0], ['chapel', -1, 0], ['cathedral', 0, -1]]) for (const d of [30, 48]) signpost(dx * d + (dz ? 2.6 : 0), dz * d + (dx ? -2.6 : 0), Math.atan2(-dx, -dz), `${MAPP[id][2]} ${MAPP[id][3].split('·')[0]} ${65 - d}m`);
 const _axS = new THREE.Vector3();
 function townFrame(dt, t) {
+  if (!me.target && me.path && me.path.length) me.target = me.path.shift();
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
   if (me.sit && me.target) standUp();
@@ -745,6 +772,22 @@ let talkAt = 0;
 document.getElementById('talk-list').innerHTML = PHR.map((x, i) => `<button class="btn" data-q="${i}" style="flex:0 0 auto">${x}</button>`).join('');
 document.getElementById('talk-list').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; if (Date.now() - talkAt < 3000) { toast('조금 뒤에 다시 말해 주세요'); return; } talkAt = Date.now(); const q = +b.dataset.q; bubble(me, PHR[q]); send({ q, qt: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); document.getElementById('s-talk').hidden = true; });
 document.getElementById('talk').onclick = () => { document.getElementById('s-talk').hidden = false; };
+
+/* 12/14 서버 부르기: 앱(새 버전)이면 앱이 로그인한 계정으로, 홈페이지면 홈페이지 로그인으로 */
+const CALLS = new Map();
+window.__callDone = (id, ok, b64) => { const f = CALLS.get(id); if (!f) return; CALLS.delete(id); let v = {}; try { v = JSON.parse(decodeURIComponent(escape(atob(b64)))); } catch (e) {} if (ok) f.ok(v); else f.no(new Error(v.message || '잠시 뒤 다시 해 주세요')); };
+async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.ChumowonApp;
+  if (APP && window.__appCall && ch && ch.postMessage) return new Promise((ok, no) => { const id = Math.random().toString(36).slice(2, 10); CALLS.set(id, { ok, no }); ch.postMessage(JSON.stringify({ t: 'call', id, fn, data })); setTimeout(() => { if (CALLS.has(id)) { CALLS.delete(id); no(new Error('응답이 늦어요. 잠시 뒤 다시 해 주세요')); } }, 60000); });
+  if (APP && !window.__appCall) throw new Error('앱을 최신 버전으로 업데이트하면 올릴 수 있어요');
+  await loadFb(); const u = await GG.user(); if (!GG.isMember(u)) { const kind = { storyPost: 'upload', storyReact: 'write', rainbowPlace: 'pet', enshrine: 'enshrine' }[fn] || 'write'; if (window.CMNudge) window.CMNudge.show(kind, true); else location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('로그인한 뒤 할 수 있어요'); }
+  return GG.call(fn, data); }
+/* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
+const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
+const HUB = makeHub({ THREE, scene, space: 'person', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#2b2230', accent: '#c9a466', wood: '#5b4130' },
+  place: { board: hubAt(45), screen: hubAt(135), notice: hubAt(-45), map: hubAt(-135) },
+  mapLabels: [['🌳 수목원·찻집', 0, 1], ['⛪ 성당', 0, -1], ['🪷 법당', 1, 0], ['✝️ 예배당', -1, 0]],
+  noticeLines: () => [`모신 분 ${(DATA.items || []).length}`, `함께 있는 분 ${LIVE.others.size + 1}명`, `오늘 내 발도장 ${PZ.get('stampDay', '') === kday() ? '찍음' : '아직'}`, '밤 9시 함께 묵념해요'],
+  onMap: () => { $('#guide').click(); }, onNotice: () => { $('#guide').click(); } });
 /* ---------- 그리기 ---------- */
 let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.88)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
@@ -755,7 +798,7 @@ renderer.setAnimationLoop(() => {
   if (frameNo % 4 === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const o of LIVE.others.values()) walk(o, dt, t);
-  const before = me.root.position.clone(); walk(me, dt, t); townFrame(dt, t); const moved = me.root.position.clone().sub(before); camera.position.add(moved); controls.target.add(moved);
+  const before = me.root.position.clone(); walk(me, dt, t); townFrame(dt, t); HUB.frame(t); const moved = me.root.position.clone().sub(before); camera.position.add(moved); controls.target.add(moved);
   const mp = me.root.position; let best = null, bd = 3.4; for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
   if (best) { focusSeat = best; showSeat(best); } else if (!me.target && cardKey) { $('#card').hidden = true; cardKey = ''; focusSeat = null; }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.life -= dt; f.o.position.addScaledVector(f.v, dt); if (f.life <= 0) { scene.remove(f.o); FX.splice(i, 1); } }

@@ -958,7 +958,7 @@ function play(d, name) {
   a.reset().fadeIn(0.4).play(); if (d.cur && d.clips[d.cur]) d.clips[d.cur].fadeOut(0.4); d.cur = name;
 }
 function dogStep(d, dt) {
-  d.mixer.update(reduceMotion ? 0 : dt);
+  d.mixer.update(dt);
   if (reduceMotion) return;
   if (d.mode === 'rest' || !d.target) {
     d.wait -= dt;
@@ -1118,7 +1118,7 @@ function skinTick(p, dt, moving) {
   p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
   if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww);
   if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
-  p.mixer.update(reduceMotion ? 0 : dt);
+  p.mixer.update(dt);
   // 걷기 동작이 앞으로 밀고 나가지 않게 엉덩이를 제자리에 둔다(위아래 출렁임만 남긴다)
   if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
   if (p.bow >= 0 && p.bones.Spine01) {

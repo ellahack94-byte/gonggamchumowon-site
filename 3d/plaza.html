@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
+[hidden]{display:none!important}
 :root{--ink:#f4f1ea;--sub:#c9c6bf;--gold:#e8d3a2;--glass:rgba(16,18,22,.62);--line:rgba(255,255,255,.14)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#101216;color:var(--ink);font-family:'IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;-webkit-tap-highlight-color:transparent}
@@ -18,7 +19,8 @@ canvas{display:block;touch-action:none}
 .brand{display:flex;flex-direction:column;gap:2px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
 .brand b{font-family:'Song Myung',serif;font-weight:400;font-size:26px;color:var(--gold);letter-spacing:.02em}
 .brand span{font-size:12.5px;color:var(--sub)}
-.talk{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 96px);z-index:4}
+.talk{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 140px);z-index:4}
+.guide{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 96px);z-index:4}
 .pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;font-weight:600}
 .pill i{width:8px;height:8px;border-radius:50%;background:#7fd18b;box-shadow:0 0 8px #7fd18b;animation:p 2s ease-in-out infinite}
 @keyframes p{50%{opacity:.35}}
@@ -127,6 +129,7 @@ canvas{display:block;touch-action:none}
 <script type="importmap">
 { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
 </script>
+<script src="/js/nudge.js?v=1" defer></script>
 </head>
 <body>
 <div class="top">
@@ -139,6 +142,9 @@ canvas{display:block;touch-action:none}
   <div><small id="near-label">가까운 곳</small><strong id="near">추모의 불</strong><em id="near-sub">광장 한가운데 · 함께 묵념해요</em></div>
   <button id="go">묵념하기</button>
 </div>
+<button class="pill guide" id="guide">🧭 길 찾기</button>
+<div class="sheet" id="s-guide" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sgd-t"><button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="sgd-t">추모 광장 길 찾기</h2><p>누르면 그곳까지 걸어가요(멀면 뛰어가요).</p><div id="guide-list" style="display:flex;flex-direction:column;gap:8px"></div></div></div>
 <button class="pill talk" id="talk" aria-label="말 걸기">💬 말 걸기</button>
 <div class="sheet" id="s-talk" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="stk-t"><button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="stk-t">말 걸기</h2><p>고른 말이 내 머리 위 말풍선으로 떠서, 지금 함께 있는 분들께 보여요. 서로 마음 편하도록 정해진 말만 쓸 수 있어요.</p><div class="talk-list" id="talk-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div></div>
@@ -962,7 +968,7 @@ function play(d, name) {
   a.reset().fadeIn(0.4).play(); if (d.cur && d.clips[d.cur]) d.clips[d.cur].fadeOut(0.4); d.cur = name;
 }
 function dogStep(d, dt) {
-  d.mixer.update(reduceMotion ? 0 : dt);
+  d.mixer.update(dt);
   if (reduceMotion) return;
   if (d.mode === 'rest' || !d.target) {
     d.wait -= dt;
@@ -1122,7 +1128,7 @@ function skinTick(p, dt, moving) {
   p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
   if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww);
   if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
-  p.mixer.update(reduceMotion ? 0 : dt);
+  p.mixer.update(dt);
   // 걷기 동작이 앞으로 밀고 나가지 않게 엉덩이를 제자리에 둔다(위아래 출렁임만 남긴다)
   if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
   if (p.bow >= 0 && p.bones.Spine01) {
@@ -1248,7 +1254,8 @@ function walk(p, dt, t) {
     if (len < 0.15) { p.target = p.route && p.route.length ? p.route.shift() : null; }
     else {
       moving = true;
-      const step = Math.min(len, p.speed * dt);
+      const runK = p === me && len > 10 ? 2.6 : 1; if (p.acts && p.acts.walk) p.acts.walk.timeScale = 1.45 * (runK > 1 ? 1.7 : 1);
+      const step = Math.min(len, p.speed * runK * dt);
       const dir = d.normalize(), pos = p.root.position;
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       if (!blocked(nx, nz) || blocked(pos.x, pos.z)) { pos.x = nx; pos.z = nz; } // 이미 안에 있으면 빠져나오게 둔다
@@ -1415,6 +1422,11 @@ const SPOTS = [
   { name: '기억의 동산', sub: '한 분마다 한옥 사당 · 내 가족을 모시고 향을 올려요', pos: new THREE.Vector3(-30.2, 0, 1), act: 'memhall', btn: '들어가기' }
 ];
 let near = SPOTS[0];
+// 12/14 길 찾기: 광장의 주요 장소(공개 추모관·장지 한 분씩은 '추모의 전당'·'장지 동산'으로 묶음)
+{ const G = SPOTS.filter((s) => !["hall", "grave"].includes(s.act)), escH = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  $('#guide-list').innerHTML = G.map((s, i) => `<button class="btn" data-sp="${i}" style="text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px">${escH(s.name)}<br><small style="opacity:.7">${escH(s.sub)}</small></button>`).join('');
+  $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b) return; const sp = G[+b.dataset.sp]; $('#s-guide').hidden = true; goTo(sp.pos.clone()); toast(`${sp.name}(으)로 가요`); });
+  $('#guide').onclick = () => { $('#s-guide').hidden = false; }; }
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
 $('#go').addEventListener('click', () => {
   if (near.act === 'bow') { me.bow = 0; send({ b: LIVE.d ? LIVE.d.serverTimestamp() : 0 }); toast('함께 계신 분들 화면에도 묵념하는 모습이 보여요'); }
@@ -1588,7 +1600,7 @@ async function loadFam() {
 }
 async function renderFam() {
   const el = $('#fam-list'); let L; try { L = await loadFam(); } catch (e) { L = 'error'; }
-  if (L === 'login') { el.innerHTML = `<p>로그인하면 내 가족 추모관이 여기에 보여요.</p><a class="btn k" href="/login/?next=${encodeURIComponent('/3d/plaza.html')}">로그인하고 우리 가족 불러오기</a>`; return; }
+  if (L === 'login') { if (window.CMNudge) window.CMNudge.show('enshrine'); el.innerHTML = `<p>로그인하면 내 가족 추모관이 여기에 보여요.</p><a class="btn k" href="/login/?next=${encodeURIComponent('/3d/plaza.html')}">로그인하고 우리 가족 불러오기</a>`; return; }
   if (L === 'app') { el.innerHTML = '<p>앱을 최신으로 업데이트하면 내 가족 추모관이 여기에 보여요.</p>'; return; }
   if (L === 'error') { el.innerHTML = '<p>불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!L.length) { el.innerHTML = '<p>아직 모신 분이 없어요. 추모관을 만들면 이곳에서 바로 향을 올리고 편지를 쓸 수 있어요.</p><a class="btn k" href="/create/">추모관 만들기 · 무료</a>'; return; }
@@ -1675,7 +1687,7 @@ async function renderMine(L) {
   const el = $('#hall-mine'); let F;
   try { F = await loadFam(); } catch (e) { F = 'error'; }
   const head = '<label class="f">내 가족 모시기</label>';
-  if (F === 'login') { el.innerHTML = head + `<p>로그인하면 내 추모관이 여기에 보이고, 바로 모실 수 있어요.</p><a class="btn k" href="/login/?next=${encodeURIComponent('/3d/plaza.html?open=hall')}">로그인하고 내 가족 모시기</a>`; return; }
+  if (F === 'login') { if (window.CMNudge) window.CMNudge.show('enshrine'); el.innerHTML = head + `<p>로그인하면 내 추모관이 여기에 보이고, 바로 모실 수 있어요.</p><a class="btn k" href="/login/?next=${encodeURIComponent('/3d/plaza.html?open=hall')}">로그인하고 내 가족 모시기</a>`; return; }
   if (F === 'app') { el.innerHTML = head + '<p>앱을 최신으로 업데이트하면 내 추모관이 여기에 보여요.</p>'; return; }
   if (F === 'error' || !Array.isArray(F)) { el.innerHTML = head + '<p>내 추모관을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   if (!F.length) { el.innerHTML = head + '<p>아직 만든 추모관이 없어요.</p><a class="btn k" href="/create/">추모관 만들기 · 무료</a>'; return; }
