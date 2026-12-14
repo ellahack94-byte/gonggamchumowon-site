@@ -1376,6 +1376,13 @@ function makeCup(col) { const c = new THREE.Group(); add(new THREE.CylinderGeome
 function makePlate(col) { const c = new THREE.Group(); add(new THREE.CylinderGeometry(0.16, 0.13, 0.03, 20), M('#f4efe6'), 0, 0.015, 0, c); for (let i = 0; i < 4; i++) { const b = add(new THREE.BoxGeometry(0.08, 0.035, 0.035), M(col), Math.cos(i * 1.6) * 0.06, 0.045, Math.sin(i * 1.6) * 0.06, c); b.rotation.y = i; } return c; }
 function holdIn(obj, boneName, off) { let h = null; if (me.model) me.model.traverse((o) => { if (o.isBone && o.name === boneName) h = o; }); obj.removeFromParent();
   if (h) { h.updateMatrixWorld(true); const ws = h.getWorldScale(new THREE.Vector3()).x || 1; obj.scale.setScalar(1 / ws); obj.position.set(0, off / ws, 0); obj.rotation.set(0, 0, 0); h.add(obj); } else { obj.scale.setScalar(1); obj.position.set(0.28, 1.0, 0.25); me.root.add(obj); } }
+// 12/14 츄르: 앉은 채 손에 츄르를 쥐고 내밀면 아이가 다가와 핥아 먹는다(30초에 한 번)
+let churuAt = 0;
+function feedChuru() { if (!pet.obj) { toast('함께 있는 아이가 없어요'); return; } if (CARE.task || pet.eatT > 0) { toast('아이가 먹는 중이에요. 다 먹으면 줘요'); return; } if (performance.now() - churuAt < 30000) { toast('조금 있다가 또 줘요. 너무 많이 먹으면 배탈 나요'); return; } churuAt = performance.now();
+  const g = new THREE.Group(); const tube = add(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 10), M('#ff9f6b', { roughness: 0.5 }), 0, 0.06, 0, g); tube.castShadow = false; add(new THREE.CylinderGeometry(0.019, 0.019, 0.05, 10), M('#ffffff'), 0, -0.05, 0, g).castShadow = false; add(new THREE.SphereGeometry(0.02, 8, 6), M('#e8b07a'), 0, 0.17, 0, g);
+  holdIn(g, 'R_Hand', 0.05); const r = me.root.rotation.y, side = new THREE.Vector3(Math.cos(r), 0, -Math.sin(r));
+  CARE.task = { at: me.root.position.clone().setY(me.root.position.y).addScaledVector(side, -0.75).add(new THREE.Vector3(-Math.sin(r) * 0.15, 0, -Math.cos(r) * 0.15)), t: 0, dur: 4.5, kind: 'churu', obj: g };
+  say('츄르다! 츄르!', 1800); }
 function staffSay(i, text) { const st = ROOM.staff[i]; if (st) { if (typeof bubble === 'function') bubble(st, text); } }
 function openMenu() { const el = $('#menu-list');
   el.innerHTML = '<div style="grid-column:1/-1;font-weight:700;margin:2px 0">보호자를 위한 한 잔</div>' + MENU_D.map(([id, n, sub]) => `<button class="item" data-md="${id}" aria-pressed="${ORD.d === id}"><span class="e">☕</span>${n}<small>${sub}</small></button>`).join('')
@@ -1425,7 +1432,7 @@ renderChips = function () { const el = $('#chips');
     if (ORD.stage === 'making') { L.push(['wait', `⏳ 만드는 중… ${Math.max(0, Math.ceil((ORD.readyAt - performance.now()) / 1000))}초`]); L.push(['cancel', '✕ 주문 취소']); }
     if (ORD.stage === 'ready') L.push(['pickup', '🛎️ 받는 곳으로 가기']);
     if (ORD.stage === 'carrying') L.push(['sitIn', '🪑 빈 탁자에 앉기']);
-    if (ORD.stage === 'seated') { if (ORD.cup) L.push(['sip', '☕ 한 모금']); L.push(['pat', '🤲 아이 쓰다듬기']); L.push(['standIn', '🧍 일어나기']); }
+    if (ORD.stage === 'seated') { if (ORD.cup) L.push(['sip', '☕ 한 모금']); if (pet.obj) L.push(['churu', '🐟 츄르 주기']); L.push(['pat', '🤲 아이 쓰다듬기']); L.push(['standIn', '🧍 일어나기']); }
     if (ORD.stage === 'done') { L.push(['sitIn', '🪑 다시 앉기']); L.push(['tidy', '🧺 받은 메뉴 정리하기']); }
     el.innerHTML = L.map(([k, n]) => `<button data-r="${k}" ${k === 'wait' ? 'disabled' : ''}>${n}</button>`).join(''); return; }
   _renderChips0();
@@ -1434,7 +1441,7 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
     if (k === 'order') { me.target = ROOM.local(-2.6, 2.25); me.onArrive = () => { me.root.rotation.y = 0; openMenu(); }; }
     else if (k === 'cancel') { clearOrder(); const st = ROOM.staff[1]; if (st) st.target = st.home.clone(); toast('주문을 취소했어요'); renderChips(); }
     else if (k === 'tidy') { clearOrder(); toast('받은 메뉴를 정리했어요. 새로 주문할 수 있어요'); renderChips(); }
-    else if (k === 'pickup') goPickup(); else if (k === 'sitIn') goSitInside(); else if (k === 'sip') sip(); else if (k === 'standIn') leaveSeat();
+    else if (k === 'churu') feedChuru(); else if (k === 'pickup') goPickup(); else if (k === 'sitIn') goSitInside(); else if (k === 'sip') sip(); else if (k === 'standIn') leaveSeat();
     else if (k === 'pat') { if (pet.obj) { pet.patT = 3; hearts(pet.obj.root.position, 8); say('좋아!'); } } return; }
   const z = e.target.closest('[data-z="enter"]'); if (z) goEnterCafe(); });
 // 매 프레임: 도착하면 할 일, 길 찾기 경로, 주문 준비 시간, 직원 걷기
@@ -1492,7 +1499,7 @@ function careFrame(o, dist, dt) {
   const p = o.root.position; if (CARE.lastPos) CARE.walked += Math.hypot(p.x - CARE.lastPos.x, p.z - CARE.lastPos.z); CARE.lastPos = p.clone();
   if (!CARE.poop && !CARE.bag && !CARE.task && !CARE.run && CARE.walked > 140 && !INSIDE && Math.random() < 0.02) { CARE.walked = 0; const g = new THREE.Group(); g.position.copy(p).setY(0); g.position.x -= Math.sin(o.root.rotation.y) * 0.4; g.position.z -= Math.cos(o.root.rotation.y) * 0.4; scene.add(g);
     for (let i = 0; i < 3; i++) add(new THREE.SphereGeometry(0.07 - i * 0.015, 10, 8), M('#7a5230', { roughness: 0.9 }), 0, 0.05 + i * 0.06, 0, g); CARE.poop = g; toast('아이가 볼일을 봤어요. "치우기"로 깨끗이 해 주세요', 3200); renderChips(); }
-  const T = CARE.task; if (T) { if (dist < 0.55) { T.t += dt; if (T.water) T.water.position.y = 0.09 - Math.min(1, T.t / T.dur) * 0.05; if (T.t >= T.dur) { scene.remove(T.obj); CARE.task = null; hearts(o.root.position, 6); say(T.kind === 'water' ? '시원하다! 고마워' : '냠냠, 맛있어!', 2400); earn(T.kind === 'water' ? 'water' : 'treat', 1, 3); } return true; } return false; }
+  const T = CARE.task; if (T) { if (dist < (T.kind === 'churu' ? 0.45 : 0.55)) { T.t += dt; if (T.water) T.water.position.y = 0.09 - Math.min(1, T.t / T.dur) * 0.05; if (T.t >= T.dur) { T.obj.removeFromParent(); CARE.task = null; hearts(o.root.position, 6); say(T.kind === 'water' ? '시원하다! 고마워' : T.kind === 'churu' ? `츄르 최고야! ${pal ? pal.call || '엄마' : '엄마'} 고마워` : '냠냠, 맛있어!', 2400); earn(T.kind === 'water' ? 'water' : 'treat', 1, 3); } return true; } return false; }
   const R = CARE.run; if (R) { R.t += dt; if (R.phase === 'out' && (dist < 0.6 || R.t > 6)) { R.phase = 'back'; R.t = 0; } else if (R.phase === 'back' && (dist < 0.6 || R.t > 8)) { CARE.run = null; hearts(o.root.position, 5); say('헥헥, 재밌다!', 2000); earn('play', 1, 5); } }
   return false;
 }
