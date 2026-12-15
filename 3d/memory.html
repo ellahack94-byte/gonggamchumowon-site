@@ -216,7 +216,8 @@ const PLAZA = '/3d/plaza.html' + (APP ? '?app=1&err=1' : '');
 $('#back').href = PLAZA; $('#b-plaza').onclick = () => { location.href = PLAZA; };
 
 /* ---------- 그리기 준비: 노을빛 저녁 ---------- */
-const MAX_PR = Math.min(devicePixelRatio || 1, APP ? 1.5 : 2);
+const MAX_PR = Math.min(devicePixelRatio || 1, 2); /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
+const PR_MIN = Math.min(MAX_PR, 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PR); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -1040,9 +1041,12 @@ const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render
 let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.88)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
 const clock = new THREE.Clock(); let frameNo = 0, ft = 16, lastT = performance.now(), lowQ = false;
+function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 renderer.setAnimationLoop(() => {
   const now = performance.now(); ft += (now - lastT - ft) * 0.05; lastT = now; frameNo++;
-  if (!lowQ && frameNo > 180 && ft > (APP ? 24 : 32)) { lowQ = true; renderer.setPixelRatio(1); if (composer) composer.setPixelRatio(1); }
+  if (frameNo > 180 && frameNo % 60 === 0) { const slow = ft > (APP ? 24 : 32); // 느리면: 먼저 빛 번짐을 끄고, 그래도 느리면 화질을 0.25씩. 넉넉해지면 다시 올린다
+    if (slow) { fastN = 0; if (++slowN >= 2) { slowN = 0; if (!lowQ) lowQ = true; else if (prNow > PR_MIN) setPR(Math.max(PR_MIN, prNow - 0.25)); } }
+    else { slowN = 0; if (ft < 18 && prNow < MAX_PR && ++fastN >= 5) { fastN = 0; setPR(Math.min(MAX_PR, prNow + 0.25)); } } }
   if (frameNo % 4 === 0) renderer.shadowMap.needsUpdate = true;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const o of LIVE.others.values()) walk(o, dt, t);
