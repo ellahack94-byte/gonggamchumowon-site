@@ -161,7 +161,13 @@ window.figBrowser = (box, figs, card, opts) => {
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   if (!mobile || /; wv\)|chumowon/i.test(navigator.userAgent)) return;
   if (Date.now() - Number(get('gg_appask') || 0) < 3 * 864e5) return;
+  // 12/15 대표님: 이미 로그인한 분에게는 '앱 받기' 안내를 띄우지 않는다(이 브라우저의 로그인 기록만 읽는다)
+  let member = false;
+  try { const rq = indexedDB.open('firebaseLocalStorageDb'); rq.onupgradeneeded = (e) => { try { e.target.transaction.abort(); } catch (x) {} };
+    rq.onsuccess = () => { try { const db = rq.result; if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; } const q = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAll();
+      q.onsuccess = () => { member = (q.result || []).some((r) => String(r.fbase_key || '').startsWith('firebase:authUser:') && r.value && !r.value.isAnonymous); db.close(); }; } catch (x) {} }; } catch (e) {}
   setTimeout(() => {
+    if (member) return;
     const ios = /iPhone|iPad/i.test(navigator.userAgent);
     const url = ios ? 'https://apps.apple.com/kr/app/id6843130282' : 'https://play.google.com/store/apps/details?id=com.chumowon.app';
     if (show('<h3>공감 추모원 앱으로 더 편하게</h3><p>기일·명절 알림, 3D 추모관, 가족 소식을 휴대폰에서 바로 받아 보세요. 앱도 무료예요.</p><div class="r"><a class="k" href="' + url + '" target="_blank" rel="noopener">앱 받기</a></div>')) set('gg_appask', String(Date.now()));

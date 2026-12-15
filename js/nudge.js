@@ -39,5 +39,10 @@
   }
   window.CMNudge = { show, need, APP };
   // 둘러보는 사람에게는 3분 뒤 한 번 앱을 알려 준다(하루 한 번)
-  if (!APP) setTimeout(() => { if (!document.querySelector('.cmn-bg') && !document.querySelector('.sheet:not([hidden])')) show('visit'); }, 180000);
+  // 12/15 대표님: 이미 로그인한 분(가입·추모관을 만든 분)에게는 '앱 받기' 안내를 띄우지 않는다 — 이 브라우저에 남은 로그인 기록만 읽는다
+  let member = false;
+  try { const rq = indexedDB.open('firebaseLocalStorageDb'); rq.onupgradeneeded = (e) => { try { e.target.transaction.abort(); } catch (x) {} };
+    rq.onsuccess = () => { try { const db = rq.result; if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; } const q = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAll();
+      q.onsuccess = () => { member = (q.result || []).some((r) => String(r.fbase_key || '').startsWith('firebase:authUser:') && r.value && !r.value.isAnonymous); db.close(); }; } catch (x) {} }; } catch (e) {}
+  if (!APP) setTimeout(() => { if (!member && !document.querySelector('.cmn-bg') && !document.querySelector('.sheet:not([hidden])')) show('visit'); }, 180000);
 })();
