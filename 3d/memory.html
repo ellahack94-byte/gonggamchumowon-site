@@ -190,6 +190,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHub } from './hub.js?v=5';
+import { makeSolids, makeNav } from './autosolid.js?v=2';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -373,7 +374,7 @@ loadData(); setInterval(loadData, 90e3);
 const P = { skin: M('#e5c6a8', { roughness: 0.7 }), hair: M('#2b231e'), top: M('#2a2a30'), pants: M('#2a2a30'), shoe: M('#1d1e22') };
 const G = { leg: new THREE.CapsuleGeometry(0.085, 0.42, 4, 10), arm: new THREE.CapsuleGeometry(0.06, 0.4, 4, 10), torso: new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), head: new THREE.SphereGeometry(0.17, 20, 16), shoe: new THREE.BoxGeometry(0.15, 0.08, 0.26) };
 function person() {
-  const root = new THREE.Group(), mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const root = new THREE.Group(), mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; }; root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */;
   const legs = [-0.11, 0.11].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.66, 0); root.add(p); mk(G.leg, P.pants, 0, -0.3, 0, p); mk(G.shoe, P.shoe, 0, -0.6, 0.04, p); return p; });
   const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper); mk(G.torso, P.top, 0, 0.3, 0, upper);
   const arms = [-0.27, 0.27].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.52, 0); upper.add(p); mk(G.arm, P.top, 0, -0.24, 0, p); return p; });
@@ -462,7 +463,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
 function goSeat(s) { me.target = new THREE.Vector3(s.x + Math.sin(s.rot) * 2.0, 0, s.z + Math.cos(s.rot) * 2.0); focusSeat = s; cardKey = ''; showSeat(s); send(); }
 function walk(p, dt, t) {
-  let moving = false;
+  let moving = false; if (p === me) NAVI.route(me, IN_SPACE);
   if (p.target) { const via = typeof hallRoute === 'function' ? hallRoute(p.root.position, p.target) : p.target, d = via.clone().sub(p.root.position); d.y = 0; const len = via === p.target ? d.length() : Math.max(0.2, d.length());
     if (len < 0.12) { p.target = null; if (p === me && focusSeat) { const f = new THREE.Vector3(focusSeat.x, 0, focusSeat.z).sub(me.root.position); me.root.rotation.y = Math.atan2(f.x, f.z); } }
     else { moving = true; const runK = p === me && len > 10 ? 2.6 : 1; if (p.acts && p.acts.walk) p.acts.walk.timeScale = 1.45 * (runK > 1 ? 1.7 : 1); const stepL = Math.min(len, p.speed * runK * dt); p.root.position.addScaledVector(d.normalize(), stepL);
@@ -746,7 +747,14 @@ for (const [k, S] of Object.entries(SPACES)) { const C = S.o, fx = S.fx, fz = S.
     for (const sd of [-1, 1]) { add(new THREE.CylinderGeometry(0.22, 0.26, 3.8, 10), M('#7a2f24'), sd * 2.8, 1.9, 0, g); MCOLL.push({ x: ex + px * sd * 2.8, z: ez + pz * sd * 2.8, r: 0.35 }); }
     add(new THREE.BoxGeometry(6.6, 0.3, 0.6), M('#3f3d40'), 0, 3.95, 0, g); const sg = signText('🌙 기억의 동산으로 나가기', 3.4, '#2b2230', '#f3d27a'); sg.position.set(0, 3.3, 0.32); g.add(sg); const sb = sg.clone(); sb.position.z = -0.32; sb.rotation.y = Math.PI; g.add(sb); } }
 
-function mResolve(P, rad = 0.32) { for (const c of MCOLL) mPush(P, c, rad); }
+// 12/16 대표님 '사물·건물에 겹치거나 통과하지 않게': 목록에 없던 집·나무·석등·소품도 장면에서 찾아 막는다(autosolid.js)
+const SOLID = makeSolids(THREE, {
+  skipRoots: () => [me.root, ...[...LIVE.others.values()].map((o) => o.root)],
+  clearZones: () => { const z = []; for (const S of Object.values(SPACES)) z.push({ x: S.gate.x, z: S.gate.z, r: 2.6 }, { x: S.out.x, z: S.out.z, r: 1.6 }, { x: S.spawn.x, z: S.spawn.z, r: 3.6 }); return z; } });
+const NAVI = makeNav(THREE, { resolve: (P, r) => mResolve(P, r), skip: (x, z) => Math.hypot(x, z) < 5.9 }); // 사당 사이로 돌아가는 길 찾기(autosolid.js)
+function solidsNow() { try { SOLID.rebuild(scene); NAVI.build(); } catch (e) {} }
+[3000, 9000, 20000, 45000, 90000].forEach((ms) => setTimeout(solidsNow, ms));
+function mResolve(P, rad = 0.32) { for (const c of MCOLL) mPush(P, c, rad); SOLID.each(P.x, P.z, (c) => mPush(P, c, rad)); }
 // 긴 의자·벤치: 앉는 자리 앞 0.65m가 '다가가는 곳'
 function seatApproach(s) { return s.pos.clone().add(new THREE.Vector3(Math.sin(s.rot), 0, Math.cos(s.rot)).multiplyScalar(0.65)); }
 // 의자(등받이 있는 나무 의자)
@@ -1062,7 +1070,7 @@ renderer.setAnimationLoop(() => {
   controls.update(); if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__mg = { SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort };
+if (QS.get('shot')) window.__mg = { mResolve, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort };
 window.__ready = true;
 </script>
 </body>

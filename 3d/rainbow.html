@@ -212,6 +212,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHub } from './hub.js?v=5';
+import { makeSolids, makeNav } from './autosolid.js?v=2';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -374,7 +375,7 @@ async function loadM3d(url, height) {
   const g = await new Promise((ok, no) => gltf.load(url, ok, undefined, no));
   // 12/13 대표님 화면: 밤 동산에서 검은 아이가 그림자처럼 안 보였다 → 털 색 그대로 은은하게 스스로 빛나게(조명 추가 없이 가볍게)
   const obj = g.scene; obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.map && 'emissive' in m) { m.emissive.set('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.55; m.needsUpdate = true; } }); } });
-  const root = new THREE.Group(); root.add(obj); root.updateMatrixWorld(true);
+  const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */; root.add(obj); root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3());
   const k = height / Math.max(0.01, sz.y); obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
   // 12/15 대표님 '모델링은 잘 됐는데 걷는 게 이상해': 걷기 동작에 몸통 위치 이동(tripoRoot.position)이 섞여 걸음마다 앞뒤로 튀었다
@@ -546,7 +547,7 @@ fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }
 const P = { skin: M('#e5c6a8', { roughness: 0.7 }), hair: M('#2b231e', { roughness: 0.6 }), top: M('#efe6f3', { roughness: 0.8 }), pants: M('#3a3d55', { roughness: 0.8 }), shoe: M('#1d1e22') };
 const G = { leg: new THREE.CapsuleGeometry(0.085, 0.42, 4, 10), arm: new THREE.CapsuleGeometry(0.06, 0.4, 4, 10), torso: new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), head: new THREE.SphereGeometry(0.17, 20, 16), hair: new THREE.SphereGeometry(0.178, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), shoe: new THREE.BoxGeometry(0.15, 0.08, 0.26) };
 function person() {
-  const root = new THREE.Group();
+  const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */;
   const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
   const legs = [-0.11, 0.11].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.66, 0); root.add(p); mk(G.leg, P.pants, 0, -0.3, 0, p); mk(G.shoe, P.shoe, 0, -0.6, 0.04, p); return p; });
   const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper); mk(G.torso, P.top, 0, 0.3, 0, upper);
@@ -602,7 +603,7 @@ function buildCat(fur, opt = {}) {
   const white = M('#f6f3ee', { roughness: 0.95 }), dark = M(new THREE.Color(c1).multiplyScalar(0.55), { roughness: 0.95 }), pat = opt.pattern || 'plain';
   const chestM = pat === 'tux' ? white : lm, pawM = pat === 'socks' || pat === 'tux' ? white : lm;
   const pink = M('#e2a3a3', { roughness: 0.6 }), pupil = new THREE.MeshBasicMaterial({ color: '#111' }), sph = (r) => new THREE.SphereGeometry(r, 18, 14);
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.position.y = 0.25;
+  const root = new THREE.Group(), body = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */; root.add(body); body.position.y = 0.25;
   add(sph(0.1), fm, 0, 0, 0, body).scale.set(1.05, 1, 2.1); add(sph(0.098), fm, 0, 0.01, 0.12, body); add(sph(0.085), chestM, 0, -0.02, 0.17, body).scale.set(0.8, 0.9, 0.7);
   if (pat === 'stripe') [-0.13, -0.05, 0.03, 0.11].forEach((z) => add(sph(0.1), dark, 0, 0.012, z, body).scale.set(1.08, 1.03, 0.16)); add(sph(0.105), fm, 0, 0.005, -0.13, body);
   const neck = new THREE.Group(); neck.position.set(0, 0.07, 0.19); body.add(neck); add(sph(0.07), fm, 0, 0.03, 0.02, neck).scale.set(1, 1.25, 1);
@@ -627,7 +628,7 @@ async function buildDog(model, h, fur) {
   const g = await loadGlb(model); const obj = SkeletonUtils.clone(g.scene);
   const tint = FURS[fur] ? new THREE.Color(FURS[fur][0]) : null;
   obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (tint && o.material && o.material.color) { o.material = o.material.clone(); o.material.color.lerp(tint, 0.55); } } });
-  const root = new THREE.Group(); root.add(obj); scene.add(root); root.updateMatrixWorld(true);
+  const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */; root.add(obj); scene.add(root); root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3());
   obj.scale.setScalar(h / Math.max(0.01, size.y)); obj.position.y = -(box.min.y) * obj.scale.y;
   const mixer = new THREE.AnimationMixer(obj), clips = Object.fromEntries(g.animations.map((c) => [c.name, mixer.clipAction(c)]));
@@ -835,7 +836,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
 function goSeat(s) { if (IN_SPACE) { leaveSpace(() => goSeat(s)); return; } /* 12/15 별빛 집은 동산에 있다: 바닷가·카페 같은 공간 안이면 먼저 문으로 나온 뒤 걷는다(빈 땅으로 끝없이 걷던 것) */ const fx = s.x - Math.sin(s.rot) * -1.6, fz = s.z - Math.cos(s.rot) * -1.6; me.target = new THREE.Vector3(s.x + Math.sin(s.rot) * 1.6, 0, s.z + Math.cos(s.rot) * 1.6); focusSeat = s; showSeat(s); send(); }
 function walk(p, dt, t) {
-  let moving = false;
+  let moving = false; if (p === me) NAVI.route(me, IN_SPACE);
   if (p === me && me.sitAt && !me.sit && p.target && p.root.position.distanceTo(me.sitAt.pos) < 1.1) p.target = null; // 자리 바로 앞이면 앉는다(의자에 막혀 맴돌지 않게)
   if (p.target) { const via = roundRoute(p.root.position, gardenRoute(p.root.position, doorRoute(p.root.position, p.target))), d = via.clone().sub(p.root.position); d.y = 0; const len = via === p.target ? d.length() : Math.max(0.2, d.length());
     if (len < 0.12) p.target = null; else { moving = true; const runK = p === me && len > 10 ? 2.6 : 1; if (p.acts && p.acts.walk) p.acts.walk.timeScale = 1.45 * (runK > 1 ? 1.7 : 1); const stepL = Math.min(len, p.speed * runK * dt); p.root.position.addScaledVector(d.normalize(), stepL);
@@ -870,6 +871,9 @@ function petFrame(dt, t) {
   const eating = careFrame(o, dist, dt);
   const patting = pet.patT > 0 || eating; if (pet.patT > 0) pet.patT -= dt;
   let moving = false;
+  // 12/16 집·나무가 단단해져서 아이가 집 사이에 끼면 못 따라올 수 있다 → 멀리서 2초 넘게 거의 못 움직이면 내 곁으로 살며시 옮긴다
+  { const mv = o.lastFollow ? o.root.position.distanceTo(o.lastFollow) : 1; o.lastFollow = o.root.position.clone(); o.stuckF = dist > 3.5 && mv < 0.02 ? (o.stuckF || 0) + dt : 0;
+    if (o.stuckF > 2) { o.stuckF = 0; o.root.position.copy(me.root.position).add(side); } }
   if (!patting && dist > 0.25) { moving = true; const sp = smoothSp(o, CARE.run ? 6.5 : Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
   resolveColl(o.root.position, 0.3, true);
@@ -1919,10 +1923,23 @@ const ROOM_Y = 0; // 12/14 카페 안은 땅 위 유리 카페 그대로
 let INSIDE = null;
 function pushOut(P, c, rad) {
   if (c.r !== undefined) { const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m && d > 1e-4) { P.x = c.x + dx / d * m; P.z = c.z + dz / d * m; } return; }
+  if (c.rot) { // 12/16 돌려 놓인 상자(집 등): 상자 기준으로 바꿔 밀어낸 뒤 되돌린다
+    const cs = Math.cos(c.rot), sn = Math.sin(c.rot), wx = P.x - c.x, wz = P.z - c.z; let lx = wx * cs - wz * sn, lz = wx * sn + wz * cs;
+    const ox = c.hw + rad - Math.abs(lx), oz = c.hd + rad - Math.abs(lz); if (!(ox > 0 && oz > 0)) return;
+    if (ox < oz) lx += Math.sign(lx || 1) * ox; else lz += Math.sign(lz || 1) * oz;
+    P.x = c.x + lx * cs + lz * sn; P.z = c.z - lx * sn + lz * cs; return; }
   const dx = P.x - c.x, dz = P.z - c.z, ox = c.hw + rad - Math.abs(dx), oz = c.hd + rad - Math.abs(dz);
   if (ox > 0 && oz > 0) { if (ox < oz) P.x += Math.sign(dx || 1) * ox; else P.z += Math.sign(dz || 1) * oz; } }
+// 12/16 대표님 '사물·건물에 겹치거나 통과하지 않게': 목록에 없던 집·나무·덤불·기둥·소품도 장면에서 찾아 막는다(autosolid.js)
+const SOLID = makeSolids(THREE, {
+  skipRoots: () => [me.root, pet.obj && pet.obj.root, ...PACK.map((f) => f.o.root), ...[...LIVE.others.values()].map((o) => o.root), ball.m, PLAY.bb.m, ...PLAY.lant.map((l) => l.g)],
+  clearZones: () => { const z = [{ x: 0, z: 0, r: 0.5 }]; for (const S of Object.values(SPACES)) { z.push({ x: S.gate.x, z: S.gate.z, r: 2.6 }, { x: S.out.x, z: S.out.z, r: 1.6 }, { x: S.spawn.x, z: S.spawn.z, r: 3.6 }); } return z; } });
+const NAVI = makeNav(THREE, { resolve: (P, r) => resolveColl(P, r), skip: (x, z) => Math.hypot(x, z) < 5.9 || z < -97.4 }); // 집 사이로 돌아가는 길 찾기(autosolid.js)
+function solidsNow() { try { SOLID.rebuild(scene); NAVI.build(); } catch (e) {} }
+
+[3000, 9000, 20000, 45000, 90000].forEach((ms) => setTimeout(solidsNow, ms));
 function resolveColl(P, rad = 0.32, isPet = false) {
-  for (const c of COLL) pushOut(P, c, rad); if (P.z < -97.6 && P.z > -300) P.z = -97.6; // 동산 바다로는 들어가지 않는다(멀리 떨어진 나무숲은 빼고)
+  for (const c of COLL) pushOut(P, c, rad); SOLID.each(P.x, P.z, (c) => pushOut(P, c, rad)); if (P.z < -97.6 && P.z > -300) P.z = -97.6; // 동산 바다로는 들어가지 않는다(멀리 떨어진 나무숲은 빼고)
   if (isPet) pushOut(P, { x: 0, z: 0, r: 5.6 }, rad); }
 // 바깥 부딪힘: 카페 유리벽·탁자, 놀이 기구
 COLL.push(...CAFE_COLL); COLL.push({ x: TOWN.park.x + 3, z: TOWN.park.z - 3, r: 1.0 });
@@ -2331,7 +2348,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; } };  // 화면 점검용
 window.__ready = true;
 </script>
 </body>

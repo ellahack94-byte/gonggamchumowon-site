@@ -225,6 +225,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeHub } from './hub.js?v=5';
+import { makeSolids } from './autosolid.js?v=1';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -278,7 +279,10 @@ const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new T
 /* 부딪힘: 분향소·석등·추모의 불·봉분은 지나갈 수 없다(바닥 위 2D로 판단) */
 const OBST = [];
 const PAD = 0.32; // 사람 몸 반지름
+// 12/16 대표님 '사물·건물에 겹치거나 통과하지 않게': 목록에 없던 나무·기둥·소품도 장면에서 찾아 막는다(autosolid.js)
+let SOLID = null;
 function blocked(x, z) {
+  if (SOLID) { let hit = null; SOLID.each(x, z, (o) => { if (hit) return; if (o.r !== undefined) { if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + PAD) ** 2) hit = o; } else { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0), lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) < o.hw + PAD && Math.abs(lz) < o.hd + PAD) hit = o; } }); if (hit) return hit; }
   for (const o of OBST) {
     if (o.r) { if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + PAD) ** 2) return o; continue; }
     const dx = x - o.x, dz = z - o.z, c = Math.cos(o.rot), s = Math.sin(o.rot);
@@ -893,7 +897,7 @@ const PETS = [];
   };
   function cat(fur, x, z, mode) {
     const [c1, c2] = furs[fur], fm = M(c1, { roughness: 0.95 }), lm = M(c2, { roughness: 0.95 });
-    const root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = Math.random() * Math.PI * 2; root.scale.setScalar(1.25); scene.add(root);
+    const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */; root.position.set(x, 0, z); root.rotation.y = Math.random() * Math.PI * 2; root.scale.setScalar(1.25); scene.add(root);
     const body = new THREE.Group(); root.add(body);
     add(sph(0.1), fm, 0, 0, 0, body).scale.set(1.05, 1, 2.1); // 몸통
     add(sph(0.098), fm, 0, 0.01, 0.12, body);                 // 가슴
@@ -956,7 +960,7 @@ const DOGS = [];
   want.forEach(([n, h, x, z, mode]) => load(n).then((g) => {
     const obj = SkeletonUtils.clone(g.scene);
     obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-    const root = new THREE.Group(); root.add(obj); root.position.set(x, 0, z); scene.add(root);
+    const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */; root.add(obj); root.position.set(x, 0, z); scene.add(root);
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3());
     obj.scale.setScalar(h / Math.max(0.01, size.y)); obj.position.y = -(box.min.y) * obj.scale.y;
@@ -1069,7 +1073,7 @@ const G = {
   hair: new THREE.SphereGeometry(0.178, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), shoe: new THREE.BoxGeometry(0.15, 0.08, 0.26)
 };
 function person() {
-  const root = new THREE.Group();
+  const root = new THREE.Group(); root.userData.noSolid = true /* 움직이는 것: 부딪힘 자동 만들기에서 뺀다 */;
   const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
   const legs = [-0.11, 0.11].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.66, 0); root.add(p); mk(G.leg, P.pants, 0, -0.3, 0, p); mk(G.shoe, P.shoe, 0, -0.6, 0.04, p); return p; });
   const upper = new THREE.Group(); upper.position.y = 0.68; root.add(upper);
@@ -1162,6 +1166,9 @@ camera.position.set(me.root.position.x + 1.5, 11.5, me.root.position.z + 15);
 /* ---------- 실시간: 광장에 실제로 들어온 사람만 보인다 ----------
    plaza/{sid} = { x, z(지금 자리), tx, tz(가는 곳), t(마지막 소식), b(마지막 묵념 시각) } */
 const LIVE = { db: null, d: null, ref: null, others: new Map(), offset: 0 };
+SOLID = makeSolids(THREE, { skipRoots: () => [me.root, ...[...LIVE.others.values()].map((o) => o.root)], clearZones: () => [{ x: me.root.position.x, z: me.root.position.z, r: 1.2 }] });
+function solidsNow() { try { SOLID.rebuild(scene); } catch (e) {} }
+[3000, 9000, 20000, 45000, 90000].forEach((ms) => setTimeout(solidsNow, ms));
 const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('');
 const clampXZ = (v) => Math.max(-89, Math.min(89, Math.round(v * 100) / 100));
 function myState(extra = {}) {
@@ -1927,7 +1934,7 @@ function benchSitFrame() {
     if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
     for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); sitTurn(me.legB[n], _sitAx, -1.45); }
     for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); sitTurn(me.legB[n], _sitAx, 1.45); } } }
-if (new URLSearchParams(location.search).get('shot') === '1') { window.__pz = { BENCH_SPOTS, get near() { return near; }, camera, controls, me, THREE, LIVE, HUB, patOther, toggleComfort }; window.__figWorld = (i) => figWorld(i); window.__openFigs = () => openFigs(); }
+if (new URLSearchParams(location.search).get('shot') === '1') { window.__pz = { goTo: (v) => goTo(v), blocked, OBST, get SOLID() { return SOLID; }, solidsNow: () => solidsNow(), get SCENE() { return scene; }, BENCH_SPOTS, get near() { return near; }, camera, controls, me, THREE, LIVE, HUB, patOther, toggleComfort }; window.__figWorld = (i) => figWorld(i); window.__openFigs = () => openFigs(); }
 </script>
 </body>
 </html>
