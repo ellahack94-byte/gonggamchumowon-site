@@ -6086,6 +6086,28 @@ function renderGallery() {
     const b = v.parentElement.querySelector('.badge span');
     if (b) b.textContent = it.dur;
   }, { once: true }));
+  videoThumbs(grid);
+}
+/* 12/15 대표님: 앱(안드로이드)에서 영상 칸이 회색 재생 표시로만 보였다. 영상 첫 장면을 잘라 그림으로 바꿔 끼운다(한 번 만든 건 기억) */
+const V_THUMB = new Map(), BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let vThumbBusy = Promise.resolve();
+function videoThumbs(grid) {
+  grid.querySelectorAll('video[data-v]').forEach((v) => {
+    v.poster = BLANK_POSTER; // 기본 회색 재생 표시를 감춘다
+    const src = v.getAttribute('src'); if (!src) return;
+    const put = (url) => { if (!v.isConnected) return; const im = document.createElement('img'); im.src = url; im.alt = ''; v.replaceWith(im); };
+    if (V_THUMB.has(src)) { put(V_THUMB.get(src)); return; }
+    vThumbBusy = vThumbBusy.then(() => new Promise((done) => { // 한 번에 하나씩(휴대폰이 버벅이지 않게)
+      const t = document.createElement('video'); let end = false;
+      const fin = (url) => { if (end) return; end = true; clearTimeout(to); if (url) { V_THUMB.set(src, url); put(url); } else v.removeAttribute('poster'); /* 못 자르면 원래대로 */ t.removeAttribute('src'); t.load(); done(); };
+      const to = setTimeout(() => fin(null), 8000);
+      t.muted = true; t.playsInline = true; t.preload = 'auto'; t.crossOrigin = 'anonymous';
+      t.addEventListener('loadeddata', () => { const it = G.list[Number(v.dataset.v)]; if (it && !it.dur && t.duration) { it.dur = fmtTime(t.duration); const b = v.parentElement && v.parentElement.querySelector('.badge span'); if (b) b.textContent = it.dur; } try { t.currentTime = Math.min(0.5, (t.duration || 1) / 3); } catch (e) { fin(null); } }, { once: true });
+      t.addEventListener('seeked', () => { try { const w = 360, h = Math.round(w * (t.videoHeight || 9) / (t.videoWidth || 16)); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(t, 0, 0, w, h); fin(c.toDataURL('image/jpeg', 0.8)); } catch (e) { fin(null); } }, { once: true });
+      t.addEventListener('error', () => fin(null), { once: true });
+      t.src = src;
+    }));
+  });
 }
 $('#g-filter').addEventListener('click', (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; G.filter = b.dataset.filter; renderGallery(); });
 $('#g-file').addEventListener('change', (e) => {
