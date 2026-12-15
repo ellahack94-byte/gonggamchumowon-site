@@ -377,12 +377,27 @@ async function loadM3d(url, height) {
   const root = new THREE.Group(); root.add(obj); root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj, true), sz = box.getSize(new THREE.Vector3());
   const k = height / Math.max(0.01, sz.y); obj.scale.setScalar(k); obj.position.y = -box.min.y * k;
-  const mixer = new THREE.AnimationMixer(obj), act = g.animations[0] ? mixer.clipAction(g.animations[0]) : null;
+  // 12/15 대표님 '모델링은 잘 됐는데 걷는 게 이상해': 걷기 동작에 몸통 위치 이동(tripoRoot.position)이 섞여 걸음마다 앞뒤로 튀었다
+  // → 사람 모형(12/14)처럼 위치·크기 움직임은 빼고 관절 회전만 쓴다
+  const clip = g.animations[0] || null;
+  if (clip) clip.tracks = clip.tracks.filter((t) => !t.name.endsWith('.position') && !t.name.endsWith('.scale'));
+  const mixer = new THREE.AnimationMixer(obj), act = clip ? mixer.clipAction(clip) : null;
   if (act) { act.play(); act.setEffectiveWeight(0); } // 서 있을 때는 원래 자세(뼈 기본값)로, 걸을 때만 걷기 동작을 섞는다
   // 12/13 대표님 "다리·꼬리·머리도 조금씩": 뼈 이름(Tripo 네 발 뼈대)으로 꼬리·머리·등을 찾아 화면에서 살짝 움직인다
-  const B = {}; obj.traverse((n) => { if (n.isBone) B[n.name.replace(/^.*::/, '')] = n; });
+  // 12/15 실제 모형의 뼈 이름은 'tripoTail_0'처럼 앞에 tripo가 붙어 있어 지금까지 꼬리·머리를 못 찾았다 → tripo를 떼고 찾는다
+  const B = {}; obj.traverse((n) => { if (n.isBone) B[n.name.replace(/^.*::/, '').replace(/^tripo/, '')] = n; });
   const tail = ['Tail_0', 'Tail_1', 'Tail_2', 'Tail_3'].map((n) => B[n]).filter(Boolean);
-  return { type: 'm3d', root, mixer, act, w: 0, ph: Math.random() * 10, bones: { tail, head: B.Head_0, head2: B.Head_1, spine: B.Spine_1 }, h: height, len: Math.max(sz.x, sz.z) * k };
+  // 12/15 자동 뼈대가 다리 하나를 덜 만든 모형(라칸: 왼쪽 앞다리 뼈가 하나뿐이고 걷기 동작이 없음)은 그 다리가 막대처럼 끌렸다
+  // → 걷기 동작이 없는 다리는 반대쪽 같은 다리가 앞뒤로 흔들리는 만큼 반대 박자로 흔들어 준다
+  const moving = new Set(clip ? clip.tracks.filter((t) => t.name.endsWith('.quaternion') && t.times.length > 2).map((t) => t.name.replace(/\.quaternion$/, '').replace(/^.*::/, '').replace(/^tripo/, '')) : []);
+  const legs = [];
+  for (const f of ['0', '1']) for (const [s, o2] of [['Left', 'Right'], ['Right', 'Left']]) {
+    const dead = B[`${f}_${s}_Limb_0`], src = B[`${f}_${o2}_Limb_0`], src1 = B[`${f}_${o2}_Limb_1`];
+    if (dead && src && src1 && !moving.has(`${f}_${s}_Limb_0`) && moving.has(`${f}_${o2}_Limb_0`)) legs.push({ dead, rest: dead.quaternion.clone(), src, src1, d0: null });
+  }
+  // 화면에서 살짝 돌리는 뼈는 매 장면 기본 자세에서 다시 돌린다(동작이 그대로면 뼈 값을 다시 쓰지 않아 돌림이 쌓여 고개가 돌아가 버린다)
+  const rest = [...tail, B.Head_0, B.Head_1, B.Spine_1].filter(Boolean).map((b) => [b, b.quaternion.clone()]);
+  return { type: 'm3d', root, mixer, act, clipDur: clip ? clip.duration : 1, w: 0, ph: Math.random() * 10, bones: { tail, head: B.Head_0, head2: B.Head_1, spine: B.Spine_1, legs, rest }, h: height, len: Math.max(sz.x, sz.z) * k, lastP: null, v: 0 };
 }
 // 모델마다 뼈의 축이 달라도 맞게: 세상 기준 축(위, 몸의 옆)을 뼈의 부모 기준으로 바꿔 돌린다
 const _q = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _ax = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
@@ -392,16 +407,30 @@ function turnBone(b, worldAxis, ang) {
   _ax.copy(worldAxis).applyQuaternion(_q).normalize();
   b.quaternion.premultiply(_qa.setFromAxisAngle(_ax, ang));
 }
-const _side = new THREE.Vector3();
+const _side = new THREE.Vector3(), _lp0 = new THREE.Vector3(), _lp1 = new THREE.Vector3(), _lp2 = new THREE.Vector3();
 /** mode: walk(걷는 중) · idle(서서 둘러보기) · pat(쓰다듬는 중, 꼬리를 세게) */
 function m3dPose(o, dt, t, mode) {
   const target = mode === 'walk' ? 1 : 0;
   o.w += (target - o.w) * Math.min(1, dt * 4);
-  if (o.act) { o.act.setEffectiveWeight(o.w); o.act.timeScale = mode === 'walk' ? o.speed || 1 : 1; }
+  // 12/15 '걷는 게 이상해': 몸은 초속 1.6~8m로 가는데 다리는 늘 비슷한 빠르기로 움직여 미끄러지듯 보였다
+  // → 실제로 간 거리로 빠르기를 재서, 한 걸음 주기(몸길이쯤)에 맞게 다리 빠르기를 맞춘다
+  if (o.lastP && dt > 0) { const mv = Math.hypot(o.root.position.x - o.lastP.x, o.root.position.z - o.lastP.z) / dt; o.v += (Math.min(mv, 12) - o.v) * Math.min(1, dt * 6); }
+  o.lastP = (o.lastP || new THREE.Vector3()).copy(o.root.position);
+  if (o.act) { o.act.setEffectiveWeight(o.w); const nat = Math.max(0.2, (o.len || 0.8) * 1.1) / Math.max(0.5, o.clipDur || 1); o.act.timeScale = mode === 'walk' ? Math.max(0.7, Math.min(3.2, o.v > 0.05 ? o.v / nat : o.speed || 1)) : 1; }
+  if (o.bones && o.bones.rest) for (const [b, q] of o.bones.rest) b.quaternion.copy(q);
   o.mixer.update(dt);
-  if (reduceMotion || !o.bones) return;
+  if (!o.bones) return;
   o.root.updateMatrixWorld(true);
   _side.set(1, 0, 0).applyQuaternion(o.root.getWorldQuaternion(_qa).clone());
+  // 걷기 동작이 없는 다리: 반대쪽 다리의 앞뒤 흔들림을 재서 반대 박자로 (서 있을 때 각도를 기준으로)
+  for (const L of o.bones.legs || []) {
+    L.dead.quaternion.copy(L.rest);
+    L.src.getWorldPosition(_lp0); L.src1.getWorldPosition(_lp1); _lp1.sub(_lp0); o.root.worldToLocal(_lp1.add(o.root.getWorldPosition(_lp2)));
+    const ang = Math.atan2(_lp1.z, -_lp1.y);
+    if (L.d0 === null || o.w < 0.02) L.d0 = ang;
+    turnBone(L.dead, _side, -(ang - L.d0) * o.w);
+  }
+  if (reduceMotion) return;
   const T = t + o.ph, B = o.bones;
   // 꼬리: 평소엔 살랑, 4~5초마다 한 번 신나게, 쓰다듬으면 계속 세게
   const burst = mode === 'pat' ? 1 : Math.max(0, Math.sin(T * 1.35)) ** 8;
@@ -578,6 +607,9 @@ async function buildDog(model, h, fur) {
   const sz = new THREE.Box3().setFromObject(obj, true).getSize(new THREE.Vector3());
   return { type: 'dog', root, mixer, clips, cur: null, h, len: Math.max(sz.x, sz.z) };
 }
+// 12/15 대표님 '걷는 게 이상해': 아이 빠르기가 거리에 따라 1.6→3→4.2→8로 계단처럼 바뀌어, 뒤처졌다 따라잡기를 되풀이하며 울컥울컥 걸었다
+// → 거리에 비례한 빠르기로, 갑자기 바뀌지 않게 부드럽게 따라간다
+function smoothSp(o, want, dt) { o.vs = o.vs === undefined ? want : o.vs + (want - o.vs) * Math.min(1, dt * 3.5); return o.vs; }
 function playClip(d, name) { const a = d.clips[name] || d.clips.Idle; if (!a || d.cur === name) return; a.reset().fadeIn(0.3).play(); if (d.cur && d.clips[d.cur]) d.clips[d.cur].fadeOut(0.3); d.cur = name; }
 // 12/14 대표님 '강아지가 세 마리': 이 함수가 거의 동시에 두 번 불리면 먼저 만든 아이가 지워지지 않고 남았다.
 // → 부를 때마다 번호를 붙이고, 마지막 번호만 남긴다. 화면에 둔 함께 걷는 아이는 언제나 하나(PET_OBJS로 모두 지운다)
@@ -620,7 +652,7 @@ function packFrame(dt, t) {
   for (const f of PACK) { const o = f.o, [sx, sz] = PACK_SPOTS[f.i];
     const goal = me.root.position.clone().add(new THREE.Vector3(sx, 0, sz).applyAxisAngle(up, me.root.rotation.y));
     const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length(); let moving = false;
-    if (dist > 0.25) { moving = true; const sp = dist > 6 ? 8 : dist > 4 ? 4.2 : dist > 1.5 ? 3 : 1.6; o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
+    if (dist > 0.25) { moving = true; const sp = smoothSp(o, Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
     resolveColl(o.root.position, 0.3, true);
     if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : 'idle'); }
     else if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : 'Idle'); } }
@@ -811,7 +843,7 @@ function petFrame(dt, t) {
   const eating = careFrame(o, dist, dt);
   const patting = pet.patT > 0 || eating; if (pet.patT > 0) pet.patT -= dt;
   let moving = false;
-  if (!patting && dist > 0.25) { moving = true; const sp = CARE.run ? 6.5 : dist > 6 ? 8 : dist > 4 ? 4.2 : dist > 1.5 ? 3 : 1.6; o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
+  if (!patting && dist > 0.25) { moving = true; const sp = smoothSp(o, CARE.run ? 6.5 : Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
   resolveColl(o.root.position, 0.3, true);
   { const want = me.sit && !moving && !eating && pet.patT <= 0 && dist < 0.6 ? 1 : 0; pet.sitK = (pet.sitK || 0) + (want - (pet.sitK || 0)) * Math.min(1, dt * 4); if (want && me.sitAt && me.sitAt.petAt) { let df = me.sitAt.rot - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 3); } }
