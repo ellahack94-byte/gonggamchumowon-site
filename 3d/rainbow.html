@@ -773,7 +773,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (g) { me.path = []; me.target = IN_SPACE ? new THREE.Vector3(g.point.x, 0, g.point.z) : new THREE.Vector3(Math.max(-88, Math.min(88, g.point.x)), 0, Math.max(-88, Math.min(88, g.point.z))); if (IN_SPACE) spaceClamp(me.target); $('#hint').classList.add('gone'); send(); }
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
-function goSeat(s) { const fx = s.x - Math.sin(s.rot) * -1.6, fz = s.z - Math.cos(s.rot) * -1.6; me.target = new THREE.Vector3(s.x + Math.sin(s.rot) * 1.6, 0, s.z + Math.cos(s.rot) * 1.6); focusSeat = s; showSeat(s); send(); }
+function goSeat(s) { if (IN_SPACE) { leaveSpace(() => goSeat(s)); return; } /* 12/15 별빛 집은 동산에 있다: 바닷가·카페 같은 공간 안이면 먼저 문으로 나온 뒤 걷는다(빈 땅으로 끝없이 걷던 것) */ const fx = s.x - Math.sin(s.rot) * -1.6, fz = s.z - Math.cos(s.rot) * -1.6; me.target = new THREE.Vector3(s.x + Math.sin(s.rot) * 1.6, 0, s.z + Math.cos(s.rot) * 1.6); focusSeat = s; showSeat(s); send(); }
 function walk(p, dt, t) {
   let moving = false;
   if (p === me && me.sitAt && !me.sit && p.target && p.root.position.distanceTo(me.sitAt.pos) < 1.1) p.target = null; // 자리 바로 앞이면 앉는다(의자에 막혀 맴돌지 않게)
@@ -1035,7 +1035,7 @@ function renderToday() {
 }
 $('#todays').addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (!b) return; $('#s-stamp').hidden = true; const s = SEATS[Number(b.dataset.seat) - 1]; if (s) goSeat(s); });
 // 자리 받기: 가장 가까운 빈 집으로 안내
-$('#b-seat').onclick = () => { const mp = me.root.position; let best = null, bd = Infinity; for (const s of SEATS) { if (FILLED.has(s.no)) continue; const d = Math.hypot(s.x - mp.x, s.z - mp.z); if (d < bd) { bd = d; best = s; } } if (best) goSeat(best); else toast('1관 자리가 모두 찼어요. 곧 2관이 열려요'); };
+$('#b-seat').onclick = () => { if (IN_SPACE) { leaveSpace(() => $('#b-seat').onclick()); return; } /* 12/15 공간 안이면 나와서 동산 기준으로 가장 가까운 빈 집 */ const mp = me.root.position; let best = null, bd = Infinity; for (const s of SEATS) { if (FILLED.has(s.no)) continue; const d = Math.hypot(s.x - mp.x, s.z - mp.z); if (d < bd) { bd = d; best = s; } } if (best) goSeat(best); else toast('1관 자리가 모두 찼어요. 곧 2관이 열려요'); };
 
 // 밤 9시 함께 별 띄우는 시간(한국 시간 21:00~21:10). 30분 전부터 미리 알린다
 const kstNow = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
