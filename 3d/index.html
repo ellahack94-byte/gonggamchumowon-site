@@ -6519,18 +6519,25 @@ addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closes
 renderNotes();
 try { scenes.grave.refreshPhotos(); } catch (e) {}
 let lastSaved = '';
-function saveNow() {
-  if (!S.code) return;
+function snapState() {
   const st = {};
   Object.keys(S).forEach((k) => { if (!NOSAVE.includes(k)) st[k] = Array.isArray(S[k]) ? S[k].slice() : S[k]; });
   paidOnly(st); // 사지 않은 미리보기는 저장하지 않는다
   if (S.pet) st.petReady = true;
+  return st;
+}
+function saveNow() {
+  if (!S.code) return;
+  const st = snapState();
   const j = JSON.stringify(st);
   if (j === lastSaved) return;
   lastSaved = j;
   toApp({ type: 'save', state: st, incense: S.incense, flowers: S.flowers });
 }
-lastSaved = '';
+/* 12/15 대표님: 어머님이 꾸민 장지가 가족 휴대폰에서 덮였다. 열자마자 이 휴대폰의 예전 꾸밈을 '저장'으로 보내던 것을 없앤다:
+   처음 연 모습은 저장하지 않고, 실제로 바꾼 것만 보낸다. 앱이 서버와 맞춘 뒤 다시 보내 달라고 하면(__resave) 한 번 보낸다 */
+lastSaved = S.code ? JSON.stringify(snapState()) : '';
+window.__resave = () => { lastSaved = ''; };
 setInterval(saveNow, 1500);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 window.addEventListener('pagehide', saveNow);
