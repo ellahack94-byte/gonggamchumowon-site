@@ -210,6 +210,18 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .sheet.typing input,.sheet.typing textarea{scroll-margin-top:34px}
 .sheet.typing .head,.sheet.typing .bar,.sheet.typing .actions,.sheet.typing .count,.sheet.typing .together,.sheet.typing .cats{display:none}
 .sheet:not(.open) .cats,.sheet:not(.open) .panel{display:none}
+/* 12/15 대표님: 꾸미기 항목을 누르면 그 항목만 크게 펼쳐서(위는 3D 미리보기) 설정하고 '저장'으로 나온다. 목록에서는 항목 단추만 크게 */
+.sheet.open:not(.editing) .panel{display:none}
+.sheet.open:not(.editing) .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+.sheet.open:not(.editing) .cats .cat{min-height:46px;border:1px solid var(--line);border-radius:14px;font-size:15px}
+.sheet.editing{max-height:64%;height:64%}
+.sheet.editing .head,.sheet.editing .bar,.sheet.editing .actions,.sheet.editing .count,.sheet.editing .together,.sheet.editing .cats{display:none}
+.ed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 4px;border-bottom:1px solid var(--line)}
+.ed-head[hidden]{display:none}
+.ed-head b{font-size:18px;flex:1;text-align:center}
+.ed-head button{min-height:44px;min-width:76px;border-radius:12px;font:700 15px var(--sans);cursor:pointer}
+.ed-back{background:transparent;color:inherit;border:1px solid var(--line)}
+.ed-done{background:var(--gold);color:var(--gold-ink);border:1px solid var(--gold)}
 .bar{display:flex;align-items:center;gap:8px}
 .bar .place{flex:1;min-width:0}
 .bar .music{height:44px;padding:0 12px;max-width:34%}
@@ -307,6 +319,11 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
     <div class="together" id="together" role="status" hidden></div>
 
     <nav class="cats" role="tablist" aria-label="꾸미기 항목" id="cats"></nav>
+    <div class="ed-head" id="ed-head" hidden>
+      <button type="button" class="ed-back" id="ed-back" aria-label="꾸미기 목록으로">‹ 목록</button>
+      <b id="ed-title">꾸미기</b>
+      <button type="button" class="ed-done" id="ed-done">저장</button>
+    </div>
     <div class="panel" id="panel" role="tabpanel"></div>
   </section>
 
@@ -5611,7 +5628,27 @@ $('#cats').addEventListener('click', (e) => {
   if (!b) return;
   currentCat[S.scene] = b.dataset.cat;
   renderCats();
+  setEditing(true);
 });
+/* 한 항목 편집 화면: 위는 3D 미리보기, 아래는 설정. '저장'을 누르면 저장하고 목록으로, '‹ 목록'은 저장된 대로 두고 목록으로 */
+let editing = false;
+function setEditing(on) {
+  editing = on;
+  $('#sheet').classList.toggle('editing', on);
+  $('#ed-head').hidden = !on;
+  if (on) { const c = (CATS[S.scene] || []).find((x) => x[0] === currentCat[S.scene]); $('#ed-title').textContent = c ? c[1] : '꾸미기'; $('#panel').scrollTop = 0; }
+  frameShift();
+}
+function unpaidNow() { // 사지 않은 미리보기가 있나
+  const a = {}; Object.keys(S).forEach((k) => { if (!NOSAVE.includes(k)) a[k] = Array.isArray(S[k]) ? S[k].slice() : S[k]; });
+  const b = JSON.parse(JSON.stringify(a)); paidOnly(b); return JSON.stringify(a) !== JSON.stringify(b);
+}
+$('#ed-done').addEventListener('click', () => {
+  if (unpaidNow()) { toast('미리 보는 꾸미기는 구매해야 저장돼요. 아래 구매 버튼을 눌러 주세요.'); return; }
+  if (!S.code) { toast('예시 추모관은 저장되지 않아요. 내 추모관에서 꾸며 주세요.'); setEditing(false); return; }
+  saveNow(); toast(currentCat[S.scene] === 'portrait' ? '영정사진을 저장했어요.' : '저장했어요.'); setEditing(false);
+});
+$('#ed-back').addEventListener('click', () => setEditing(false));
 
 let portraitFile = '';
 function onPhoto(e) {
@@ -6269,11 +6306,13 @@ window.chumowonBack = function () {
   if (!$('#rite').hidden) { closeRite(false); return true; }
   if (!$('#n-settings').hidden) { $('#n-set-btn').click(); return true; }
   if ($('#tab-hall').getAttribute('aria-selected') !== 'true') { setView('hall'); return true; }
+  if (editing) { setEditing(false); return true; }
   if ($('#sheet').classList.contains('open')) { setSheetOpen(false); return true; }
   return false;
 };
 /* ---------- 메뉴 접기/펴기, and framing the 3D in the open space above the menu ---------- */
 function setSheetOpen(open) {
+  if (!open && editing) setEditing(false);
   $('#sheet').classList.toggle('open', open);
   $('#more').setAttribute('aria-expanded', String(open));
   $('#more-label').textContent = open ? '접기' : (S.public ? '근조화환' : '꾸미기');
