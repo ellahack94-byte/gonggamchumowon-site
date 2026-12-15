@@ -1091,7 +1091,7 @@ function placeModel(k, x, z, rot, h, fallback) { const g = new THREE.Group(); g.
 [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dx, dz]) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(dx ? 22 : 3, dz ? 22 : 3), pathMat); p.rotation.x = -Math.PI / 2; p.position.set(dx * 56, 0.022, dz * 56); p.receiveShadow = true; scene.add(p); });
 const SEATS_T = []; // 앉을 자리 { pos, rot, zone }
 const benchFb = (g) => { add(new THREE.BoxGeometry(1.5, 0.08, 0.45), M('#b07a4a'), 0, 0.45, 0, g); add(new THREE.BoxGeometry(1.5, 0.4, 0.06), M('#b07a4a'), 0, 0.72, -0.22, g); [-0.65, 0.65].forEach((x) => add(new THREE.BoxGeometry(0.06, 0.45, 0.4), M('#333'), x, 0.22, 0, g)); };
-function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); for (const sd of [-0.45, 0.45]) SEATS_T.push({ pos: new THREE.Vector3(x, 0, z).add(new THREE.Vector3(sd, 0, 0.05).applyAxisAngle(up, rot)), rot, zone }); }
+function bench(x, z, rot, zone) { placeModel('bench', x, z, rot, 1.0, benchFb); for (const sd of [-0.45, 0.45]) SEATS_T.push({ pos: new THREE.Vector3(x, 0, z).add(new THREE.Vector3(sd, 0, 0.1).applyAxisAngle(up, rot)), rot, zone, h: 0.52 }); } /* 12/15 대표님 '의자에 캐릭터가 겹친다': 등받이에서 조금 앞으로, 엉덩이가 앉는 판 위에 오게 조금 높여 앉힌다 */
 // --- 남: 몽실 카페 — 12/14 대표님: 막힌 작은 방이 아니라, 땅 위에 바로 선 넓은 유리 카페(밖 정원·하늘이 다 보인다). 문으로 걸어 들어가면 바로 안이다
 const CAFE = { doors: [] };
 const CO = new THREE.Vector3(0, 0, 1000); // 12/14 대표님: 카페는 따로 들어가는 넓은 '몽실 카페 정원'(멀리 떨어진 자리)
