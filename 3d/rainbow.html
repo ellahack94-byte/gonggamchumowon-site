@@ -898,7 +898,7 @@ async function loadMine() {
   if (APP) return 'oldapp';
   await loadFb(); const u = await GG.user();
   if (!GG.isMember(u)) return 'login';
-  const { items } = await GG.call('myMemorials', {});
+  const { items, admin } = await GG.call('myMemorials', {}); if (admin) window.__cmAdmin = true; // 12/15 운영자(대표님) 계정은 서버가 알려 준다(공개 저장소라 계정 번호를 여기 두지 않는다)
   return items.filter((m) => m.target === 'pet').map((m) => ({ code: m.code, name: m.name }));
 }
 async function renderMine() {
@@ -1684,7 +1684,7 @@ function renderDeco() { const { it, d } = DECO_ED, pts = store.get('pts', 0);
     + '<button class="btn main" data-dsave style="width:100%;min-height:56px;font-size:17px;margin-top:12px">💾 저장하기</button>'; }
 decoSheet.addEventListener('click', async (e) => { if (!DECO_ED) return; const o = e.target.closest('[data-dk]'), up2 = e.target.closest('[data-dup]'), sv = e.target.closest('[data-dsave]');
   if (o && !o.disabled) { DECO_ED.d[o.dataset.dk] = o.dataset.dv; DECO_ED.it.deco = { ...DECO_ED.d }; applyBeach(); renderDeco(); return; }
-  if (up2) { const nx = DECO_ED.d.lv + 1, cost = DECO.cost[nx], pts = store.get('pts', 0); if (nx > 5 || (pts < cost && !window.__cmAdmin)) return; DECO_ED.d.lv = nx; DECO_ED.payLv = (DECO_ED.payLv || 0) + (window.__cmAdmin ? 0 : cost); DECO_ED.it.deco = { ...DECO_ED.d }; applyBeach(); renderDeco(); toast(`${nx}단계 모습이에요. "저장하기"를 누르면 확정돼요`); return; }
+  if (up2) { const nx = DECO_ED.d.lv + 1, cost = DECO.cost[nx], pts = store.get('pts', 0); if (nx > 5) { toast('이미 가장 높은 5단계예요'); return; } if (pts < cost && !window.__cmAdmin) { toast(`마음 구슬이 ${cost}개 있어야 해요 (지금 ${pts}개). 동산에서 마음을 전하면 모여요`, 3200); return; } DECO_ED.d.lv = nx; DECO_ED.payLv = (DECO_ED.payLv || 0) + (window.__cmAdmin ? 0 : cost); DECO_ED.it.deco = { ...DECO_ED.d }; applyBeach(); renderDeco(); toast(`${nx}단계 모습이에요. "저장하기"를 누르면 확정돼요`); return; }
   if (sv) { sv.disabled = true; sv.textContent = '저장하는 중…'; const { it } = DECO_ED; const want = { ...DECO_ED.d };
     try { const r = await callFn('rainbowPlace', { code: it.code, place: 'beach', deco: want }); const got = (r && r.deco) || want; it.deco = got;
       if (DECO_ED.payLv) store.set('pts', Math.max(0, store.get('pts', 0) - DECO_ED.payLv)); DECO_ED.orig = JSON.stringify(decoOf(it)); applyBeach(); beachKey = ''; decoSheet.hidden = true; DECO_ED = null; toast('저장했어요. 바닷가에 오는 모든 분께 보여요 🌊', 3000);
