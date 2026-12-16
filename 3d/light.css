@@ -1,0 +1,29 @@
+/* 12/16 새 디자인(앱과 같은 톤): 3D 동산 위 글씨·버튼·카드를 밝은 유리 느낌으로. 각 페이지 <style> 뒤에 붙어 색만 덮어쓴다 */
+:root{--ink:#2A241C;--sub:#6B6052;--gold:#9A7434;--pink:#B4527A;--glass:rgba(255,252,246,.86);--line:rgba(120,96,60,.18)}
+.brand b{color:#2A241C!important;text-shadow:0 0 10px rgba(255,255,255,.95),0 0 22px rgba(255,255,255,.7)}
+.brand span,.brand small{color:#3E352A!important;text-shadow:0 0 8px rgba(255,255,255,.95)}
+.back,.pill,.hint,.cam button{box-shadow:0 6px 18px rgba(60,40,20,.12)}
+.cam button{color:#6B6052!important}
+.card{box-shadow:0 14px 34px rgba(60,40,20,.18)}
+.card small{color:#6B6052}
+.acts button,.btn{background:#fff!important;border-color:rgba(120,96,60,.18)!important;color:#2A241C!important}
+.acts button.main,.btn.main{background:linear-gradient(135deg,#E9CF96,#C39A55)!important;color:#1E170C!important;border-color:transparent!important}
+.bar{background:rgba(255,252,246,.95)!important;border-top:1px solid rgba(120,96,60,.12)!important;box-shadow:0 -6px 20px rgba(60,40,20,.06)}
+.bar button{color:#8C8172!important}
+.bar button.on{color:#9A7434!important}
+.panel,.sheet{background:#FBF8F2!important;color:#2A241C!important}
+.panel h2{color:#2A241C!important}
+.panel p{color:#6B6052!important}
+.panel .x{color:#2A241C!important}
+input.in,textarea.in,select.in{background:#fff!important;color:#2A241C!important;border-color:rgba(120,96,60,.22)!important}
+.opt{background:#fff!important}
+.opt[aria-pressed="true"]{background:#F6EAD2!important;color:#9A7434!important;border-color:#C9A160!important}
+.stamp{background:#fff}
+.chips button{background:rgba(255,252,246,.92)!important;color:#2A241C!important;border-color:rgba(120,96,60,.2)!important;box-shadow:0 6px 16px rgba(60,40,20,.12)}
+.menu,.fbar{background:rgba(255,252,246,.95)!important;border-top:1px solid rgba(120,96,60,.12)!important}
+.menu a,.fbar button{color:#8C8172!important}
+.menu a[aria-current],.fbar button.on{color:#9A7434!important}
+.toast{background:rgba(42,36,28,.88)!important;color:#fff!important}
+.letter>div{background:#FBF8F2!important;color:#2A241C!important}
+.hrow{border-bottom-color:#EAE2D3!important}
+.evbar{background:rgba(255,252,246,.92)!important;color:#2A241C!important}
