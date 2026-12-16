@@ -1041,7 +1041,8 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
 /* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
 const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'person', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#2b2230', accent: '#c9a466', wood: '#5b4130' },
-  place: { board: hubAt(45), screen: hubAt(135), notice: hubAt(-45), map: hubAt(-135) },
+  // 12/16 대표님 '가리는 것 없게': 사진첩·화면·소식판·지도판이 집 줄 앞을 가렸다
+  place: { board: [0, 3.9, 0], screen: [-3.9, 0, -Math.PI / 2], notice: [3.9, 0, Math.PI / 2], map: [0, -3.9, Math.PI] }, // 12/16 집 줄 앞을 가리지 않게 네 판 모두 연못 안쪽, 바깥을 보게
   mapLabels: [['🌳 수목원·찻집', 0, 1], ['⛪ 성당', 0, -1], ['🪷 법당', 1, 0], ['✝️ 예배당', -1, 0]],
   noticeLines: () => [`모신 분 ${(DATA.items || []).length}`, `함께 있는 분 ${LIVE.others.size + 1}명`, `오늘 내 발도장 ${PZ.get('stampDay', '') === kday() ? '찍음' : '아직'}`, '밤 9시 함께 묵념해요'],
   onMap: () => { $('#guide').click(); }, onNotice: () => { $('#guide').click(); } });
