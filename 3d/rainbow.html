@@ -2297,7 +2297,8 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
 /* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
 const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'pet', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#3a2f3a', accent: '#e5a0b4', wood: '#a0764e' },
-  place: { board: hubAt(45), screen: hubAt(135), notice: hubAt(-45), map: hubAt(-135) },
+  // 12/16 대표님 '사진첩이 집을 가린다': 사진첩은 집 줄 앞이 아니라 연못 안쪽(처음 서는 자리 바로 앞)에 세운다
+  place: { board: [0, 4.3, 0], screen: hubAt(135), notice: hubAt(-45), map: hubAt(-135) },
   mapLabels: [['☕ 몽실 카페', 0, 1], ['🌊 파랑 바닷가', 0, -1], ['🐾 놀이마당', 1, 0], ['🌳 추억 나무숲', -1, 0]],
   noticeLines: () => [`다녀간 마음 ${(DATA.stats && DATA.stats.visits) || 0}`, `띄운 별 ${(DATA.stats && DATA.stats.stars) || 0}`, `놓인 선물 ${(DATA.stats && DATA.stats.gifts) || 0}`, `함께 있는 사람 ${LIVE.others.size + 1}명`, `머무는 아이 ${(DATA.items || []).length}`],
   onMap: () => { $('#guide').click(); }, onNotice: () => { $('#guide').click(); } });
