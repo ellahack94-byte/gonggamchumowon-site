@@ -737,3 +737,10 @@ body { background: var(--ink); color: var(--mum); }
 .top .acct, .drawer .dr-acct, .tile.main, .btn.gold, .mail button, .wg .dot, .chips input:checked + span, .figbar button[aria-pressed="true"], .figbar button[aria-pressed="true"] small { color: #1E170C; }
 .btn.gold, .top .acct, .tile.main { background: linear-gradient(135deg, #E9CF96, #C39A55); }
 .top .acct:hover, .btn.gold:hover { background: #E2C27E; }
+/* 12/16 첫 화면 큰 사진: 해 질 녘 소나무 언덕, 글씨 쪽은 상아빛으로 녹인다 */
+.poster-hero { background: linear-gradient(90deg, rgba(251,248,242,.97) 0%, rgba(251,248,242,.88) 42%, rgba(251,248,242,.35) 75%, rgba(251,248,242,.15) 100%), url(/img/hero-bg.jpg) center 40% / cover no-repeat, var(--ink); border-bottom: 1px solid var(--ink-line); }
+.poster-hero h1 { font-weight: 400; }
+.ph-phone { background: #fff; box-shadow: 0 0 0 1px rgba(120,96,60,.12), 0 30px 60px rgba(80,60,30,.28); }
+.ph-glow { background: radial-gradient(50% 50% at 50% 55%, rgba(255,236,200,.55), transparent 70%); }
+@media (max-width: 860px) { .poster-hero { background: linear-gradient(180deg, rgba(251,248,242,.96) 0%, rgba(251,248,242,.9) 45%, rgba(251,248,242,.45) 75%, rgba(251,248,242,.85) 100%), url(/img/hero-bg.jpg) center 60% / cover no-repeat, var(--ink); } }
+.plaza-card { box-shadow: 0 14px 34px rgba(80,60,30,.16); }
