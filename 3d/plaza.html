@@ -788,7 +788,7 @@ async function loadHall() {
   try { const r = await fetch(PZ_API0 + '?memhall=1'); if (!r.ok) return; const j = await r.json();
     HALL = { ...j, bySeat: Object.fromEntries((j.items || []).filter((x) => x.seat).map((x) => [x.seat, x])) }; drawNiches(HALL.hi); } catch (e) {}
 }
-const PZ_API0 = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
+const PZ_API0 = location.hostname === '127.0.0.1' ? location.origin + '/__web' : 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web'; /* 12/16 앱 안(휴대폰 안 서버)에서 열면 앱이 서버 요청을 대신 전한다 */
 setTimeout(loadHall, 1200);
 
 
@@ -1594,7 +1594,7 @@ function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = 
 const PZ = { get(k, d) { try { const v = localStorage.getItem('pz_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pz_' + k, JSON.stringify(v)); } catch (e) {} } };
 const kday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const escH = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PZ_API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
+const PZ_API = location.hostname === '127.0.0.1' ? location.origin + '/__web' : 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web'; /* 12/16 앱 안(휴대폰 안 서버)에서 열면 앱이 서버 요청을 대신 전한다 */
 document.querySelectorAll('.sheet').forEach((sh) => sh.addEventListener('click', (e) => { if (e.target === sh || e.target.closest('[data-close]')) sh.hidden = true; }));
 const openSheet = (id) => { $(id).hidden = false; };
 let fam = PZ.get('fam', null); // { code, name }

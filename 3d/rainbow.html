@@ -231,7 +231,7 @@ if (!QUIET_EMPTY) try { const rq = indexedDB.open('firebaseLocalStorageDb'); rq.
     q.onsuccess = () => { if ((q.result || []).some((r) => String(r.fbase_key || '').startsWith('firebase:authUser:') && r.value && !r.value.isAnonymous)) QUIET_EMPTY = true; db.close(); }; } catch (x) {} }; } catch (e) {}
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WEB_API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web';
+const WEB_API = location.hostname === '127.0.0.1' ? location.origin + '/__web' : 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web'; /* 12/16 앱 안(휴대폰 안 서버)에서 열면 앱이 서버 요청을 대신 전한다 */
 const store = { get(k, d) { try { const v = localStorage.getItem('rb_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rb_' + k, JSON.stringify(v)); } catch (e) {} } };
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
