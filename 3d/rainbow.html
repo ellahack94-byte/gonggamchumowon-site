@@ -219,7 +219,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { bakeStatic, warmWatch } from './bake.js?v=2';
+import { bakeStatic, warmWatch, staticShadow, setLite } from './bake.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -239,8 +239,9 @@ function toast(msg, ms = 2400) { const el = $('#toast'); el.textContent = msg; e
 if (APP) $('#back').href = '/3d/plaza.html?app=1&err=1&at=pets';
 
 /* ---------- 그리기 준비 ---------- */
-const MAX_PR = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / Math.max(1, innerWidth * innerHeight)))); /* 12/16 큰 컴퓨터 화면은 그리는 점 수를 240만 개까지(휴대폰은 그대로 2) */ /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
-const PR_MIN = Math.min(MAX_PR, 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
+const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900; // 12/17 렉 측정: 휴대폰은 화질 1.5배에서 시작·느리면 1배까지, 단순 재질, 빛 번짐 끔
+const MAX_PR = Math.max(1, Math.min(devicePixelRatio || 1, PHONE ? 1.5 : 2, Math.sqrt(2.4e6 / Math.max(1, innerWidth * innerHeight)))); /* 12/16 큰 컴퓨터 화면은 그리는 점 수를 240만 개까지(휴대폰은 그대로 2) */ /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
+const PR_MIN = Math.min(MAX_PR, PHONE ? 1 : 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PR); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
@@ -1331,7 +1332,7 @@ function leaveSpace(then) { const S = SPACES[IN_SPACE]; if (!S) { if (then) then
   spaceGo('🌈 별빛 동산', () => { teleport(S.out, S.outRot); IN_SPACE = null; curZone = ''; renderChips(); toast(`${S.name} 문 앞으로 나왔어요`, 2400); send(); if (then) setTimeout(then, 450); }); }
 function spaceFrame(dt, t) {
   if (SKYM) SKYM.position.copy(camera.position);
-  moon.target.position.copy(me.root.position); moon.position.copy(me.root.position).add(new THREE.Vector3(-30, 45, 20));
+  /* 12/17 해(그림자)는 staticShadow가 넓게 한 번만 — 사람을 매번 따라가지 않는다 */
   if (spaceBusy || performance.now() < spaceCool) return;
   const P = me.root.position;
   if (!IN_SPACE) { for (const [id, S] of Object.entries(SPACES)) { const g = S.gate; if (Math.abs(P.x - g.x) < g.hw && Math.abs(P.z - g.z) < g.hd) { enterSpace(id); return; } } }
@@ -2360,22 +2361,23 @@ let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.3, 0.45, 0.96)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
 // 12/16 렉: 움직이지 않는 물건은 같은 재질끼리 한 덩어리로 그린다(카페 그리기 668번 → 줄임). 움직이는 것(나·아이·사람·직원·컵·공·선물·나무·바닷가 꾸밈)은 그대로 둔다
 const BAKED = new Set(); let bakeAt = 0;
-warmWatch(renderer, scene, camera, () => spaceBusy); // 12/16 새 구역에서 끊김: 물건·그림을 미리 올린다
+setLite(PHONE); if (PHONE) scene.add(new THREE.AmbientLight('#fff4e6', 0.45)); /* 단순 재질은 하늘빛 반사를 안 받아 어두워져서 은은한 전체 빛으로 맞춤 */ warmWatch(renderer, scene, camera, () => spaceBusy); // 12/16 새 구역에서 끊김: 물건·그림을 미리 올린다
 function bakeHere(key, c, rad) { if (BAKED.has(key)) return; BAKED.add(key);
   const ex = new Set([me.root, ground, ...SPACE_GROUNDS, ...HUB.targets, ...GIFT_OBJS, ...frames, ...PET_OBJS, ...treeObjs, ...BEACH_OBJS, ball.m, ORD.cup, ORD.plate, ORD.tray].filter(Boolean));
   for (const m of M3D) if (m.obj) ex.add(m.obj.root); for (const f of PACK) if (f.o) ex.add(f.o.root); for (const o of LIVE.others.values()) ex.add(o.root); for (const st of (ROOM.staff || [])) if (st && st.root) ex.add(st.root); if (pet.obj) ex.add(pet.obj.root);
   for (const v of Object.values(CARE)) if (v && v.isObject3D) ex.add(v);
   bakeStatic(scene, key, c, rad, ex, () => { renderer.shadowMap.needsUpdate = true; }); }
 let bakeIn = 0; function bakeTick() { const now = performance.now(); if (spaceBusy) { bakeIn = now + 2000; return; } if (now < bakeAt || now < bakeIn) return; if (IN_SPACE) { const S = SPACES[IN_SPACE]; if (!BAKED.has(IN_SPACE)) { bakeAt = now + 2500; bakeHere(IN_SPACE, S.o, 95); } } else if (now > 9000 && !BAKED.has('town')) { bakeAt = performance.now() + 2500; bakeHere('town', new THREE.Vector3(0, 0, 0), 120); } }
-const clock = new THREE.Clock(); let frameNo = 0, ft = 16, lastT = performance.now(), lowQ = false;
+let SHADOW = null; const clock = new THREE.Clock(); let frameNo = 0, ft = 16, lastT = performance.now(), lowQ = PHONE;
 function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 const v3 = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const now = performance.now(); ft += (now - lastT - ft) * 0.05; lastT = now; frameNo++;
-  if (frameNo > 180 && frameNo % 60 === 0) { const slow = ft > (APP ? 24 : 32); // 느리면: 먼저 빛 번짐을 끄고, 그래도 느리면 화질을 0.25씩. 넉넉해지면 다시 올린다
-    if (slow) { fastN = 0; if (++slowN >= 2) { slowN = 0; if (!lowQ) lowQ = true; else if (prNow > PR_MIN) setPR(Math.max(PR_MIN, prNow - 0.25)); } }
+  if (frameNo > 120 && frameNo % (PHONE ? 30 : 60) === 0) { const slow = ft > (APP ? 24 : 32); // 느리면: 먼저 빛 번짐을 끄고, 그래도 느리면 화질을 0.25씩. 넉넉해지면 다시 올린다
+    if (slow) { fastN = 0; if (++slowN >= (PHONE ? 1 : 2)) { slowN = 0; if (!lowQ) lowQ = true; else if (prNow > PR_MIN) setPR(Math.max(PR_MIN, prNow - 0.25)); } }
     else { slowN = 0; if (ft < 13 && prNow < MAX_PR && ++fastN >= 8) { fastN = 0; setPR(Math.min(MAX_PR, prNow + 0.25)); } } }
-  if (frameNo % 10 === 0) renderer.shadowMap.needsUpdate = true; // 12/16 렉: 그림자 다시 그리기를 줄임
+  (SHADOW || (SHADOW = staticShadow({ renderer, light: moon, phone: PHONE, movers: () => { const a = [me.root, pet.obj && pet.obj.root, ball.m, ORD.cup, ORD.plate, ORD.tray]; for (const m of M3D) if (m.obj) a.push(m.obj.root); for (const f of PACK) if (f.o) a.push(f.o.root); for (const o of LIVE.others.values()) a.push(o.root); for (const st of (ROOM.staff || [])) if (st && st.root) a.push(st.root); return a; },
+    blobs: () => { const a = [me.root, pet.obj && pet.obj.root]; for (const m of M3D) if (m.obj) a.push(m.obj.root); for (const f of PACK) if (f.o) a.push(f.o.root); for (const o of LIVE.others.values()) a.push(o.root); for (const st of (ROOM.staff || [])) if (st && st.root) a.push(st.root); return a; } }))).frame(me.root.position); // 12/17 0.5초마다 멈춤: 그림자는 한 번만
   bakeTick();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   for (const o of LIVE.others.values()) walk(o, dt, t);
@@ -2403,5 +2405,6 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
 window.__ready = true;
 </script>
+<script type="module" src="tidy.js?v=1"></script>
 </body>
 </html>
