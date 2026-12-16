@@ -225,7 +225,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { bakeStatic } from './bake.js?v=1';
+import { bakeStatic, warmWatch } from './bake.js?v=2';
 import { makeHub } from './hub.js?v=5';
 import { makeSolids } from './autosolid.js?v=3';
 
@@ -1850,13 +1850,15 @@ const THEME = {
 const next = {}; // 공간마다 다음에 틀 곡 번호(처음엔 무작위)
 const players = [new Audio(), new Audio()].map((a) => { a.volume = 0; a.preload = 'none'; return a; });
 let cur = 0, area = '', musicOn = false;
-try { musicOn = localStorage.getItem('plaza_music') !== 'off'; } catch (e) { musicOn = true; }
+musicOn = true; // 12/16 대표님: 들어올 때마다 음악은 기본으로 켜진다(끄기는 버튼으로)
 const areaOf = (p) => (p.x > 22 ? 'hill' : p.x < -20 ? 'garden' : p.z < -15 ? 'street' : 'plaza');
 function setMusicUi(on) { $('#music').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#music-t').textContent = on ? `♪ ${THEME[area || 'plaza'].name}` : '음악 켜기'; }
 // 12/16 대표님이 고른 추모 광장 노래(함께 부르는 이름)와 광장 배경음을 먼저, 이어서 원래 광장 곡
-const PZ_NEW = ['assets/music/plaza/song_plaza.mp3', 'assets/music/plaza/plaza_bgm.mp3'];
+// 12/16 분향소 거리(촛불의 거리+배경음)·장지 동산(바람의 언덕+배경음)도 새 곡 먼저
+const PM = 'assets/music/plaza/';
+const PZ_NEW = { plaza: [PM + 'song_plaza.mp3', PM + 'plaza_bgm.mp3'], street: [PM + 'song_street.mp3', PM + 'street_bgm.mp3'], hill: [PM + 'song_hill.mp3', PM + 'hill_bgm.mp3'] };
 function trackOf(a) {
-  if (a === 'plaza') { const n = PZ_NEW.length + THEME.plaza.n; if (next.plaza === undefined) next.plaza = 0; const i = next.plaza; next.plaza = (i + 1) % n; return i < PZ_NEW.length ? PZ_NEW[i] : `assets/music/plaza/plaza${i - PZ_NEW.length + 1}.ogg`; }
+  if (PZ_NEW[a]) { const L = PZ_NEW[a], n = L.length + THEME[a].n; if (next[a] === undefined) next[a] = 0; const i = next[a]; next[a] = (i + 1) % n; return i < L.length ? L[i] : `assets/music/plaza/${a}${i - L.length + 1}.ogg`; }
   if (next[a] === undefined) next[a] = Math.floor(Math.random() * THEME[a].n);
   const i = next[a]; next[a] = (i + 1) % THEME[a].n;
   return `assets/music/plaza/${a}${i + 1}.ogg`;
@@ -1901,6 +1903,7 @@ window.__ready = true;
 const FXL = [];
 // 12/16 렉: 움직이지 않는 물건은 같은 재질끼리 한 덩어리로(bake.js). 사람·풍등·영정(누르는 곳)·안내판은 뺀다
 let baked = false;
+warmWatch(renderer, scene, camera); // 12/16 새 구역에서 끊김: 물건·그림을 미리 올린다
 function bakeTick() { if (baked || performance.now() < 9000) return; baked = true;
   const ex = new Set([me.root, ground, plaza, hill, ...HUB.targets, ...FIG_FACES, ...LANTERNS.map((L) => L.g)].filter(Boolean)); for (const o of LIVE.others.values()) if (o.root) ex.add(o.root);
   bakeStatic(scene, 'plaza', new THREE.Vector3(0, 0, 0), 160, ex, () => { renderer.shadowMap.needsUpdate = true; }); }

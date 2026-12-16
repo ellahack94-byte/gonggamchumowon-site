@@ -5244,8 +5244,13 @@ const MUSIC_NAMES = { none: '없음', chimes: '풍경 소리', pad: '잔잔한 �
 const BGM = [['geurium', '그리움'], ['chueok', '추억'], ['aeteut', '애틋함'], ['jamjam', '잔잔함'], ['pyeongan', '평안'], ['wiro', '위로'], ['sansa', '고요'], ['girim', '기림']];
 BGM.forEach((b) => { MUSIC_NAMES['bgm:' + b[0]] = b[1]; });
 /* 12/16 대표님이 고른 추모관 곡(Suno 프리미어로 만든 곡, 상업적 이용 가능): 노래 '당신의 방'과 배경음 두 곡. '배경음 번갈아'는 두 곡을 차례로 */
-const BGM2 = [['song_room', '노래 · 당신의 방'], ['hall_bgm1', '추모관 배경음 1'], ['hall_bgm2', '추모관 배경음 2'], ['hall_mix', '추모관 배경음 번갈아']];
-BGM2.forEach((b) => { MUSIC_NAMES['bgm:' + b[0]] = b[1]; });
+const BGM2 = [['song_room', '노래 · 당신의 방'], ['hall_bgm1', '추모관 배경음 1'], ['hall_bgm2', '추모관 배경음 2'], ['hall_mix', '추모관 배경음 번갈아'],
+  ['hall/peace', '평화의 안식 · 천주교'], ['hall/lotus', '연꽃 피는 날 · 불교'], ['hall/anniv', '오늘은 당신의 날 · 기일'], ['hall/bday', '그곳에서도 생일 축하해요 · 생신']];
+/* 12/16 대표님: 기독교 추모관·예배당 테마는 CCM 재생목록(성경 위로 말씀을 풀어 쓴 노래). 찬송가 반주는 노래·가사가 없어 뺐다 */
+const CCM = [['ccm_all', 'CCM 전체 차례로 듣기'], ['hall/ccm1', '내 목자 되시니 · 시편 23편'], ['hall/ccm2', '눈물을 닦아 주시리 · 요한계시록 21장'], ['hall/ccm3', '근심하지 마라 · 요한복음 14장'],
+  ['hall/ccm4', '두려워 말라 · 이사야 41장'], ['hall/ccm5', '부활의 아침 · 요한복음 11장'], ['hall/ccm6', '다시 만날 그날']];
+const PLAYLIST = { hall_mix: ['hall_bgm1', 'hall_bgm2'], ccm_all: ['hall/ccm1', 'hall/ccm2', 'hall/ccm3', 'hall/ccm4', 'hall/ccm5', 'hall/ccm6'] };
+BGM2.concat(CCM).forEach((b) => { MUSIC_NAMES['bgm:' + b[0]] = b[1]; });
 const Bgm = (() => {
   let a = null, fadeT = 0;
   const fade = (to, ms, done) => {
@@ -5260,8 +5265,8 @@ const Bgm = (() => {
   return {
     paused() { return !a || a.paused; },
     play(id, quiet) {
-      if (!a) { a = new window.Audio(); a.loop = true; a.preload = 'auto'; a.addEventListener('ended', () => { if (a.dataset.id !== 'hall_mix') return; a.dataset.n = a.dataset.n === '1' ? '2' : '1'; a.src = 'assets/music/hall_bgm' + a.dataset.n + '.ogg'; a.play().catch(() => {}); }); }
-      if (a.dataset.id !== id) { a.loop = id !== 'hall_mix'; a.dataset.n = '1'; a.src = 'assets/music/' + (id === 'hall_mix' ? 'hall_bgm1' : id) + '.ogg'; a.dataset.id = id; a.volume = 0; }
+      if (!a) { a = new window.Audio(); a.loop = true; a.preload = 'auto'; a.addEventListener('ended', () => { const L = PLAYLIST[a.dataset.id]; if (!L) return; a.dataset.n = String((+a.dataset.n + 1) % L.length); a.src = 'assets/music/' + L[+a.dataset.n] + '.ogg'; a.play().catch(() => {}); }); }
+      if (a.dataset.id !== id) { const L = PLAYLIST[id]; a.loop = !L; a.dataset.n = '0'; a.src = 'assets/music/' + (L ? L[0] : id) + '.ogg'; a.dataset.id = id; a.volume = 0; }
       a.play().then(() => fade(0.7, 1800)).catch(() => { if (!quiet) toast('재생이 막혔습니다. 음악 버튼을 한 번 더 눌러 주세요.'); });
     },
     stop() { if (a && !a.paused) fade(0, 700, () => a.pause()); },
@@ -5271,9 +5276,10 @@ const Bgm = (() => {
 document.addEventListener('visibilitychange', () => Bgm.hide(document.hidden));
 function defaultBgm() {
   if (S.public) return 'bgm:girim';
-  if (S.religion === 'bul') return 'bgm:sansa';
-  if (S.religion === 'ki' || S.catholic) return 'bgm:wiro';
-  return 'bgm:geurium';
+  if (S.religion === 'bul') return 'bgm:hall/lotus';
+  if (S.catholic) return 'bgm:hall/peace';
+  if (S.religion === 'ki' || S.theme === 'chapel') return 'bgm:ccm_all';
+  return 'bgm:hall_mix';
 }
 HYMNS.forEach((h) => { MUSIC_NAMES['hymn:' + h[0]] = h[2] + '장 ' + h[1]; });
 let customAudio = null, customName = '';
@@ -5581,14 +5587,14 @@ function renderPanel() {
     const bgmList = BGM.map((b) => ['bgm:' + b[0], b[1]]);
     if (customAudio) list.push(['custom', '내 음악 · ' + customName]);
     const hymnList = HYMNS.map((x) => ['hymn:' + x[0], x[2] + '장 ' + x[1]]);
-    h = (S.religion === 'ki' ? chips('music', '찬송가 반주 · 새찬송가', hymnList) + '<p class="note">저작권이 끝난 찬송가 곡조를 오르간 반주로 들려 드려요. 가사는 찬송가책을 펴고 함께 불러 주세요.</p>' : '') +
+    h = (S.religion === 'ki' || S.theme === 'chapel' ? chips('music', 'CCM 재생목록', CCM.map((b) => ['bgm:' + b[0], b[1]])) + '<p class="note">성경의 위로 말씀(시편·요한복음·이사야·요한계시록)을 바탕으로 만든 노래예요.</p>' : '') +
       chips('music', '추모관 노래 · 배경음', BGM2.map((b) => ['bgm:' + b[0], b[1]])) +
       chips('music', '피아노 배경음악', bgmList) +
       chips('music', '효과음', list) +
       '<div class="group"><span>가족 음악 · 비공개 추모관 전용</span><div class="opts">' +
       '<label class="opt upload" for="f-mp3">MP3 올리기</label><input type="file" id="f-mp3" accept="audio/mpeg,audio/mp3,audio/*" class="sr"></div>' +
       '<p class="note">고인께서 좋아하시던 노래를 가족이 직접 올려 배경음악으로 틀 수 있어요. 시안에서는 이 화면에서만 재생되고 저장되지 않습니다.</p></div>' +
-      '<p class="note">피아노 배경음악은 상업적 이용이 허락된 곡입니다. 풍경·종·목탁 소리와 찬송가 반주는 앱이 직접 만들어 들려 드립니다.</p>';
+      '<p class="note">노래와 배경음악은 상업적 이용이 허락된 곡입니다. 풍경·종·목탁 소리는 앱이 직접 만들어 들려 드립니다.</p>';
   } else if (c === 'form') {
     h = buyBar() + saleNote() + chips('form', '장지 형식', (S.pet ? [['pet', '반려동물 비석']] : []).concat(GRAVE.form));
   } else if (c === 'place') {
@@ -6612,10 +6618,12 @@ if (S.web) {
   $('#more').hidden = true; $('#act-rite').hidden = true;
   const up = document.querySelector('.g-up'); if (up) up.hidden = true;
 }
-if ((S.lastMusic === 'custom' && !customAudio) || !S.lastMusic || S.lastMusic === 'pad') S.lastMusic = defaultBgm();
-if (S.music === 'pad') S.music = 'none';
-// 12/15 대표님: 추모관에 들어오면 배경음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
-{ let on = true; try { on = localStorage.getItem('memo_music') !== 'off'; } catch (e) {} if (on && S.music === 'none' && S.lastMusic && S.lastMusic.indexOf('bgm:') === 0) setMusic(S.lastMusic, true); }
+if ((S.lastMusic === 'custom' && !customAudio) || !S.lastMusic || S.lastMusic === 'pad' || S.lastMusic.indexOf('hymn:') === 0) S.lastMusic = defaultBgm(); // 12/16 찬송가 반주는 뺐다 → CCM
+if (S.music === 'pad' || (S.music && S.music.indexOf('hymn:') === 0)) S.music = 'none';
+// 12/16 대표님: 들어올 때마다 음악은 기본으로 켜진다(끄기는 버튼으로). 기일·생신 날에는 그날 노래. 휴대폰이 소리를 막으면 첫 터치 때 시작
+{ const md = (d) => { const m = String(d || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? (+m[2]) + '-' + (+m[3]) : ''; }; const t = new Date(), today = (t.getMonth() + 1) + '-' + t.getDate();
+  const day = md(S.died) === today ? 'bgm:hall/anniv' : md(S.born) === today ? 'bgm:hall/bday' : '';
+  const keep = S.lastMusic && S.lastMusic.indexOf('bgm:') === 0 ? S.lastMusic : defaultBgm(); setMusic(day || keep, true); S.lastMusic = keep; /* 기일·생신 곡은 그날만 */ }
 addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music-btn')) return; if (S.music && S.music.indexOf('bgm:') === 0 && Bgm.paused() && !document.hidden) Bgm.play(S.music.slice(4), true); }, true);
 renderNotes();
 try { scenes.grave.refreshPhotos(); } catch (e) {}

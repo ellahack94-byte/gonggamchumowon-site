@@ -198,7 +198,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { hallStyle, buildCathedral, buildChapel, buildTemple } from './halls.js?v=1';
-import { bakeStatic } from './bake.js?v=1';
+import { bakeStatic, warmWatch } from './bake.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -583,7 +583,7 @@ $('#b-stamp').onclick = () => { renderStamp(); open('#s-stamp'); };
 // 12/16 대표님이 고른 곡: 공간마다 노래 1곡 + 배경음을 번갈아. 동산(기억의 정원), 성당·예배당·사찰은 그 마당에 들어서면 그 곡으로 천천히 바뀐다
 const MM = 'assets/music/memory/';
 const TRS = { garden: [MM + 'song_garden.mp3', MM + 'garden_bgm1.mp3', MM + 'garden_bgm2.mp3', MM + 'garden.mp3'],
-  cathedral: [MM + 'song_cathedral.mp3', MM + 'cathedral_bgm.mp3'], chapel: [MM + 'song_chapel.mp3', MM + 'chapel_bgm1.mp3', MM + 'chapel_bgm2.mp3'], temple: [MM + 'song_temple.mp3', MM + 'temple_bgm.mp3'] };
+  cathedral: [MM + 'song_cathedral.mp3', MM + 'cathedral_bgm.mp3'], chapel: [MM + 'song_chapel.mp3', 'assets/music/hall/ccm1.ogg', MM + 'chapel_bgm1.mp3', 'assets/music/hall/ccm2.ogg', 'assets/music/hall/ccm3.ogg', MM + 'chapel_bgm2.mp3', 'assets/music/hall/ccm4.ogg', 'assets/music/hall/ccm5.ogg', 'assets/music/hall/ccm6.ogg'] /* 12/16 CCM 6곡도 예배당에서 */, temple: [MM + 'song_temple.mp3', MM + 'temple_bgm.mp3'] };
 const tIdx = { garden: 0, cathedral: 0, chapel: 0, temple: 0 }; let mZone = 'garden', mKey = '';
 function musicZone() { try { const p = me.root.position; for (const k of ['temple', 'chapel', 'cathedral']) { const c = TOWN[k]; if (Math.hypot(p.x - c.x, p.z - c.z) < 300) return k; } } catch (e) {} return 'garden'; }
 const music = new Audio(); music.volume = 0.45; let musicOn = false;
@@ -593,7 +593,7 @@ setInterval(() => { if (!musicOn || document.hidden) return; const z = musicZone
 const setMusic = (on) => { musicOn = on; $('#music').setAttribute('aria-pressed', on); $('#music').textContent = on ? '♪ 음악 끄기' : '♪ 음악'; if (on) { if (!mKey) { mZone = musicZone(); mKey = TRS[mZone][tIdx[mZone]]; music.src = mKey; } music.volume = 0.45; music.play().catch(() => {}); } else music.pause(); };
 $('#music').onclick = () => { setMusic(!musicOn); try { localStorage.setItem('mg_music', musicOn ? 'on' : 'off'); } catch (e) {} };
 // 12/15 대표님: 들어오면 음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
-{ let on = true; try { on = localStorage.getItem('mg_music') !== 'off'; } catch (e) {} setMusic(on); }
+setMusic(true); // 12/16 대표님: 들어올 때마다 음악은 기본으로 켜진다(끄기는 버튼으로)
 addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music')) return; if (musicOn && music.paused && !document.hidden) music.play().catch(() => {}); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
 window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicOn) music.play().catch(() => {}); };
@@ -779,7 +779,7 @@ function pew(x, z, rot, len, zone) { const g = new THREE.Group(); g.position.set
 // 걸어 들어가는 건물: 겉 모형(g) 크기를 재서 그 안에 실내를 짓는다. front = 문이 난 쪽(동산 가운데를 향함)
 const HALLS = [];
 function walkInHall(kind, g, zone, front, build) {
-  const H = { kind, g, zone, inner: new THREE.Group(), box: null, inside: false }; H.inner.visible = false; scene.add(H.inner); HALLS.push(H);
+  const H = { kind, g, zone, inner: new THREE.Group(), box: null, inside: false }; H.inner.visible = false; H.inner.userData.warmShow = true; scene.add(H.inner); HALLS.push(H);
   tmLoad(kind).then(() => setTimeout(() => {
     g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
     const fx = Math.abs(front.x) > 0.5, W = (fx ? b.max.z - b.min.z : b.max.x - b.min.x) - 0.6, D = (fx ? b.max.x - b.min.x : b.max.z - b.min.z) - 0.6;
@@ -1030,6 +1030,7 @@ let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.5, 0.88)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
 // 12/16 렉: 움직이지 않는 물건은 같은 재질끼리 한 덩어리로(bake.js). 움직이는 것·바뀌는 것(사람·촛불·연등·추억나무·액자·건물 안팎)은 뺀다
 const BAKED = new Set(); let bakeAt = 0, bakeIn = 0;
+warmWatch(renderer, scene, camera, () => spaceBusy); // 12/16 새 구역에서 끊김: 물건·그림을 미리 올린다
 function bakeHere(key, c, rad) { if (BAKED.has(key)) return; BAKED.add(key);
   const ex = new Set([me.root, ground, ...SPACE_GROUNDS, ...HUB.targets, ...frames, ...CANDLE_OBJS, ...lotusObjs, ...mtreeObjs].filter(Boolean));
   for (const o of LIVE.others.values()) if (o.root) ex.add(o.root); for (const H of HALLS) { ex.add(H.g); ex.add(H.inner); if (H.sign) ex.add(H.sign); } for (const t of Object.values(TOWN)) { if (t.sign) ex.add(t.sign); if (t.g) ex.add(t.g); }

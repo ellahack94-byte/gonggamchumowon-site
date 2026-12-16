@@ -219,7 +219,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { bakeStatic } from './bake.js?v=1';
+import { bakeStatic, warmWatch } from './bake.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -1140,16 +1140,21 @@ if (!pal) setTimeout(() => { toast('아래 "우리 아이"를 누르면 아이�
 // 12/16 대표님이 고른 반려동산 노래 2곡(우리 둘의 산책길)과 배경음 2곡을 번갈아, 그 뒤에 원래 낮 음악 두 곡
 const DAY_TRACKS = ['assets/music/rainbow/song_walk1.mp3', 'assets/music/rainbow/walk_bgm1.mp3', 'assets/music/rainbow/song_walk2.mp3', 'assets/music/rainbow/walk_bgm2.mp3', 'assets/music/rainbow/day1.mp3', 'assets/music/rainbow/day2.mp3']; let dayIdx = 0;
 // 12/14 구역마다 곡이 다르다: 몽실 카페·놀이마당·추억 나무숲·파랑 바닷가 (그 밖은 낮 음악 두 곡). 걸어서 옮기면 천천히 바뀐다
-const ZTR = { cafe: 'assets/music/rainbow/cafe.mp3', park: 'assets/music/rainbow/park.mp3', arbor: 'assets/music/rainbow/arbor.mp3', beach: 'assets/music/rainbow/beach.mp3' };
+// 12/16 대표님이 고른 구역 곡: 노래와 배경음을 번갈아, 그 뒤 원래 곡
+const RM = 'assets/music/rainbow/';
+const ZL = { cafe: [RM + 'cafe_bgm.mp3', RM + 'cafe.mp3'], park: [RM + 'song_park.mp3', RM + 'park_bgm.mp3', RM + 'park.mp3'], arbor: [RM + 'song_arbor.mp3', RM + 'arbor_bgm.mp3', RM + 'arbor.mp3'], beach: [RM + 'song_beach.mp3', RM + 'beach_bgm.mp3', RM + 'beach.mp3'] };
+const zIdx = { cafe: 0, park: 0, arbor: 0, beach: 0 };
+const ZTR = new Proxy({}, { get: (o, k) => (ZL[k] ? ZL[k][zIdx[k]] : undefined) });
+const zoneOfTrack = (t) => Object.keys(ZL).find((k) => ZL[k].includes(t));
 const music = new Audio(); music.loop = false; music.volume = 0.45; let musicOn = false, musicKey = '', musicFade = 0;
 function wantTrack() { let z = ''; try { z = INSIDE === 'cafe' ? 'cafe' : curZone; } catch (e) {} return ZTR[z] || DAY_TRACKS[dayIdx]; }
-music.addEventListener('ended', () => { if (DAY_TRACKS.includes(musicKey)) dayIdx = (dayIdx + 1) % DAY_TRACKS.length; musicKey = wantTrack(); music.src = musicKey; if (musicOn) music.play().catch(() => {}); });
+music.addEventListener('ended', () => { if (DAY_TRACKS.includes(musicKey)) dayIdx = (dayIdx + 1) % DAY_TRACKS.length; { const zk = zoneOfTrack(musicKey); if (zk) zIdx[zk] = (zIdx[zk] + 1) % ZL[zk].length; } musicKey = wantTrack(); music.src = musicKey; if (musicOn) music.play().catch(() => {}); });
 setInterval(() => { if (!musicOn || document.hidden) return; const w = wantTrack(); if (w === musicKey || (DAY_TRACKS.includes(w) && DAY_TRACKS.includes(musicKey))) { if (music.volume < 0.45) music.volume = Math.min(0.45, music.volume + 0.06); return; }
   music.volume = Math.max(0, music.volume - 0.09); if (music.volume <= 0.01) { musicKey = w; music.src = w; music.play().catch(() => {}); } }, 200);
 const setMusic = (on) => { musicOn = on; $('#music').setAttribute('aria-pressed', on); $('#music').textContent = on ? '♪ 음악 끄기' : '♪ 음악'; if (on) { if (!musicKey) { musicKey = wantTrack(); music.src = musicKey; } music.volume = 0.45; music.play().catch(() => {}); } else music.pause(); };
 $('#music').onclick = () => { setMusic(!musicOn); store.set('music2', musicOn ? 'on' : 'off'); };
 // 12/15 대표님: 들어오면 음악이 기본으로 나온다(끄면 끈 채로 기억). 휴대폰이 소리를 막으면 첫 터치 때 시작
-setMusic(store.get('music2', 'on') !== 'off');
+setMusic(true); // 12/16 대표님: 들어올 때마다 음악은 기본으로 켜진다(끄기는 버튼으로)
 addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music')) return; if (musicOn && music.paused && !document.hidden) music.play().catch(() => {}); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
 window.plazaPause = () => music.pause(); window.plazaResume = () => { if (musicOn) music.play().catch(() => {}); };
@@ -2355,6 +2360,7 @@ let composer = null;
 try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.3, 0.45, 0.96)); composer.addPass(new OutputPass()); composer.setPixelRatio(MAX_PR); composer.setSize(innerWidth, innerHeight); } catch (e) { composer = null; }
 // 12/16 렉: 움직이지 않는 물건은 같은 재질끼리 한 덩어리로 그린다(카페 그리기 668번 → 줄임). 움직이는 것(나·아이·사람·직원·컵·공·선물·나무·바닷가 꾸밈)은 그대로 둔다
 const BAKED = new Set(); let bakeAt = 0;
+warmWatch(renderer, scene, camera, () => spaceBusy); // 12/16 새 구역에서 끊김: 물건·그림을 미리 올린다
 function bakeHere(key, c, rad) { if (BAKED.has(key)) return; BAKED.add(key);
   const ex = new Set([me.root, ground, ...SPACE_GROUNDS, ...HUB.targets, ...GIFT_OBJS, ...frames, ...PET_OBJS, ...treeObjs, ...BEACH_OBJS, ball.m, ORD.cup, ORD.plate, ORD.tray].filter(Boolean));
   for (const m of M3D) if (m.obj) ex.add(m.obj.root); for (const f of PACK) if (f.o) ex.add(f.o.root); for (const o of LIVE.others.values()) ex.add(o.root); for (const st of (ROOM.staff || [])) if (st && st.root) ex.add(st.root); if (pet.obj) ex.add(pet.obj.root);

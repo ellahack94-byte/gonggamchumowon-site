@@ -25,3 +25,33 @@ export function bakeStatic(scene, key, c, rad, ex, onDone, cell = 22) {
         for (const o of list) { o.visible = false; o.userData.bakedHidden = true; } /* 부딪힘(autosolid)은 숨긴 원래 물건으로 계속 계산한다 */ n += list.length; made++; } catch (e) { console.warn('bake', e); } }
     console.log(`[bake] ${key}: ${n}개 → ${made}덩어리`); if (onDone) onDone(); }, 1500);
 }
+
+// 12/16 대표님 '돌아다니다 중간에 프레임이 뚝 떨어진다': 새 구역이 처음 화면에 들어올 때 물건(수백 개)·그림·셰이더를 그제야 그래픽 카드에 올려서 끊겼다.
+// warmUp: 아직 안 올린 물건만 골라(31번 층), 아주 작은 화면에 한 번 그려 미리 올린다. 숨겨 둔 실내(userData.warmShow)도 같이. 빛도 같이 켜야 같은 셰이더가 만들어진다
+const W = { rt: null, cam: null, done: new WeakSet() };
+export function warmUp(renderer, scene, camera) {
+  const t0 = performance.now();
+  if (!W.rt) { W.rt = new THREE.WebGLRenderTarget(16, 16); W.cam = new THREE.PerspectiveCamera(); }
+  const marked = [], culled = [], shown = [], lights = [];
+  scene.traverse((o) => { if (o.userData && o.userData.warmShow && !o.visible) { o.visible = true; shown.push(o); } });
+  scene.traverseVisible((o) => { // 숨은 묶음 안 물건은 나중에 보일 때 올린다(지금 표시하면 실제로 안 그려져서)
+    if (o.isLight) { o.layers.enable(31); lights.push(o); return; }
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || W.done.has(o)) return;
+    if (o.userData && o.userData.bakedHidden) return;
+    W.done.add(o); o.layers.enable(31); marked.push(o); if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); }
+  });
+  if (marked.length) {
+    const cam = W.cam; cam.copy(camera); cam.layers.set(31);
+    const prevRT = renderer.getRenderTarget(), pa = renderer.shadowMap.autoUpdate, pn = renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
+    try { renderer.setRenderTarget(W.rt); renderer.render(scene, cam); } catch (e) { console.warn('warm', e); }
+    renderer.setRenderTarget(prevRT); renderer.shadowMap.autoUpdate = pa; renderer.shadowMap.needsUpdate = pn;
+  }
+  for (const o of marked) o.layers.disable(31); for (const o of lights) o.layers.disable(31);
+  for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false;
+  return [marked.length, Math.round(performance.now() - t0)];
+}
+// 0.7초마다 아직 안 올린 물건이 있는지 보고, 있으면 그것만 올린다(모형이 늦게 도착·합치기 뒤 등)
+export function warmWatch(renderer, scene, camera, busy) {
+  setInterval(() => { if (document.hidden || (busy && busy())) return; const [n, ms] = warmUp(renderer, scene, camera); if (n) console.log('[warm]', n + '개', ms + 'ms'); }, 700);
+}
