@@ -239,7 +239,7 @@ function toast(msg, ms = 2400) { const el = $('#toast'); el.textContent = msg; e
 if (APP) $('#back').href = '/3d/plaza.html?app=1&err=1&at=pets';
 
 /* ---------- 그리기 준비 ---------- */
-const MAX_PR = Math.min(devicePixelRatio || 1, 2); /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
+const MAX_PR = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / Math.max(1, innerWidth * innerHeight)))); /* 12/16 큰 컴퓨터 화면은 그리는 점 수를 240만 개까지(휴대폰은 그대로 2) */ /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
 const PR_MIN = Math.min(MAX_PR, 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PR); renderer.setSize(innerWidth, innerHeight);
@@ -561,7 +561,7 @@ function person() {
 
 /* 12/14 고품질 사람 모형(Tripo): 동산에서는 편한 옷차림(평상복). 서기·걷기 동작, 못 불러오면 간단한 사람 그대로 */
 const peopleP = {};
-const loadPeople = (k) => peopleP[k] || (peopleP[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb`, ok, undefined, no)));
+const loadPeople = (k) => peopleP[k] || (peopleP[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb?v=2`, ok, undefined, no)));
 const LOOK_KINDS = ['man', 'woman', 'elder', 'girl', 'grandpa', 'midman', 'midwoman', 'youngman', 'boystudent', 'girlstudent', 'child', 'childgirl'];
 const LOOK_H = { man: 1.74, woman: 1.63, elder: 1.55, girl: 1.62, grandpa: 1.66, midman: 1.72, midwoman: 1.6, youngman: 1.76, boystudent: 1.7, girlstudent: 1.6, child: 1.25, childgirl: 1.22 };
 function skin(p, kind = 'girl') {
@@ -683,7 +683,7 @@ function packFrame(dt, t) {
     const goal = me.root.position.clone().add(new THREE.Vector3(sx, 0, sz).applyAxisAngle(up, me.root.rotation.y));
     const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length(); let moving = false;
     if (dist > 0.25) { moving = true; const sp = smoothSp(o, Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
-    resolveColl(o.root.position, 0.3, true);
+    resolveColl(o.root.position, 0.3, true); if (IN_SPACE) spaceClamp(o.root.position); /* 12/16 같이 다니는 아이도 다리·바다 밖으로 나가지 않게 */
     if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : 'idle'); }
     else if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : 'Idle'); } }
 }
@@ -875,7 +875,7 @@ function petFrame(dt, t) {
   let moving = false;
   // 12/16 집·나무가 단단해져서 아이가 집 사이에 끼면 못 따라올 수 있다 → 멀리서 2초 넘게 거의 못 움직이면 내 곁으로 살며시 옮긴다
   { const mv = o.lastFollow ? o.root.position.distanceTo(o.lastFollow) : 1; o.lastFollow = o.root.position.clone(); o.stuckF = dist > 3.5 && mv < 0.02 ? (o.stuckF || 0) + dt : 0;
-    if (o.stuckF > 2) { o.stuckF = 0; o.root.position.copy(me.root.position).add(side); } }
+    if (o.stuckF > 2) { o.stuckF = 0; o.root.position.copy(me.root.position).add(side); if (IN_SPACE) spaceClamp(o.root.position); } }
   if (!patting && dist > 0.25) { moving = true; const sp = smoothSp(o, CARE.run ? 6.5 : Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
   resolveColl(o.root.position, 0.3, true);
@@ -1277,7 +1277,7 @@ const SEA = { mesh: null, base: null, foam: [] };
   { const sgn = signText2('파도 소리 들으며 쉬어 가요'); sgn.position.set(0, 1.6, SHORE + 28); scene.add(sgn); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), M('#8a6440'), sd * 1.4, 0.95, SHORE + 28); }
   // 물가 파라솔·선베드·벤치(데크 양옆)
   [[-12, 4], [-6, 5.5], [6, 5.5], [12, 4], [-20, 5], [20, 5]].forEach(([px, pz], i) => { const pr = Math.PI + (i % 2 ? 0.1 : -0.1); placeModel('parasol', px, SHORE + pz, pr, 2.7, (g) => { add(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 8), M('#ddd'), 0, 1.2, 0, g); add(new THREE.ConeGeometry(1.4, 0.6, 12), M(i % 2 ? '#86b9e8' : '#f3b6c6'), 0, 2.4, 0, g); });
-    SEATS_T.push({ pos: new THREE.Vector3(px, 0, SHORE + pz).add(new THREE.Vector3(0.35, 0, 0).applyAxisAngle(up, pr)), rot: pr + Math.PI / 2, zone: 'beach' }); });
+    SEATS_T.push({ pos: new THREE.Vector3(px, 0, SHORE + pz).add(new THREE.Vector3(0.35, 0, 0).applyAxisAngle(up, pr)), rot: pr + Math.PI / 2, zone: 'beach', para: true }); });
   bench(-3.2, SHORE + 9, Math.PI, 'beach'); bench(3.2, SHORE + 9, Math.PI, 'beach');
   { const g = new THREE.Group(); g.position.set(-8, 0, SHORE + 8); scene.add(g); add(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 12), M('#e8cf9c'), 0, 0.2, 0, g); add(new THREE.CylinderGeometry(0.3, 0.38, 0.35, 12), M('#e8cf9c'), 0, 0.57, 0, g); for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 8), M('#e8cf9c'), Math.cos(k * 1.57) * 0.55, 0.15, Math.sin(k * 1.57) * 0.55, g); add(new THREE.ConeGeometry(0.03, 0.25, 6), M('#f08f97'), 0, 0.88, 0, g); }
   for (let k = 0; k < 40; k++) add(new THREE.SphereGeometry(0.06 + Math.random() * 0.05, 8, 6), M(['#fff3e0', '#f3b6c6', '#cfe8ff'][k % 3]), -40 + Math.random() * 80, 0.06, SHORE + 0.5 + Math.random() * 6).castShadow = false;
@@ -1622,7 +1622,7 @@ const SEA2 = { mesh: null, base: null, tex: null, foam: [], wind: [] };
       for (const [lx, lz] of [[-0.35, -0.8], [0.35, -0.8], [-0.35, 0.95], [0.35, 0.95]]) add(new THREE.BoxGeometry(0.06, 0.32, 0.06), bedM, lx, 0.16, lz, g);
       const back = add(new THREE.BoxGeometry(0.72, 0.08, 0.8), padM[(i + 1) % 3], 0, 0.72, 0.95, g); back.rotation.x = -0.75;
       COLL.push({ x: O.x + x + sd * 1.2, z: O.z + z + 0.7, hw: 0.42, hd: 1.0 });
-      SEATS_T.push({ pos: new THREE.Vector3(O.x + x + sd * 1.2, 0, O.z + z - 0.05), rot: Math.PI, zone: 'beach', h: 0.5, petAt: new THREE.Vector3(O.x + x + sd * 1.95, 0, O.z + z - 0.3) }); } }); // 누울 의자 바다 쪽 끝에 걸터앉아 바다를 본다
+      SEATS_T.push({ pos: new THREE.Vector3(O.x + x + sd * 1.2, 0, O.z + z - 0.05), rot: Math.PI, zone: 'beach', h: 0.5, para: true, petAt: new THREE.Vector3(O.x + x + sd * 1.95, 0, O.z + z - 0.3) }); } }); // 누울 의자 바다 쪽 끝에 걸터앉아 바다를 본다
   // 나무 길 옆 벤치
   for (const z of [30, -24]) for (const sd of [-1, 1]) bench(O.x + sd * 3.4, O.z + z, Math.PI, 'beach');
   // 모래성·조개·불가사리
@@ -1813,7 +1813,7 @@ const CHIPS = {
 };
 function renderChips() { const el = $('#chips'); if (!curZone) { el.hidden = true; return; } el.hidden = false; el.innerHTML = CHIPS[curZone].filter(([k, , w]) => (k === 'leave' || w === 'in' ? !!IN_SPACE : k === 'enterBeach' || w === 'out' ? !IN_SPACE : true)).map(([k, n]) => `<button data-z="${k}">${n}</button>`).join('') + (me.sit ? '<button data-z="stand">🧍 일어나기</button>' : ''); }
 // 앉기: 가까운 빈 자리로 걸어가 앉는다(다리를 굽혀 내려앉는 자세)
-function sitNearest() { const mp = me.root.position; let best = null, bd = 1e9; for (const s of SEATS_T) { if (s.zone !== curZone) continue; const d = s.pos.distanceTo(mp); if (d < bd) { bd = d; best = s; } } if (!best) return;
+function sitNearest() { const mp = me.root.position, para = curZone === 'beach' && SEATS_T.some((s) => s.zone === 'beach' && s.para); let best = null, bd = 1e9; for (const s of SEATS_T) { if (s.zone !== curZone || (para && !s.para)) continue; /* 12/16 바닷가 '파라솔 아래 앉기'는 파라솔 자리로만(벤치 X) */ const d = s.pos.distanceTo(mp); if (d < bd) { bd = d; best = s; } } if (!best) return;
   me.sitAt = best; me.target = best.pos.clone().add(new THREE.Vector3(Math.sin(best.rot), 0, Math.cos(best.rot)).multiplyScalar(0.9)); me.sit = false; toast('자리로 가는 중이에요'); } /* 자리 앞까지 걸어가서 돌아 앉는다 */
 function standUp() { me.sit = false; me.sitAt = null; if (me.model) me.model.position.y = 0; renderChips(); }
 // 공 던지기: 앞쪽으로 공이 굴러가고 아이가 물어 온다
@@ -2366,7 +2366,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
 window.__ready = true;
 </script>
 </body>

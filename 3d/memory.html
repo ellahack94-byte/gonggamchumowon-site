@@ -220,7 +220,7 @@ const PLAZA = '/3d/plaza.html' + (APP ? '?app=1&err=1' : '');
 $('#back').href = PLAZA; $('#b-plaza').onclick = () => { location.href = PLAZA; };
 
 /* ---------- 그리기 준비: 노을빛 저녁 ---------- */
-const MAX_PR = Math.min(devicePixelRatio || 1, 2); /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
+const MAX_PR = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / Math.max(1, innerWidth * innerHeight)))); /* 12/16 큰 컴퓨터 화면은 그리는 점 수를 240만 개까지(휴대폰은 그대로 2) */ /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
 const PR_MIN = Math.min(MAX_PR, 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PR); renderer.setSize(innerWidth, innerHeight);
@@ -384,7 +384,7 @@ function person() {
   mk(G.head, P.skin, 0, 0.84, 0, upper); scene.add(root);
   return { root, legs, arms, upper, phase: Math.random() * 6, target: null, speed: 2.8, bow: -1 };
 }
-const peopleP = {}, loadPeople = (k) => peopleP[k] || (peopleP[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb`, ok, undefined, no)));
+const peopleP = {}, loadPeople = (k) => peopleP[k] || (peopleP[k] = new Promise((ok, no) => new GLTFLoader().load(`assets/models/people/${k}.glb?v=2`, ok, undefined, no)));
 const LOOK_KINDS = ['man', 'woman', 'elder', 'girl', 'grandpa', 'midman', 'midwoman', 'youngman', 'boystudent', 'girlstudent', 'child', 'childgirl'];
 const LOOK_H = { man: 1.74, woman: 1.63, elder: 1.55, girl: 1.62, grandpa: 1.66, midman: 1.72, midwoman: 1.6, youngman: 1.76, boystudent: 1.7, girlstudent: 1.6, child: 1.25, childgirl: 1.22 };
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ax = new THREE.Vector3();
