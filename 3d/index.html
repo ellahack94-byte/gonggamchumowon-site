@@ -5243,6 +5243,9 @@ const MUSIC_NAMES = { none: '없음', chimes: '풍경 소리', pad: '잔잔한 �
 /* 피아노 배경음악 (Pixabay 콘텐츠 라이선스, 상업적 이용 가능) */
 const BGM = [['geurium', '그리움'], ['chueok', '추억'], ['aeteut', '애틋함'], ['jamjam', '잔잔함'], ['pyeongan', '평안'], ['wiro', '위로'], ['sansa', '고요'], ['girim', '기림']];
 BGM.forEach((b) => { MUSIC_NAMES['bgm:' + b[0]] = b[1]; });
+/* 12/16 대표님이 고른 추모관 곡(Suno 프리미어로 만든 곡, 상업적 이용 가능): 노래 '당신의 방'과 배경음 두 곡. '배경음 번갈아'는 두 곡을 차례로 */
+const BGM2 = [['song_room', '노래 · 당신의 방'], ['hall_bgm1', '추모관 배경음 1'], ['hall_bgm2', '추모관 배경음 2'], ['hall_mix', '추모관 배경음 번갈아']];
+BGM2.forEach((b) => { MUSIC_NAMES['bgm:' + b[0]] = b[1]; });
 const Bgm = (() => {
   let a = null, fadeT = 0;
   const fade = (to, ms, done) => {
@@ -5257,8 +5260,8 @@ const Bgm = (() => {
   return {
     paused() { return !a || a.paused; },
     play(id, quiet) {
-      if (!a) { a = new window.Audio(); a.loop = true; a.preload = 'auto'; }
-      if (a.dataset.id !== id) { a.src = 'assets/music/' + id + '.ogg'; a.dataset.id = id; a.volume = 0; }
+      if (!a) { a = new window.Audio(); a.loop = true; a.preload = 'auto'; a.addEventListener('ended', () => { if (a.dataset.id !== 'hall_mix') return; a.dataset.n = a.dataset.n === '1' ? '2' : '1'; a.src = 'assets/music/hall_bgm' + a.dataset.n + '.ogg'; a.play().catch(() => {}); }); }
+      if (a.dataset.id !== id) { a.loop = id !== 'hall_mix'; a.dataset.n = '1'; a.src = 'assets/music/' + (id === 'hall_mix' ? 'hall_bgm1' : id) + '.ogg'; a.dataset.id = id; a.volume = 0; }
       a.play().then(() => fade(0.7, 1800)).catch(() => { if (!quiet) toast('재생이 막혔습니다. 음악 버튼을 한 번 더 눌러 주세요.'); });
     },
     stop() { if (a && !a.paused) fade(0, 700, () => a.pause()); },
@@ -5579,6 +5582,7 @@ function renderPanel() {
     if (customAudio) list.push(['custom', '내 음악 · ' + customName]);
     const hymnList = HYMNS.map((x) => ['hymn:' + x[0], x[2] + '장 ' + x[1]]);
     h = (S.religion === 'ki' ? chips('music', '찬송가 반주 · 새찬송가', hymnList) + '<p class="note">저작권이 끝난 찬송가 곡조를 오르간 반주로 들려 드려요. 가사는 찬송가책을 펴고 함께 불러 주세요.</p>' : '') +
+      chips('music', '추모관 노래 · 배경음', BGM2.map((b) => ['bgm:' + b[0], b[1]])) +
       chips('music', '피아노 배경음악', bgmList) +
       chips('music', '효과음', list) +
       '<div class="group"><span>가족 음악 · 비공개 추모관 전용</span><div class="opts">' +

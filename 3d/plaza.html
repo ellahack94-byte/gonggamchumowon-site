@@ -1853,7 +1853,10 @@ let cur = 0, area = '', musicOn = false;
 try { musicOn = localStorage.getItem('plaza_music') !== 'off'; } catch (e) { musicOn = true; }
 const areaOf = (p) => (p.x > 22 ? 'hill' : p.x < -20 ? 'garden' : p.z < -15 ? 'street' : 'plaza');
 function setMusicUi(on) { $('#music').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#music-t').textContent = on ? `♪ ${THEME[area || 'plaza'].name}` : '음악 켜기'; }
+// 12/16 대표님이 고른 추모 광장 노래(함께 부르는 이름)와 광장 배경음을 먼저, 이어서 원래 광장 곡
+const PZ_NEW = ['assets/music/plaza/song_plaza.mp3', 'assets/music/plaza/plaza_bgm.mp3'];
 function trackOf(a) {
+  if (a === 'plaza') { const n = PZ_NEW.length + THEME.plaza.n; if (next.plaza === undefined) next.plaza = 0; const i = next.plaza; next.plaza = (i + 1) % n; return i < PZ_NEW.length ? PZ_NEW[i] : `assets/music/plaza/plaza${i - PZ_NEW.length + 1}.ogg`; }
   if (next[a] === undefined) next[a] = Math.floor(Math.random() * THEME[a].n);
   const i = next[a]; next[a] = (i + 1) % THEME[a].n;
   return `assets/music/plaza/${a}${i + 1}.ogg`;
