@@ -464,7 +464,7 @@ function m3dPose(o, dt, t, mode) {
   const T = t + o.ph, B = o.bones;
   // 꼬리: 평소엔 살랑, 4~5초마다 한 번 신나게, 쓰다듬으면 계속 세게
   const burst = mode === 'pat' ? 1 : Math.max(0, Math.sin(T * 1.35)) ** 8;
-  const amp = (mode === 'walk' ? 0.16 : 0.09) + burst * 0.42, freq = 3 + burst * 9;
+  const amp = (mode === 'walk' ? 0.14 : 0.07) + burst * 0.2, freq = mode === 'pat' ? 4.2 : 2.2 + burst * 1.6; /* 12/16 '꼬리가 주기적으로 떨린다' → 느리고 부드럽게 */
   B.tail.forEach((b, i) => turnBone(b, _UP, Math.sin(T * freq - i * 0.7) * amp * (0.7 + i * 0.15)));
   // 머리: 서 있을 때 천천히 양옆을 둘러보고 가끔 고개를 끄덕, 걸을 때는 걸음에 맞춰 살짝 까딱
   if (mode === 'walk') { turnBone(B.head, _side, Math.sin(T * 8) * 0.05); }
@@ -599,6 +599,10 @@ const EARS = { up: ['쫑긋'], fold: ['접힌 귀'] };
 const SOFT = (k) => k === 'cat' || k === 'rabbit'; // 직접 만든 몸(무늬·귀를 바꿀 수 있다)
 const SIZES = { s: ['작게', 0.8], m: ['보통', 1], l: ['크게', 1.2] };
 let pal = store.get('pal', null); // { name, call, kind, fur, size, stamps... }
+/* 12/16 '모두 함께 걷기 누르니 크기가 뒤바뀜': 크기를 아이마다 따로 기억한다(예전엔 한 값을 모든 아이가 같이 썼다) */
+const sizeOf = (code) => { const m = store.get('psize', {}); if (code && m[code]) return m[code]; return pal && pal.code === code && pal.size ? pal.size : 'm'; };
+const saveSize = (code, sz) => { if (!code) return; const m = store.get('psize', {}); m[code] = sz; store.set('psize', m); };
+if (pal && pal.code && pal.size && !(store.get('psize', {})[pal.code])) saveSize(pal.code, pal.size);
 const pet = { obj: null, kind: '', bubbleT: 0, patT: 0, hearts: [] };
 function buildCat(fur, opt = {}) {
   const [c1, c2] = FURS[fur] || FURS.orange, fm = M(c1, { roughness: 0.95 }), lm = M(c2, { roughness: 0.95 });
@@ -669,8 +673,8 @@ async function spawnPack() {
   const made = [];
   for (const code of want) {
     const it = (DATA.items || []).find((x) => x.code === code), nm = (it && it.name) || ((mineCache && Array.isArray(mineCache) && (mineCache.find((x) => x.code === code) || {}).name) || '');
-    let o = null; if (it && it.m3d) { try { o = await loadM3d(m3dUrl(it), 0.8); } catch (e) { o = null; } }
-    if (!o) { try { o = await buildDog('ShibaInu', 0.5, 'cream'); } catch (e) { o = buildCat('cream'); o.root.scale.setScalar(1.8); } }
+    const kk = (SIZES[sizeOf(code)] || SIZES.m)[1]; let o = null; if (it && it.m3d) { try { o = await loadM3d(m3dUrl(it), 0.85 * kk); } catch (e) { o = null; } } /* 12/16 처음 아이와 같은 규칙(0.85m × 아이 크기) */
+    if (!o) { try { o = await buildDog('ShibaInu', 0.52 * kk, 'cream'); } catch (e) { o = buildCat('cream'); o.root.scale.setScalar(1.8); } }
     if (nm) { const lb = petLabel(nm); lb.position.y = o.type === 'm3d' ? 1.05 : 1.0 / (o.root.scale.x || 1); o.root.add(lb); }
     made.push({ code, o });
   }
@@ -680,12 +684,17 @@ async function spawnPack() {
 }
 function packFrame(dt, t) {
   for (const f of PACK) { const o = f.o, [sx, sz] = PACK_SPOTS[f.i];
-    const goal = me.root.position.clone().add(new THREE.Vector3(sx, 0, sz).applyAxisAngle(up, me.root.rotation.y));
-    const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length(); let moving = false;
-    if (dist > 0.25) { moving = true; const sp = smoothSp(o, Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
-    resolveColl(o.root.position, 0.3, true); if (IN_SPACE) spaceClamp(o.root.position); /* 12/16 같이 다니는 아이도 다리·바다 밖으로 나가지 않게 */
-    if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : 'idle'); }
-    else if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : 'Idle'); } }
+    let goal = me.root.position.clone().add(new THREE.Vector3(sx, 0, sz).applyAxisAngle(up, me.root.rotation.y));
+    /* 12/16 '라봉이는 왜 같이 안 노냐': 공을 던지면 같이 쫓아가고, 쓰다듬으면 같이 좋아한다 */
+    if (ball.m && (ball.state === 'fly' || ball.state === 'wait')) goal = ball.m.position.clone().setY(0).add(new THREE.Vector3(sx * 0.9, 0, sz * 0.9));
+    else if (ball.state === 'carry' && pet.obj) goal = pet.obj.root.position.clone().add(new THREE.Vector3(sx, 0, sz));
+    resolveColl(goal, 0.3, true); if (IN_SPACE) spaceClamp(goal);
+    const d = goal.clone().sub(o.root.position); d.y = 0; const dist = d.length(); let moving = false; const patting = pet.patT > 0 && dist < 2.2;
+    if (!patting && dist > (f.wasMoving ? 0.25 : 0.6)) { moving = true; const sp = smoothSp(o, Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
+    else if (patting) { const fm = me.root.position.clone().sub(o.root.position); let df = Math.atan2(fm.x, fm.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
+    f.wasMoving = moving; resolveColl(o.root.position, 0.3, true); if (IN_SPACE) spaceClamp(o.root.position); /* 12/16 같이 다니는 아이도 다리·바다 밖으로 나가지 않게 */
+    if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : patting ? 'pat' : 'idle'); }
+    else if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : patting ? 'Idle_2' : 'Idle'); } }
 }
 const COLLARS = ['#e8c45a', '#f3b6c6', '#86b9e8', '#93d08c', '#a995dc', '#f08f97', '#ffffff'];
 function applyCollar() { if (pet.obj && pet.obj.collar) { const n = Math.floor((store.get('stampTotal', 0)) / 7); const c = COLLARS[Math.min(COLLARS.length - 1, n)]; pet.obj.collar.material.color.set(c); pet.obj.collar.material.emissive.set(c); } }
@@ -830,9 +839,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   { let hitKey = null, hitO = null, hd = 1e9; for (const [key, o] of LIVE.others) { const h = ray.intersectObject(o.root, true)[0]; if (h && h.distance < hd) { hd = h.distance; hitKey = key; hitO = o; } } if (hitO && hd < 30) { patOther(hitKey, hitO); return; } }
   { const hb = ray.intersectObjects(HUB.targets, false)[0]; if (hb && hb.distance < 40 && HUB.hit(hb.object)) return; }
   if (PLAY.climb.on) { toast('구름 위에서는 "⬇️ 내려가기"를 눌러 주세요'); return; }
+  if (CARE.carry) careCarry(false); // 12/16 안아 주던 중 땅을 누르면 일어나 걸어간다
   const hh = ray.intersectObjects([bodyIM, roofIM, winIM], false)[0];
   if (hh && hh.instanceId !== undefined) { const s = SEATS[hh.instanceId]; goSeat(s); return; }
   const g = ray.intersectObjects([ground, ...SPACE_GROUNDS], false)[0];
+  if (g && INSIDE === 'cafe') { let pick = null, pd = 1.2; for (const s of CAFE_SEATS) { if (s.used && s !== ORD.seat) continue; const d = Math.hypot(s.pos.x - g.point.x, s.pos.z - g.point.z); if (d < pd) { pd = d; pick = s; } } if (pick) { if (pick !== ORD.seat || !me.sit) { goSitInside(null, pick); toast('그 자리로 가서 앉아요', 1400); } return; } }
+  else if (g && curZone) { let pick = null, pd = 0.8; for (const s of SEATS_T) { if (s.zone !== curZone) continue; const d = Math.hypot(s.pos.x - g.point.x, s.pos.z - g.point.z); if (d < pd) { pd = d; pick = s; } } if (pick) { if (me.sit) standUp(); me.sitAt = pick; me.path = []; me.target = pick.pos.clone().add(new THREE.Vector3(Math.sin(pick.rot), 0, Math.cos(pick.rot)).multiplyScalar(0.9)); me.sit = false; toast('그 자리로 가서 앉아요', 1400); return; } }
   if (g) { me.path = []; me.target = IN_SPACE ? new THREE.Vector3(g.point.x, 0, g.point.z) : new THREE.Vector3(Math.max(-88, Math.min(88, g.point.x)), 0, Math.max(-88, Math.min(88, g.point.z))); if (IN_SPACE) spaceClamp(me.target); $('#hint').classList.add('gone'); send(); }
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
@@ -876,11 +888,11 @@ function petFrame(dt, t) {
   // 12/16 집·나무가 단단해져서 아이가 집 사이에 끼면 못 따라올 수 있다 → 멀리서 2초 넘게 거의 못 움직이면 내 곁으로 살며시 옮긴다
   { const mv = o.lastFollow ? o.root.position.distanceTo(o.lastFollow) : 1; o.lastFollow = o.root.position.clone(); o.stuckF = dist > 3.5 && mv < 0.02 ? (o.stuckF || 0) + dt : 0;
     if (o.stuckF > 2) { o.stuckF = 0; o.root.position.copy(me.root.position).add(side); if (IN_SPACE) spaceClamp(o.root.position); } }
-  if (!patting && dist > 0.25) { moving = true; const sp = smoothSp(o, CARE.run ? 6.5 : Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
+  if (!patting && dist > (o.wasMoving ? 0.25 : 0.6)) { moving = true; const sp = smoothSp(o, CARE.run ? 6.5 : Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
   else if (patting) { const f = me.root.position.clone().sub(o.root.position); let df = Math.atan2(f.x, f.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
-  resolveColl(o.root.position, 0.3, true);
+  o.wasMoving = moving; resolveColl(o.root.position, 0.3, true);
   { const want = me.sit && !moving && !eating && pet.patT <= 0 && dist < 0.6 ? 1 : 0; pet.sitK = (pet.sitK || 0) + (want - (pet.sitK || 0)) * Math.min(1, dt * 4); if (want && me.sitAt && me.sitAt.petAt) { let df = me.sitAt.rot - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 3); } }
-  if (o.type === 'm3d') { o.speed = CARE.run && moving ? 2.4 : dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : eating ? 'eat' : patting ? 'pat' : 'idle'); petSitPose(o, pet.sitK); return; }
+  if (o.type === 'm3d') { o.speed = CARE.run && moving ? 2.4 : dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : eating ? 'eat' : patting ? 'pat' : 'idle'); petSitPose(o, 0); return; } /* 12/16 사진으로 만든 아이는 몸을 세우면 공중에 뜬 듯 보여 앉은 자세를 쓰지 않는다 */
   if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : eating ? 'Eating' : patting ? 'Idle_2' : 'Idle'); petSitPose(o, pet.sitK); accFollow(o); return; }
   // 고양이(앉으면 앉은 자세)
   const catSit = patting || pet.sitK > 0.5;
@@ -985,7 +997,7 @@ async function renderMine() {
     if (e.target.closest('[data-all]')) { // 모두 함께: 3D 있는 아이를 맨 앞(함께 걷는 아이)으로, 나머지는 무리로
       const ord = L.slice().sort((a, b) => (((DATA.items || []).find((x) => x.code === b.code) || {}).m3d ? 1 : 0) - (((DATA.items || []).find((x) => x.code === a.code) || {}).m3d ? 1 : 0));
       const call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
-      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: ord[0].code, name: ord[0].name || '우리 아이', call }; store.set('pal', pal);
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: ord[0].code, name: ord[0].name || '우리 아이', call , size: sizeOf(ord[0].code) }; store.set('pal', pal);
       pack = ord.slice(1, 4).map((x) => x.code); store.set('pack', pack); $('#s-pet').hidden = true;
       await spawnPet(); await spawnPack(); say(`${call}, 다 같이 산책 가자!`, 3600); send(); return;
     }
@@ -993,7 +1005,7 @@ async function renderMine() {
     if (w) { // 12/14 대표님: 누르면 바로 곁에서 걷고 창이 닫힌다(아래 단추를 따로 누르지 않게)
       const m = L.find((x) => x.code === w.dataset.walk), call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
       const same = pal && pal.code === m.code && pet.obj && pet.obj.type === 'm3d';
-      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call };
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call , size: sizeOf(m.code) };
       store.set('pal', pal); draft.code = m.code; $('#s-pet').hidden = true;
       if (pack.includes(m.code)) { pack = pack.filter((x) => x !== m.code); store.set('pack', pack); }
       if (!same) await spawnPet(); await spawnPack();
@@ -1036,7 +1048,7 @@ async function autoMine() {
     const want = (QS.get('c') || '').toUpperCase();
     const pick = mineCache.find((m) => m.code === want && has3d(m.code)) || mineCache.find((m) => has3d(m.code));
     if (!pick) return;
-    pal = { ...(pal || { call: '엄마', kind: 'shiba', fur: 'cream', size: 'm' }), code: pick.code, name: pick.name || (pal && pal.name) || '우리 아이' };
+    pal = { ...(pal || { call: '엄마', kind: 'shiba', fur: 'cream', size: 'm' }), code: pick.code, name: pick.name || (pal && pal.name) || '우리 아이' , size: sizeOf(pick.code) };
     store.set('pal', pal); await spawnPet();
     say(`${pal.call || '엄마'}, 나 ${pal.name}야! 같이 걷자`, 4200); send();
   } catch (e) { /* 로그인 안 했으면 그대로 */ }
@@ -1059,7 +1071,7 @@ const catOnly = () => { $('#p-cat-only').hidden = !SOFT(draft.kind); $('#p-ears'
 $('#b-pet').onclick = () => { Object.assign(draft, { pattern: 'plain', ears: 'up' }, pal || {}); $('#p-name').value = (pal && pal.name) || ''; $('#p-call').value = (pal && pal.call) || ''; renderMine(); opts('#p-kind', KINDS, 'kind', (v) => v[0]); opts('#p-fur', FURS, 'fur', (v) => v[2]); opts('#p-size', SIZES, 'size', (v) => v[0]); opts('#p-pat', PATS, 'pattern', (v) => v[0]); opts('#p-ears', EARS, 'ears', (v) => v[0]); catOnly(); open('#s-pet'); };
 $('#p-save').onclick = async () => {
   const name = $('#p-name').value.trim() || '우리 아이', call = $('#p-call').value.trim() || '엄마';
-  pal = { code: draft.code || '', name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); $('#s-pet').hidden = true;
+  pal = { code: draft.code || '', name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); saveSize(pal.code, draft.size); $('#s-pet').hidden = true;
   await spawnPet(); say(`${call}, 같이 걷자! 나 ${name}야`); send();
 };
 // 쓰다듬기
@@ -1899,7 +1911,7 @@ function townFrame(dt, t) {
       me.root.updateMatrixWorld(true); _ax2.set(1, 0, 0).applyQuaternion(me.root.quaternion);
       for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _ax2, -1.45 * k1 + 0.7 * k2); }
       for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _ax2, 1.45 * k1); } }
-    else if (!me.sit) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0) me.model.position.y = 0; } }
+    else if (!me.sit && !CARE.carry) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0) me.model.position.y = 0; } } /* 12/16 안아 주는 동안은 쪼그린 높이를 두기 */
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   // 자리에 닿으면 앉는다
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
@@ -1970,7 +1982,7 @@ const MENU_T = [['biscuit', '강아지 비스킷', '#c98a5a', '🦴'], ['pupcup'
       MENU_D.forEach((m, i) => c.fillText(m[3] + ' ' + m[1], 50, 118 + i * 36)); MENU_T.forEach((m, i) => c.fillText(m[3] + ' ' + m[1], 520, 118 + i * 36)); }) }));
     const p = R.local(0, 5.85 + CAFE_DZ); b.position.set(p.x, 3.05, p.z); b.scale.setScalar(1.35); b.rotation.y = Math.PI; scene.add(b); }
   // 가운데 탁자 8개(2인), 양옆 창가 바 자리(밖을 보며 앉는다)
-  for (const x of [-12, -8.4, -4.8, 4.8, 8.4, 12]) for (const z of [-7.6, -4.2, -0.8, 2.6]) { const p = R.local(x, z); /* 12/14 넓어진 카페: 탁자 24개(48자리) */ cafeTable(p.x, p.z, 0, CAFE_SEATS, 'cafeIn', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3', '#c9e7c0'][(x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)] });
+  for (const x of [-12, -7.2, 7.2, 12]) for (const z of [-7.4, -3.0, 1.4]) { const p = R.local(x, z); /* 12/16 '탁자 너무 촘촘' → 12개(24자리), 사이를 넓게 */ cafeTable(p.x, p.z, 0, CAFE_SEATS, 'cafeIn', { cushion: ['#f3b6c6', '#bfe3f7', '#ffe3a3', '#c9e7c0'][(x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)] });
     const L = R.local(x, z); add(new THREE.CylinderGeometry(0.008, 0.008, 1.6, 4), M('#333'), L.x, 3.2, L.z); const sh = add(new THREE.ConeGeometry(0.3, 0.28, 20, 1, true), M('#f3e3c2', { side: THREE.DoubleSide, emissive: '#ffd9a0', emissiveIntensity: 0.5 }), L.x, 2.32, L.z); sh.castShadow = false; glow(L.x, 2.18, L.z, 1.1, '#ffd9a0'); }
   for (const sd of [-1, 1]) { const bx = R.c.x + sd * (CAFE_B.hw - 0.55), BL0 = CAFE_B.hd * 2 - 5; add(new THREE.BoxGeometry(0.55, 0.06, BL0), wood, bx, 1.05, R.c.z - 1); add(new THREE.BoxGeometry(0.1, 1.0, BL0), dark, bx + sd * 0.2, 0.5, R.c.z - 1); CAFE_COLL.push({ x: bx, z: R.c.z - 1, hw: 0.3, hd: BL0 / 2 });
     for (const z of [-9, -7, -5, -3, -1, 1, 3, 5, 7]) { const sp = R.local(sd * (CAFE_B.hw - 1.25), z), st = new THREE.Group(); st.position.copy(sp); scene.add(st);
@@ -2004,8 +2016,8 @@ function staffSay(i, text) { const st = ROOM.staff[i]; if (st && typeof bubble =
 function readyChime() { try { const c = ac2(), t0 = c.currentTime; [[880, 0], [1175, 0.16], [1568, 0.32]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(0.18, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + d + 0.9); o.connect(g); g.connect(c.destination); o.start(t0 + d); o.stop(t0 + d + 1); }); } catch (e) {} }
 let AC2 = null; const ac2 = () => AC2 || (AC2 = new (window.AudioContext || window.webkitAudioContext)());
 // 빈 자리에 앉기(창가 바 자리도). 가까운 자리부터
-function goSitInside(then) { let best = null, bd = 1e9; for (const s of CAFE_SEATS) { if (s.used) continue; const d = s.pos.distanceTo(me.root.position) + (s.bar ? 0.6 : 0); if (d < bd) { bd = d; best = s; } } if (!best) { toast('빈 자리가 없어요'); return; }
-  if (me.sit) standUp(); best.used = true; ORD.seat = best; me.path = []; me.target = best.pos.clone(); me.sitAt = null;
+function goSitInside(then, pick) { let best = pick && !pick.used ? pick : null, bd = 1e9; if (!best) for (const s of CAFE_SEATS) { if (s.used) continue; const d = s.pos.distanceTo(me.root.position) + (s.bar ? 0.6 : 0); if (d < bd) { bd = d; best = s; } } if (!best) { toast('빈 자리가 없어요'); return; }
+  if (me.sit) standUp(); if (ORD.seat && ORD.seat !== best) ORD.seat.used = false; best.used = true; ORD.seat = best; me.path = []; me.target = best.pos.clone(); me.sitAt = null; me.seatGo = { s: best, t: 0, d: 1e9 };
   me.onArrive = () => { me.root.position.copy(best.pos); me.root.rotation.y = best.rot; me.sitAt = best; me.sit = true; renderCafe(); if (then) then(); }; }
 function leaveSeat() { if (ORD.seat) ORD.seat.used = false; ORD.seat = null; if (me.sit) standUp(); }
 function clearOrder() { for (const o of [ORD.cup, ORD.plate, ORD.tray]) if (o) o.removeFromParent(); const st = ROOM.staff[1]; if (st) { st.path = []; st.target = st.home.clone(); } Object.assign(ORD, { stage: 'none', d: null, t: null, cup: null, plate: null, tray: null }); pet.fetch = null; }
@@ -2060,7 +2072,7 @@ function renderCafe() { if (!INSIDE) { cafeUI.hidden = true; return; } cafeUI.hi
 cafeUI.addEventListener('click', (e) => { const b = e.target.closest('[data-cf]'); if (!b) return; const k = b.dataset.cf;
   if (k.startsWith('d:')) { const id = k.slice(2); ORD.d = ORD.d === id ? null : id; renderCafe(); return; } if (k.startsWith('t:')) { const id = k.slice(2); ORD.t = ORD.t === id ? null : id; renderCafe(); return; }
   if (k === 'go') placeOrder(); else if (k === 'look') { cafeMode = 'act'; renderCafe(); } else if (k === 'menu') { if (ORD.stage === 'served') { for (const o of [ORD.cup, ORD.plate]) if (o) o.removeFromParent(); ORD.cup = ORD.plate = null; ORD.stage = 'none'; } ORD.d = ORD.t = null; cafeMode = 'menu'; renderCafe(); }
-  else if (k === 'sip') sip(); else if (k === 'churu') feedChuru(); else if (k === 'pat') { if (pet.obj) { pet.patT = 3; hearts(pet.obj.root.position, 8); say('좋아!'); } }
+  else if (k === 'sip') sip(); else if (k === 'churu') feedChuru(); else if (k === 'pat') { if (pet.obj) { pet.patT = 3; hearts(pet.obj.root.position, 8); for (const f of PACK) hearts(f.o.root.position, 6); say('좋아!'); } }
   else if (k === 'sit') goSitInside(); else if (k === 'stand') { leaveSeat(); renderCafe(); }
   else if (k === 'exit') { leaveSeat(); me.path = []; me.target = CAFE_DOOR_OUT.clone().add(new THREE.Vector3(0, 0, -2.2)); me.onArrive = null; toast('문으로 나가요'); } });
 // 들어오고 나가기는 걸어서(문을 지나면 저절로)
@@ -2076,6 +2088,7 @@ let chipTick = 0;
 function roomFrame(dt, t) {
   { const off = controls.target.clone().sub(me.root.position); off.y = 0; const Lo = off.length(); if (Lo > 16) { const back = off.setLength(Lo - 16); controls.target.sub(back); camera.position.sub(back); } if (camera.position.y < 0.6) camera.position.y = 0.6; } // 12/14 화면은 자유롭게 옮기되 내 자리에서 16m 안
   if (!me.target && me.path && me.path.length) me.target = me.path.shift();
+  if (me.seatGo) { const G = me.seatGo, d = me.root.position.distanceTo(G.s.pos); if (!me.onArrive || ORD.seat !== G.s) me.seatGo = null; else { if (d < G.d - 0.05) { G.d = d; G.t = 0; } else G.t += dt; if (d < 1.4 || G.t > 1.5) { me.target = null; me.path = []; me.seatGo = null; } } } // 12/16 의자 근처에서 맴돌지 않게 바로 앉힌다
   if (!me.target && me.onArrive) { const f = me.onArrive; me.onArrive = null; f(); }
   { const ins = inCafe(me.root.position); if (ins && !INSIDE) onEnterCafe(); else if (!ins && INSIDE) onLeaveCafe(); }
   if (ORD.seat && !me.sit && !me.sitAt && !me.target && !me.onArrive) { ORD.seat.used = false; ORD.seat = null; renderCafe(); }
@@ -2105,7 +2118,7 @@ const CARE = { task: null, run: null, carry: false, ride: false, poop: null, bag
 const BINS = [new THREE.Vector3(TOWN.park.x - 10.5, 0, TOWN.park.z - 9), new THREE.Vector3(TOWN.park.x + 10.5, 0, TOWN.park.z + 9), new THREE.Vector3(3.2, 0, 10.5), new THREE.Vector3(-3.2, 0, -10.5), new THREE.Vector3(TOWN.beach.x + 5, 0, TOWN.beach.z + 15), new THREE.Vector3(TOWN.arbor.x + 12, 0, TOWN.arbor.z + 2), new THREE.Vector3(TOWN.cafe.x + 10, 0, TOWN.cafe.z - 10)];
 BINS.push(AL(7, -36), AL(-14, 0), AL(14, 20), PL(8, -36), PL(-36, 0), PL(36, 0), BL(7, 41), BL(-7, -33), BL(64, -33), BL(-64, -33), CL(6.5, -36), CL(-28, -10), CL(28, -10), CL(-46, -9)); // 12/14 넓은 바닷가 안 휴지통
 for (const b of BINS) { const g = new THREE.Group(); g.position.copy(b); scene.add(g); add(new THREE.CylinderGeometry(0.28, 0.24, 0.8, 16), M('#6fa58a', { roughness: 0.5 }), 0, 0.4, 0, g); add(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 16), M('#4f7f68'), 0, 0.82, 0, g); const lb = petLabel('🗑️ 휴지통'); lb.position.y = 1.25; lb.scale.set(0.8, 0.2, 1); g.add(lb); COLL.push({ x: b.x, z: b.z, r: 0.3 }); }
-function careBlocked() { if (CARE.carry || CARE.ride) { toast('아이를 먼저 내려놓아 주세요'); return true; } if (CARE.task || CARE.run) { toast('아이가 하던 일을 마칠 때까지 잠깐만 기다려 주세요'); return true; } return false; }
+function careBlocked() { if (CARE.carry) careCarry(false); if (CARE.ride) { toast('아이에게서 먼저 내려 주세요'); return true; } if (CARE.task || CARE.run) { toast('아이가 하던 일을 마칠 때까지 잠깐만 기다려 주세요'); return true; } return false; }
 function needPet() { if (!pet.obj) { toast('함께 걷는 아이가 없어요. 아래 "우리 아이"에서 골라 주세요'); return false; } return true; }
 function frontOf(d = 1.1) { return me.root.position.clone().add(new THREE.Vector3(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)).multiplyScalar(d)).setY(0); }
 function careWater() { if (!needPet() || careBlocked()) return; const at = frontOf(1.2); const g = new THREE.Group(); g.position.copy(at); scene.add(g); add(new THREE.CylinderGeometry(0.2, 0.16, 0.1, 20), M('#86b9e8', { roughness: 0.3 }), 0, 0.05, 0, g); const w = add(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 20), M('#cfe8ff', { roughness: 0.05, metalness: 0.3 }), 0, 0.09, 0, g);
@@ -2115,17 +2128,30 @@ function careTreat() { if (!needPet() || careBlocked()) return; const left = Mat
   CARE.task = { kind: 'treat', at, obj: g, t: 0, dur: 2.6 }; CARE.treatAt = performance.now() + 20000; toast('간식을 내려놓았어요'); }
 function careRun() { if (!needPet() || careBlocked()) return; const dir = new THREE.Vector3(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)); const to = me.root.position.clone().addScaledVector(dir, 11).setY(0); resolveColl(to, 0.3, true);
   CARE.run = { phase: 'out', to, t: 0 }; say('신난다! 다녀올게!', 1800); }
-function careCarry(on) { if (!needPet()) return; if (on) { if (CARE.task || CARE.run || CARE.ride) { careBlocked(); return; } if (me.sit) standUp(); CARE.carry = true; toast('아이를 품에 안았어요. 걸으면 함께 가요'); say('따뜻해…', 2000); }
-  else { CARE.carry = false; const o = pet.obj; o.root.position.copy(frontOf(0.8)); o.root.rotation.y = me.root.rotation.y; o.root.scale.setScalar(o.baseScale || o.root.scale.x); toast('살며시 내려놓았어요'); } renderChips(); }
+function careCarry(on) { if (!needPet()) return; if (on) { if (CARE.task || CARE.run || CARE.ride) { careBlocked(); return; } if (me.sit) standUp(); CARE.carry = true; CARE.hugT = 0; CARE.hugH = 0; toast('아이를 꼭 안아 줬어요'); say('따뜻해…', 2000); }
+  else { if (!CARE.carry) return; CARE.carry = false; const o = pet.obj; o.root.scale.setScalar(o.baseScale || o.root.scale.x); if (me.model) me.model.position.y = 0; hearts(o.root.position, 8); } renderChips(); }
 function careRide(on) { if (!needPet()) return; const o = pet.obj; if (on) { if (CARE.task || CARE.run || CARE.carry) { careBlocked(); return; } if (me.sit) standUp(); CARE.ride = true; toast('아이 등에 탔어요. 누른 곳으로 함께 달려가요'); say('꽉 잡아!', 1800); }
   else { CARE.ride = false; me.speed = 2.8; o.root.position.copy(me.root.position).add(new THREE.Vector3(Math.sin(me.root.rotation.y + 1.57), 0, Math.cos(me.root.rotation.y + 1.57)).multiplyScalar(0.9)); if (me.model) me.model.position.y = 0; me.legsBent = false; toast('내렸어요'); } renderChips(); }
 const _cv = new THREE.Vector3();
 function careHold(o, dt, t) {
   if (o.baseScale === undefined) o.baseScale = o.root.scale.x;
-  if (CARE.carry) { // 가슴 앞에 안는다(작게 보이게 살짝 줄인다)
-    if (!o.carryK) { o.root.scale.setScalar(o.baseScale); const box = new THREE.Box3().setFromObject(o.root), h = Math.max(0.2, box.max.y - box.min.y); o.carryK = Math.min(1, 0.55 / h); } const k = o.carryK;
-    o.root.scale.setScalar(o.baseScale * k); o.root.position.copy(me.root.position).add(_cv.set(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y)).multiplyScalar(0.32)); o.root.position.y = 0.82; o.root.rotation.y = me.root.rotation.y + Math.PI / 2;
-    if (o.type === 'dog') { o.mixer.update(dt); playClip(o, 'Idle'); } else if (o.type === 'm3d') m3dPose(o, dt, t, 'pat');
+  if (CARE.carry) { /* 12/16 '안기가 이게 맞냐': 공중에 든 모습이 어색해 → 아이는 땅에 두고, 나는 아이 앞에 쪼그려 앉아 꼭 안아 준다 */
+    o.root.scale.setScalar(o.baseScale); me.target = null; me.path = [];
+    const at = frontOf(0.3 + (o.len || 0.8) * 0.5); o.root.position.lerp(at, Math.min(1, dt * 6)); o.root.position.y = 0;
+    let df = me.root.rotation.y + Math.PI - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6);
+    pet.patT = 0.5; if (o.type === 'dog') { o.mixer.update(dt); playClip(o, 'Idle_2'); } else if (o.type === 'm3d') m3dPose(o, dt, t, 'pat');
+    CARE.hugT = (CARE.hugT || 0) + dt; if ((CARE.hugH = (CARE.hugH || 0) + dt) > 1.1) { CARE.hugH = 0; hearts(o.root.position, 5); }
+    if (me.model) { const k = Math.min(1, CARE.hugT * 3); me.root.updateMatrixWorld(true); _cv.set(1, 0, 0).applyQuaternion(me.root.quaternion);
+      if (!me.legB) { me.legB = {}; me.model.traverse((b) => { if (b.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(b.name)) me.legB[b.name] = b; }); }
+      for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _cv, -1.25 * k); }
+      for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); boneTurn(me.legB[n], _cv, 1.9 * k); }
+      if (!me.armB) { me.armB = {}; me.model.traverse((b) => { if (b.isBone && ['L_Upperarm', 'R_Upperarm', 'L_Forearm', 'R_Forearm'].includes(b.name)) me.armB[b.name] = b; }); } /* 두 팔을 앞으로 뻗어 감싸 안는다 */
+      for (const n of ['L_Upperarm', 'R_Upperarm']) if (me.armB[n]) { me.armB[n].updateMatrixWorld(true); boneTurn(me.armB[n], _cv, -1.15 * k); }
+      for (const n of ['L_Forearm', 'R_Forearm']) if (me.armB[n]) { me.armB[n].updateMatrixWorld(true); boneTurn(me.armB[n], _cv, -0.55 * k); }
+      /* 굽힌 다리 끝(발)이 땅에 닿도록 몸을 내린다 */
+      if (me.footB === undefined) { me.footB = null; me.model.traverse((b) => { if (!me.footB && b.isBone && /foot|ankle/i.test(b.name)) me.footB = b; }); }
+      if (me.footB) { me.model.position.y = 0; me.model.updateMatrixWorld(true); const fy = me.footB.getWorldPosition(_cv).y - me.root.position.y; me.model.position.y = -Math.max(0, fy - 0.06); } }
+    if (CARE.hugT > 4.5) careCarry(false);
     return; }
   // 등에 타기: 아이가 내 밑에서 달리고, 나는 다리를 굽혀 앉는다
   o.root.scale.setScalar(o.baseScale); o.root.position.copy(me.root.position).setY(0); o.root.rotation.y = me.root.rotation.y; const moving = !!me.target;
@@ -2158,15 +2184,16 @@ const _renderChips1 = renderChips;
 renderChips = function () { const el = $('#chips');
   if (!INSIDE && (careOpen || CARE.poop || CARE.bag || CARE.carry || CARE.ride)) { el.hidden = false; const L = [];
     if (CARE.bag) L.push(['throw', '🗑️ 휴지통에 버리기']); else if (CARE.poop) L.push(['clean', '🧻 치우기']);
-    if (CARE.carry) L.push(['down', '🤲 내려놓기']); else if (CARE.ride) L.push(['off', '⬇️ 내리기']);
-    else if (careOpen) L.push(['water', '💧 물 챙겨 주기'], ['treat', '🦴 간식 주기'], ['run2', '🐕 뛰어!'], ['ball2', '🎾 공 던지기'], ['carry', '🤗 안기'], ['ride', '🐴 등에 타기'], ['pat2', '🤲 쓰다듬기']);
+    if (CARE.carry) L.push(['down', '🧍 그만 안기']); else if (CARE.ride) L.push(['off', '⬇️ 내리기']);
+    else if (careOpen) L.push(['water', '💧 물 챙겨 주기'], ['treat', '🦴 간식 주기'], ['run2', '🐕 뛰어!'], ['ball2', '🎾 공 던지기'], ['carry', '🤗 안아 주기'], ['pat2', '🤲 쓰다듬기']);
     if (careOpen) L.push(['close', '✕']);
+    if (curZone) { _renderChips1(); el.hidden = false; el.insertAdjacentHTML('afterbegin', L.map(([k, n]) => `<button data-c="${k}">${n}</button>`).join('')); return; } /* 12/16 '나무 물 주기·심기 어디 갔냐': 구역 단추도 같이 */
     el.innerHTML = L.map(([k, n]) => `<button data-c="${k}">${n}</button>`).join(''); if (!careOpen && !L.length) el.hidden = true; return; }
   _renderChips1(); };
 $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c;
   if (k === 'water') careWater(); else if (k === 'treat') careTreat(); else if (k === 'run2') careRun(); else if (k === 'ball2') { if (needPet()) throwBall(); }
   else if (k === 'carry') careCarry(true); else if (k === 'down') careCarry(false); else if (k === 'ride') careRide(true); else if (k === 'off') careRide(false);
-  else if (k === 'pat2') { if (needPet()) { pet.patT = 3; hearts(pet.obj.root.position, 8); say('좋아!', 1600); } }
+  else if (k === 'pat2') { if (needPet()) { pet.patT = 3; hearts(pet.obj.root.position, 8); for (const f of PACK) hearts(f.o.root.position, 6); say('좋아!', 1600); } }
   else if (k === 'clean') cleanPoop(); else if (k === 'throw') throwBag(); else if (k === 'close') { careOpen = false; renderChips(); } });
 
 /* ---------- 12/14 놀이마당 놀이: ① 구름 발판 오르기 ② 큰 공 굴리기 ③ 소원등 띄우기 ---------- */
@@ -2366,7 +2393,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
 window.__ready = true;
 </script>
 </body>
