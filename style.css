@@ -724,3 +724,16 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 .plaza-card.day .plaza-copy em{background:#ffd6e2;color:#3a2230}
 .plaza-card.day .plaza-copy{background:linear-gradient(180deg,rgba(40,30,50,0),rgba(40,30,50,.82) 45%)}
 @media (max-width:720px){.plaza-band.two{grid-template-columns:1fr;gap:12px}.plaza-band.two .plaza-card img{height:210px}.plaza-copy{padding:16px 18px}.plaza-copy span{font-size:14px}}
+
+/* ---------- 12/16 새 디자인(앱과 같은 톤): 밝은 상아 바탕 · 금빛 버튼 · 얇은 명조 ---------- */
+:root {
+  --ink: #FBF8F2; --ink-2: #FFFFFF; --ink-3: #F3EDE2; --ink-line: #EAE2D3;
+  --gold: #C9A160; --gold-soft: #9A7434; --gold-line: rgba(154, 116, 52, .32);
+  --mum: #2A241C; --mum-sub: #6B6052;
+  color-scheme: light;
+}
+body { background: var(--ink); color: var(--mum); }
+.top { background: rgba(251, 248, 242, .92); }
+.top .acct, .drawer .dr-acct, .tile.main, .btn.gold, .mail button, .wg .dot, .chips input:checked + span, .figbar button[aria-pressed="true"], .figbar button[aria-pressed="true"] small { color: #1E170C; }
+.btn.gold, .top .acct, .tile.main { background: linear-gradient(135deg, #E9CF96, #C39A55); }
+.top .acct:hover, .btn.gold:hover { background: #E2C27E; }
