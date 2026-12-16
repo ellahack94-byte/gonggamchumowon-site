@@ -1,5 +1,5 @@
 /* 12/16 새 디자인(앱과 같은 톤): 3D 동산 위 글씨·버튼·카드를 밝은 유리 느낌으로. 각 페이지 <style> 뒤에 붙어 색만 덮어쓴다 */
-:root{--ink:#2A241C;--sub:#6B6052;--gold:#9A7434;--pink:#B4527A;--glass:rgba(255,252,246,.86);--line:rgba(120,96,60,.18)}
+:root{--ink:#2A241C;--sub:#6B6052;--gold:#9A7434;--pink:#B4527A;--glass:rgba(255,252,246,.94);--line:rgba(120,96,60,.18)}
 .brand b{color:#2A241C!important;text-shadow:0 0 10px rgba(255,255,255,.95),0 0 22px rgba(255,255,255,.7)}
 .brand span,.brand small{color:#3E352A!important;text-shadow:0 0 8px rgba(255,255,255,.95)}
 .back,.pill,.hint,.cam button{box-shadow:0 6px 18px rgba(60,40,20,.12)}
@@ -27,3 +27,6 @@ input.in,textarea.in,select.in{background:#fff!important;color:#2A241C!important
 .letter>div{background:#FBF8F2!important;color:#2A241C!important}
 .hrow{border-bottom-color:#EAE2D3!important}
 .evbar{background:rgba(255,252,246,.92)!important;color:#2A241C!important}
+
+/* 12/16 렉: 3D 위 반투명 흐림은 휴대폰에서 매 프레임 다시 그려 무겁다 → 끄고 불투명하게 */
+*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

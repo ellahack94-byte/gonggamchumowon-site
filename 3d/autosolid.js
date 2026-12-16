@@ -68,7 +68,7 @@ export function makeSolids(THREE, opts = {}) {
   function rebuild(scene) {
     list.length = 0; grid.clear();
     const skip = new Set(); for (const r of (opts.skipRoots ? opts.skipRoots() : [])) if (r) r.traverse((o) => skip.add(o));
-    const vis = (o) => { for (let c = o; c; c = c.parent) { if (!c.visible || (c.userData && c.userData.noSolid)) return false; } return true; };
+    const vis = (o) => { for (let c = o; c; c = c.parent) { if ((!c.visible && !(c.userData && c.userData.bakedHidden)) || (c.userData && c.userData.noSolid)) return false; } return true; }; // 12/16 합쳐 그리느라 숨긴 물건(bakedHidden)도 부딪힘은 그대로
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!o.isMesh || skip.has(o) || !o.geometry || !vis(o)) return;
