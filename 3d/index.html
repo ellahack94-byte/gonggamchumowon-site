@@ -282,6 +282,7 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
 .sheet{box-shadow:0 -10px 30px rgba(60,40,20,.14)}
 .fields input{background:#fff!important;color:#2A241C!important}
 .who-place{color:#9A7434!important}
+.more{background:#fff!important;color:#7A5A22!important;border-color:#C9A160!important}
 </style>
 
 <div class="app">
@@ -2088,7 +2089,7 @@ function buildAltar() {
   }
   /* 테마별 재질과 빛 */
   const THEME = {
-    hall: { floor: () => woodTex, side: '#1a1714', pillar: '#3b2617', bg: '#0c0b0a', lift: 0 },
+    hall: { floor: () => woodTex, side: '#cdbfa6', pillar: '#6a4a30', bg: '#e8ddcb', lift: 0 }, // 12/16 기본 분향소 밝게(검정 → 상아빛 벽, 밝은 나무 기둥)
     columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#5b564f', lift: 0.15, expMul: 0.56, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
@@ -6801,7 +6802,7 @@ const FX = (() => {
     hanok: [0.8, '#ffdcae', 1, 0.95], garden: [0.55, '#fff4d6', 0.8, 0.8], vip: [1.2, '#ffd98f', 1.2, 1.2], pet: [0.7, '#fff0e6', 0.9, 0.9],
   };
   const TLOOK = { // 테마별: 빛줄기 세기·색, 가장자리 어둠, 밝기, 색감, 반짝이
-    hall:        { beam: 1, bc: '#ffe9c8', vig: 0.62, exp: 1, tint: [1, 0.98, 0.94], sp: 0 },
+    hall:        { beam: 0.7, bc: '#ffe9c8', vig: 0.38, exp: 1.04, tint: [1, 0.98, 0.94], sp: 0 }, // 12/16 가장자리 어둠 줄이고 조금 밝게
     columbarium: { beam: 0.25, bc: '#f4f6ff', vig: 0.45, exp: 0.94, tint: [0.97, 0.99, 1.03], sp: 0 },
     temple:      { beam: 1.1, bc: '#ffd79a', vig: 0.6, exp: 0.97, tint: [1.04, 0.98, 0.9], sp: 0.55, spc: '#ffcf7a' },
     chapel:      { beam: 0.55, bc: '#fff4e2', vig: 0.55, exp: 0.95, tint: [0.99, 0.99, 1.0], sp: 0 },
