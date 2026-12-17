@@ -153,7 +153,8 @@ window.figBrowser = (box, figs, card, opts) => {
     d.querySelector('.x').addEventListener('click', () => { d.remove(); open = false; onClose && onClose(); });
     return true;
   };
-  fetch('/notice.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((n) => {
+  // 12/18 대표님: 반려동물 공지는 반려동물 페이지에서만. 다른 페이지에서는 그 창이 앱 받기 안내를 막고 있었다.
+  if (/^\/(pet|rainbow)(\/|$)/.test(P)) fetch('/notice.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((n) => {
     if (!n || !n.id || get('gg_notice') === String(n.id)) return;
     if (n.until && new Date(n.until) < new Date()) return;
     show('<h3>' + esc(n.title) + '</h3><p>' + esc(n.body) + '</p>' + (n.link ? '<div class="r"><a class="k" href="' + esc(n.link) + '">' + esc(n.label || '보러 가기') + '</a></div>' : ''), () => set('gg_notice', String(n.id)));
