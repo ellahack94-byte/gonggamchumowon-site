@@ -612,6 +612,13 @@ let pal = store.get('pal', null); // { name, call, kind, fur, size, stamps... }
 const sizeOf = (code) => { const m = store.get('psize', {}); if (code && m[code]) return m[code]; return pal && pal.code === code && pal.size ? pal.size : 'm'; };
 const saveSize = (code, sz) => { if (!code) return; const m = store.get('psize', {}); m[code] = sz; store.set('psize', m); };
 if (pal && pal.code && pal.size && !(store.get('psize', {})[pal.code])) saveSize(pal.code, pal.size);
+/* 12/18 대표님 '허스키가 갑자기 커지고 라칸이 갑자기 작아졌어': 견종·털색이 아이마다 따로 저장되지 않아,
+   함께 걷는 아이를 바꾸면 앞 아이의 견종이 그대로 옮겨 가고, 둘째 아이는 견종과 상관없이 늘 작은 시바로 나왔다 → 아이마다 모습을 기억한다 */
+const LOOK0 = { kind: 'shiba', fur: 'cream', pattern: 'plain', ears: 'up' };
+const lookOf = (code) => { const m = store.get('plook', {}); return (code && m[code]) || null; };
+const saveLook = (code, p) => { if (!code || !p) return; const m = store.get('plook', {}); m[code] = { kind: p.kind || 'shiba', fur: p.fur || 'cream', pattern: p.pattern || 'plain', ears: p.ears || 'up' }; store.set('plook', m); };
+const lookFor = (code) => lookOf(code) || (pal && pal.code === code ? null : LOOK0) || {};
+if (pal && pal.code && !lookOf(pal.code)) saveLook(pal.code, pal);
 const pet = { obj: null, kind: '', bubbleT: 0, patT: 0, hearts: [] };
 function buildCat(fur, opt = {}) {
   const [c1, c2] = FURS[fur] || FURS.orange, fm = M(c1, { roughness: 0.95 }), lm = M(c2, { roughness: 0.95 });
@@ -683,7 +690,8 @@ async function spawnPack() {
   for (const code of want) {
     const it = (DATA.items || []).find((x) => x.code === code), nm = (it && it.name) || ((mineCache && Array.isArray(mineCache) && (mineCache.find((x) => x.code === code) || {}).name) || '');
     const kk = (SIZES[sizeOf(code)] || SIZES.m)[1]; let o = null; if (it && it.m3d) { try { o = await loadM3d(m3dUrl(it), 0.85 * kk); } catch (e) { o = null; } } /* 12/16 처음 아이와 같은 규칙(0.85m × 아이 크기) */
-    if (!o) { try { o = await buildDog('ShibaInu', 0.52 * kk, 'cream'); } catch (e) { o = buildCat('cream'); o.root.scale.setScalar(1.8); } }
+    if (!o) { const L = lookOf(code) || LOOK0; try { o = SOFT(L.kind) ? buildCat(L.fur, { pattern: L.pattern, ears: L.ears, rabbit: L.kind === 'rabbit' }) : await buildDog(L.kind === 'husky' ? 'Husky' : 'ShibaInu', (L.kind === 'husky' ? 0.85 : 0.52) * kk, L.fur); } catch (e) { o = buildCat(L.fur || 'cream'); }
+      if (SOFT(L.kind) || o.type === 'cat') o.root.scale.setScalar(1.8 * kk); } /* 둘째 아이도 그 아이의 견종·털색·크기 그대로(첫째와 같은 규칙) */
     if (nm) { const lb = petLabel(nm); lb.position.y = o.type === 'm3d' ? 1.05 : 1.0 / (o.root.scale.x || 1); o.root.add(lb); }
     made.push({ code, o });
   }
@@ -1009,7 +1017,7 @@ async function renderMine() {
     if (e.target.closest('[data-all]')) { // 모두 함께: 3D 있는 아이를 맨 앞(함께 걷는 아이)으로, 나머지는 무리로
       const ord = L.slice().sort((a, b) => (((DATA.items || []).find((x) => x.code === b.code) || {}).m3d ? 1 : 0) - (((DATA.items || []).find((x) => x.code === a.code) || {}).m3d ? 1 : 0));
       const call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
-      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: ord[0].code, name: ord[0].name || '우리 아이', call , size: sizeOf(ord[0].code) }; store.set('pal', pal);
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: ord[0].code, name: ord[0].name || '우리 아이', call , size: sizeOf(ord[0].code) , ...lookFor(ord[0].code) }; store.set('pal', pal);
       pack = ord.slice(1, 4).map((x) => x.code); store.set('pack', pack); $('#s-pet').hidden = true;
       await spawnPet(); await spawnPack(); say(`${call}, 다 같이 산책 가자!`, 3600); send(); return;
     }
@@ -1017,7 +1025,7 @@ async function renderMine() {
     if (w) { // 12/14 대표님: 누르면 바로 곁에서 걷고 창이 닫힌다(아래 단추를 따로 누르지 않게)
       const m = L.find((x) => x.code === w.dataset.walk), call = $('#p-call').value.trim() || (pal && pal.call) || '엄마';
       const same = pal && pal.code === m.code && pet.obj && pet.obj.type === 'm3d';
-      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call , size: sizeOf(m.code) };
+      pal = { ...(pal || { kind: 'shiba', fur: 'cream', size: 'm' }), code: m.code, name: m.name || (pal && pal.name) || '우리 아이', call , size: sizeOf(m.code) , ...lookFor(m.code) };
       store.set('pal', pal); draft.code = m.code; $('#s-pet').hidden = true;
       if (pack.includes(m.code)) { pack = pack.filter((x) => x !== m.code); store.set('pack', pack); }
       if (!same) await spawnPet(); await spawnPack();
@@ -1060,7 +1068,7 @@ async function autoMine() {
     const want = (QS.get('c') || '').toUpperCase();
     const pick = mineCache.find((m) => m.code === want && has3d(m.code)) || mineCache.find((m) => has3d(m.code));
     if (!pick) return;
-    pal = { ...(pal || { call: '엄마', kind: 'shiba', fur: 'cream', size: 'm' }), code: pick.code, name: pick.name || (pal && pal.name) || '우리 아이' , size: sizeOf(pick.code) };
+    pal = { ...(pal || { call: '엄마', kind: 'shiba', fur: 'cream', size: 'm' }), code: pick.code, name: pick.name || (pal && pal.name) || '우리 아이' , size: sizeOf(pick.code) , ...lookFor(pick.code) };
     store.set('pal', pal); await spawnPet();
     say(`${pal.call || '엄마'}, 나 ${pal.name}야! 같이 걷자`, 4200); send();
   } catch (e) { /* 로그인 안 했으면 그대로 */ }
@@ -1083,7 +1091,7 @@ const catOnly = () => { $('#p-cat-only').hidden = !SOFT(draft.kind); $('#p-ears'
 $('#b-pet').onclick = () => { Object.assign(draft, { pattern: 'plain', ears: 'up' }, pal || {}); $('#p-name').value = (pal && pal.name) || ''; $('#p-call').value = (pal && pal.call) || ''; renderMine(); opts('#p-kind', KINDS, 'kind', (v) => v[0]); opts('#p-fur', FURS, 'fur', (v) => v[2]); opts('#p-size', SIZES, 'size', (v) => v[0]); opts('#p-pat', PATS, 'pattern', (v) => v[0]); opts('#p-ears', EARS, 'ears', (v) => v[0]); catOnly(); open('#s-pet'); };
 $('#p-save').onclick = async () => {
   const name = $('#p-name').value.trim() || '우리 아이', call = $('#p-call').value.trim() || '엄마';
-  pal = { code: draft.code || '', name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); saveSize(pal.code, draft.size); $('#s-pet').hidden = true;
+  pal = { code: draft.code || '', name, call, kind: draft.kind, fur: draft.fur, size: draft.size, pattern: draft.pattern || 'plain', ears: draft.ears || 'up' }; store.set('pal', pal); saveSize(pal.code, draft.size); saveLook(pal.code, pal); $('#s-pet').hidden = true;
   await spawnPet(); say(`${call}, 같이 걷자! 나 ${name}야`); send();
 };
 // 쓰다듬기
