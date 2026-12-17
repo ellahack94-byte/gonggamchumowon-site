@@ -225,11 +225,13 @@ const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 const APP = QS.get('app') === '1';
 // 12/15 대표님: 앱으로 들어왔거나 로그인한 분(이미 모신 분)에게는 걸어 지나갈 때마다 '빈 자리' 안내가 뜨지 않게(빈 자리를 직접 누르면 보인다)
-let QUIET_EMPTY = APP; // 로그인 여부는 이 브라우저에 남은 로그인 기록만 읽는다(로그인 프로그램을 따로 불러오지 않는다 — 두 번 불러오면 로그인이 깨진다)
+let QUIET_EMPTY = APP || location.hostname === '127.0.0.1' || /chumowon|; wv\)/i.test(navigator.userAgent); /* 12/18 대표님: 앱 안(휴대폰 안 서버)에서 다른 동산을 거쳐 들어오면 app=1이 빠져 '빈 자리' 안내가 계속 떴다 */ // 로그인 여부는 이 브라우저에 남은 로그인 기록만 읽는다(로그인 프로그램을 따로 불러오지 않는다 — 두 번 불러오면 로그인이 깨진다)
 if (!QUIET_EMPTY) try { const rq = indexedDB.open('firebaseLocalStorageDb'); rq.onupgradeneeded = (e) => { try { e.target.transaction.abort(); } catch (x) {} };
   rq.onsuccess = () => { try { const db = rq.result; if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; } const q = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAll();
     q.onsuccess = () => { if ((q.result || []).some((r) => String(r.fbase_key || '').startsWith('firebase:authUser:') && r.value && !r.value.isAnonymous)) QUIET_EMPTY = true; db.close(); }; } catch (x) {} }; } catch (e) {}
 
+/* 이미 자리를 만든 분(내 아이·내 가족 추모관이 있는 분)에게도 지나갈 때 '빈 자리' 안내를 띄우지 않는다 */
+function quietEmpty() { try { return QUIET_EMPTY || !!((pal && pal.code) || (Array.isArray(mineCache) && mineCache.length > 0)); } catch (e) { return QUIET_EMPTY; } }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const WEB_API = location.hostname === '127.0.0.1' ? location.origin + '/__web' : 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web'; /* 12/16 앱 안(휴대폰 안 서버)에서 열면 앱이 서버 요청을 대신 전한다 */
 const store = { get(k, d) { try { const v = localStorage.getItem('rb_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rb_' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -700,6 +702,9 @@ function packFrame(dt, t) {
     if (!patting && dist > (f.wasMoving ? 0.25 : 0.6)) { moving = true; const sp = smoothSp(o, Math.min(8, Math.max(1.3, dist * 1.9)), dt); o.root.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); let df = Math.atan2(d.x, d.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 6); }
     else if (patting) { const fm = me.root.position.clone().sub(o.root.position); let df = Math.atan2(fm.x, fm.z) - o.root.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); o.root.rotation.y += df * Math.min(1, dt * 5); }
     f.wasMoving = moving; resolveColl(o.root.position, 0.3, true); if (IN_SPACE) spaceClamp(o.root.position); /* 12/16 같이 다니는 아이도 다리·바다 밖으로 나가지 않게 */
+    /* 12/18 대표님 '앉았다 일어났더니 한 마리가 의자 사이에 껴서 못 나와': 1.5초 넘게 거의 못 다가오거나 너무 멀어지면 내 곁으로 살짝 옮겨 준다 */
+    { const far = o.root.position.distanceTo(goal); if (moving && f.lastFar !== undefined && f.lastFar - far < dt * 0.3) f.stuckT = (f.stuckT || 0) + dt; else f.stuckT = 0; f.lastFar = far;
+      if ((f.stuckT > 1.5 && far > 1.2) || far > 14) { o.root.position.copy(goal); f.stuckT = 0; f.lastFar = undefined; } }
     if (o.type === 'm3d') { o.speed = dist > 2 ? 1.7 : 1.1; m3dPose(o, dt, t, moving ? 'walk' : patting ? 'pat' : 'idle'); }
     else if (o.type === 'dog') { o.mixer.update(dt); playClip(o, moving ? (dist > 2 ? 'Gallop' : 'Walk') : patting ? 'Idle_2' : 'Idle'); } }
 }
@@ -1936,7 +1941,7 @@ function townFrame(dt, t) {
   ballFrame(dt);
   if (SEA.mesh && !reduceMotion && !IN_SPACE) { const a = SEA.mesh.geometry.attributes.position, B = SEA.base; for (let i = 0; i < a.count; i++) { const x = B[i * 3], zz = B[i * 3 + 2]; a.array[i * 3 + 1] = (Math.sin(x * 0.12 + t * 1.1) * 0.06 + Math.cos(zz * 0.18 - t * 1.4) * 0.07) * Math.min(1, (180 - zz) / 30 + 0.2); } a.needsUpdate = true;
     SEA.tex.offset.set(t * 0.004, -t * 0.012); SEA.foam.forEach((f) => { const k = ((t * 0.18 + f.ph / 6.28) % 1); f.m.position.z = SEA.shore - 5 + k * 6.2; f.m.material.opacity = Math.sin(k * Math.PI) * 0.9; }); }
-  { let nb = INSIDE ? null : nearBeach(me.root.position); if (nb && QUIET_EMPTY && !BEACH_FILLED.get(nb.no) && focusBeach !== nb) nb = null; if (nb) showBeach(nb); else if (beachKey) { beachKey = ''; focusBeach = null; if (!focusSeat) $('#card').hidden = true; } }
+  { let nb = INSIDE ? null : nearBeach(me.root.position); if (nb && quietEmpty() && !BEACH_FILLED.get(nb.no) && focusBeach !== nb) nb = null; if (nb) showBeach(nb); else if (beachKey) { beachKey = ''; focusBeach = null; if (!focusSeat) $('#card').hidden = true; } }
 }
 
 
@@ -2404,7 +2409,7 @@ renderer.setAnimationLoop(() => {
   // 가까운 집
   const mp = me.root.position; let best = null, bd = 3.2;
   for (const s of SEATS) { const d = Math.abs(s.x - mp.x) + Math.abs(s.z - mp.z); if (d < bd) { bd = d; best = s; } }
-  if (best && QUIET_EMPTY && !FILLED.get(best.no) && focusSeat !== best) best = null;
+  if (best && quietEmpty() && !FILLED.get(best.no) && focusSeat !== best) best = null;
   if (best) { focusSeat = best; showSeat(best); } else if (!me.target && cardKey) { $('#card').hidden = true; cardKey = ''; }
   // 효과
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.life -= dt; f.sp.position.addScaledVector(f.v, dt); if (!f.star) f.v.y *= 0.98; f.sp.material.opacity = Math.min(1, f.life); if (f.life <= 0) { scene.remove(f.sp); FX.splice(i, 1); } }
