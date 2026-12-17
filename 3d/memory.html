@@ -222,7 +222,7 @@ $('#back').href = PLAZA; $('#b-plaza').onclick = () => { location.href = PLAZA; 
 /* ---------- 그리기 준비: 노을빛 저녁 ---------- */
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900; // 12/17 렉 측정: 휴대폰은 화질 1.5배에서 시작·느리면 1배까지, 단순 재질, 빛 번짐 끔
 const MAX_PR = Math.max(1, Math.min(devicePixelRatio || 1, PHONE ? 1.5 : 2, Math.sqrt(2.4e6 / Math.max(1, innerWidth * innerHeight)))); /* 12/16 큰 컴퓨터 화면은 그리는 점 수를 240만 개까지(휴대폰은 그대로 2) */ /* 12/15 대표님 '핸드폰 화질이 왜 이렇게 안 좋아': 앱도 2까지, 느릴 때만 한 단계씩 내린다(1.25 밑으로는 안 내림) */
-const PR_MIN = Math.min(MAX_PR, PHONE ? 1 : 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0;
+const PR_MIN = Math.min(MAX_PR, PHONE ? 1 : 1.25); let prNow = MAX_PR, slowN = 0, fastN = 0, prDrops = 0; // 12/17 화질이 내렸다 올렸다 하면 그때마다 화면을 새로 만들어 멈칫한다 → 내린 횟수만큼 올리기를 늦추고, 3번 내리면 다시 안 올린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PR); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -1053,8 +1053,8 @@ function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = 
 renderer.setAnimationLoop(() => {
   const now = performance.now(); ft += (now - lastT - ft) * 0.05; lastT = now; frameNo++;
   if (frameNo > 120 && frameNo % (PHONE ? 30 : 60) === 0) { const slow = ft > (APP ? 24 : 32); // 느리면: 먼저 빛 번짐을 끄고, 그래도 느리면 화질을 0.25씩. 넉넉해지면 다시 올린다
-    if (slow) { fastN = 0; if (++slowN >= (PHONE ? 1 : 2)) { slowN = 0; if (!lowQ) lowQ = true; else if (prNow > PR_MIN) setPR(Math.max(PR_MIN, prNow - 0.25)); } }
-    else { slowN = 0; if (ft < 13 && prNow < MAX_PR && ++fastN >= 8) { fastN = 0; setPR(Math.min(MAX_PR, prNow + 0.25)); } } }
+    if (slow) { fastN = 0; if (++slowN >= (PHONE ? 1 : 2)) { slowN = 0; if (!lowQ) lowQ = true; else if (prNow > PR_MIN) { setPR(Math.max(PR_MIN, prNow - 0.25)); prDrops++; } } }
+    else { slowN = 0; if (ft < 13 && prNow < MAX_PR && prDrops < 3 && ++fastN >= 8 * (1 + 2 * prDrops)) { fastN = 0; setPR(Math.min(MAX_PR, prNow + 0.25)); } } }
   (SHADOW || (SHADOW = staticShadow({ renderer, light: sun, phone: PHONE, movers: () => [me.root, ...[...LIVE.others.values()].map((o) => o.root)], blobs: () => [me.root, ...[...LIVE.others.values()].map((o) => o.root)] }))).frame(me.root.position); // 12/17 0.5초마다 멈춤: 그림자는 한 번만
   bakeTick();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
