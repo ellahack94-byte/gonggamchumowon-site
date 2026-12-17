@@ -717,7 +717,7 @@ html.big body > main, html.big body > .foot { zoom: 1.15; }
 .plaza-card:hover em,.plaza-card:focus-visible em{background:#f3e6c4}
 .plaza-card:focus-visible{outline:3px solid #e8d3a2;outline-offset:3px}
 
-/* 12/14 첫 화면 맨 위: 추모 광장 + 무지개 별빛 동산 나란히 */
+/* 12/14 첫 화면 맨 위: 추모 광장 + 무지개 동산 나란히 */
 .plaza-band.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:1240px;margin:0 auto;padding-top:18px}
 .plaza-band.two .plaza-card{max-width:none;margin:0}
 .plaza-band.two .plaza-card img{height:clamp(220px,30vw,380px)}

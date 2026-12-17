@@ -55,7 +55,7 @@ canvas{display:block;touch-action:none}
 .music:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .letter{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45)}
 .letter[hidden]{display:none}
-/* 12/14 대표님: 사람 추모 광장도 별빛 동산처럼 아래 메뉴 줄과 기능을 제대로 */
+/* 12/14 대표님: 사람 추모 광장도 무지개 동산처럼 아래 메뉴 줄과 기능을 제대로 */
 .fbar{grid-template-columns:repeat(6,minmax(0,1fr))!important;height:calc(66px + env(safe-area-inset-bottom))!important}
 .fbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:#c9c6bd;font:12px 'IBM Plex Sans KR',sans-serif;cursor:pointer;padding:0}
 .fbar button .ic{font-size:21px;line-height:1}
@@ -644,7 +644,7 @@ const trail = (s) => ({ x: 27 + s * 26, z: 2 + Math.sin(s * Math.PI) * 2 });
 }
 label('장지 동산', '봉분 · 수목장 · 봉안당', HILL.x, HILL.h + 5.2, HILL.z, 0.7);
 
-/* ================= 12/14 기억의 동산 1관(사람 봉안당) — 광장 서쪽. 반려동물 공간은 '무지개 별빛 동산'으로 완전히 분리 =================
+/* ================= 12/14 기억의 동산 1관(사람 봉안당) — 광장 서쪽. 반려동물 공간은 '무지개 동산'으로 완전히 분리 =================
    돌담처럼 둘러선 봉안벽 세 면(뒤 40칸 × 6단, 양옆 22칸 × 6단, 모두 500자리). 칸마다 유리문과 금빛 테두리, 모신 분 칸은 안쪽에 불이 켜지고 성함이 보인다.
    가운데 향로와 제단, 앞에는 일주문, 둘레에 석등과 소나무 */
 const CH = { x: -35, z: 1 }, NP = 0.45, NROW = 6, NY0 = 0.42;
@@ -956,7 +956,7 @@ const DOGS = [];
   const loader = new GLTFLoader();
   const want = [
     // [모델, 몸높이(m), x, z, 성격]
-    // 12/14 반려동물은 무지개 별빛 동산에서만
+    // 12/14 반려동물은 무지개 동산에서만
   ];
   const cache = {};
   const load = (n) => cache[n] || (cache[n] = new Promise((ok, no) => loader.load(`assets/models/pets/${n}.glb`, ok, undefined, no)));
@@ -1416,13 +1416,13 @@ $('#ribbon-go').addEventListener('click', () => {
   $('#ann-l').innerHTML = soon.length ? soon.map((f) => `<li><div><b>${fullName(f).replace(/[<>&]/g, '')}</b><br><small>${f.days === 0 ? '오늘 기일' : f.days + '일 뒤 기일'}</small></div><a href="/m/?c=${encodeURIComponent(f.code)}">분향소 가기</a></li>`).join('') : '<li><div>이번 주에는 기일을 맞는 분이 없어요.</div></li>';
 }
 $('#ann-x').addEventListener('click', () => { $('#ann').hidden = true; });
-// 밤 9시: 무지개 별빛 동산에서 함께 별 띄우는 시간 알림
+// 밤 9시: 무지개 동산에서 함께 별 띄우는 시간 알림
 function evBar() { const d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes(), el = $('#evbar');
   el.href = '/3d/rainbow.html' + (MOBILE ? '?app=1&err=1' : '');
-  if (m >= 1260 && m < 1270) { el.hidden = false; el.textContent = '지금 무지개 별빛 동산에서 다 함께 별을 띄우고 있어요 · 가 보기'; }
-  else if (m >= 1230 && m < 1260) { el.hidden = false; el.textContent = `오늘 밤 9시, 별빛 동산에서 함께 별을 띄워요 · ${1260 - m}분 남았어요`; }
+  if (m >= 1260 && m < 1270) { el.hidden = false; el.textContent = '지금 무지개 동산에서 다 함께 별을 띄우고 있어요 · 가 보기'; }
+  else if (m >= 1230 && m < 1260) { el.hidden = false; el.textContent = `오늘 밤 9시, 무지개 동산에서 함께 별을 띄워요 · ${1260 - m}분 남았어요`; }
   else el.hidden = true; }
-// (12/14 분리) 별빛 동산 안내 띠는 사람 광장에서 쓰지 않는다
+// (12/14 분리) 무지개 동산 안내 띠는 사람 광장에서 쓰지 않는다
 
 /* 가까운 곳과 '들어가기' */
 const SPOTS = [
@@ -1597,7 +1597,7 @@ let frameNo = 0, ftAvg = 16, lastQ = 0, shadowEvery = MOBILE ? 10 : 6, qStep = 0
 const startAt = performance.now();
 function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 
-/* ================= 12/14 사람 추모 광장 메뉴(별빛 동산과 같은 수준) =================
+/* ================= 12/14 사람 추모 광장 메뉴(무지개 동산과 같은 수준) =================
    우리 가족(함께 기리는 분 고르기·내 모습) · 꾸미기(빛으로 등불 색·국화·촛불·근조 리본) · 향 올리기(고른 분 추모관에 실제로)
    · 등불(다른 분 화면에도) · 발도장(7일 보상·오늘의 위로·하루 편지) · 기억의 동산(봉안당 자리) */
 const PZ = { get(k, d) { try { const v = localStorage.getItem('pz_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pz_' + k, JSON.stringify(v)); } catch (e) {} } };

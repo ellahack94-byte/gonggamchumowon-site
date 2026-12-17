@@ -1,5 +1,5 @@
 // 12/14 모이는 마당: 연못 둘레에 '마음 사진첩' 게시판, 큰 화면, 오늘의 소식판, 안내 지도판을 세운다.
-// 별빛 동산(space='pet')과 기억의 동산(space='person')이 함께 쓴다. 사진첩은 서버(storyPost·storyReact·web?stories)에 있다.
+// 무지개 동산(space='pet')과 기억의 동산(space='person')이 함께 쓴다. 사진첩은 서버(storyPost·storyReact·web?stories)에 있다.
 export function makeHub(o) {
   const { THREE, scene, space, api, toast } = o;
   const T = o.theme || { bg: '#fffaf0', fg: '#3a2f3a', accent: '#e5a0b4', wood: '#8a6440' };

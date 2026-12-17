@@ -64,10 +64,10 @@
   document.title = `${p.name} 추모 공간 · 공감 추모원`;
   $('#kind').textContent = `${p.region ? p.region + ' · ' : ''}공감 추모원과 함께하는 추모 공간`;
   $('#pname').textContent = pet ? `${p.name}에서 배웅한 아이들을 기억하는 곳` : `${p.name} 추모 공간`;
-  $('#pintro').textContent = p.intro || (pet ? '장례를 마친 뒤에도 아이를 오래 기억할 수 있도록, 추모관과 3D 무지개 별빛 동산을 무료로 열어 드려요. 앱 없이 휴대폰으로 바로 들어올 수 있어요.' : '부고장 보내기와 온라인 추모관을 무료로 쓸 수 있어요. 멀리 계신 분도 휴대폰으로 함께 조문하고 오래 추모할 수 있어요.');
+  $('#pintro').textContent = p.intro || (pet ? '장례를 마친 뒤에도 아이를 오래 기억할 수 있도록, 추모관과 3D 무지개 동산을 무료로 열어 드려요. 앱 없이 휴대폰으로 바로 들어올 수 있어요.' : '부고장 보내기와 온라인 추모관을 무료로 쓸 수 있어요. 멀리 계신 분도 휴대폰으로 함께 조문하고 오래 추모할 수 있어요.');
   const P = encodeURIComponent(id);
   $('#cta').innerHTML = pet
-    ? `<a class="btn gold" href="/create/?target=pet&p=${P}">우리 아이 추모관 만들기 · 무료</a><a class="btn line" href="/3d/rainbow.html?partner=${P}">3D 무지개 별빛 동산 들어가기</a>`
+    ? `<a class="btn gold" href="/create/?target=pet&p=${P}">우리 아이 추모관 만들기 · 무료</a><a class="btn line" href="/3d/rainbow.html?partner=${P}">3D 무지개 동산 들어가기</a>`
     : `<a class="btn gold" href="/bugo/?p=${P}">부고장 보내기 · 무료</a><a class="btn line" href="/create/?p=${P}">추모관 만들기 · 무료</a><a class="btn line" href="/3d/plaza.html">추모 광장 둘러보기</a>`;
   $('#contact').innerHTML = [p.phone ? `문의 <a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : '', /^https?:\/\//.test(p.site) ? `<a href="${esc(p.site)}" target="_blank" rel="noopener">${esc(p.name)} 홈페이지</a>` : ''].filter(Boolean).join(' · ');
   if (pet && p.pets && p.pets.length) {
