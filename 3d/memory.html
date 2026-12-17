@@ -953,6 +953,13 @@ function walkToM(id) { if (IN_SPACE) { if (id === IN_SPACE) { me.path = []; me.t
   path.push(dest); standUp(); me.path = path; me.target = me.path.shift(); focusSeat = null; $('#s-guide').hidden = true; toast(`${MAPP[id][3]}(으)로 가요`); send(); }
 $('#guide').onclick = () => { $('#guide-list').innerHTML = drawMapM() + '<p style="text-align:center;font-size:13px;margin:4px 0 10px">장소를 누르면 그곳까지 걸어가요(멀면 뛰어가요)</p>' + Object.entries(MAPP).map(([id, [, , e, n]]) => `<div style="display:flex;gap:6px"><button class="btn" data-go="${id}" style="flex:1;text-align:left">${e} ${n} · 걸어가기</button><button class="btn" data-g="${id}" style="flex:0 0 auto">바로</button></div>`).join(''); $('#s-guide').hidden = false; };
 $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) walkToM(b.dataset.go); });
+// 12/17 새 안내도(시험: ?map=new 일 때만)
+if (QS.get('map') === 'new') import('./guidemap.js?v=1').then(({ makeGuideMap }) => { const GM = makeGuideMap({ THREE, renderer, scene, title: '기억의 동산 길 찾기', extent: 88, accent: '#b8893f', dark: true, exposure: 1.6,
+  places: () => Object.entries(MAPP).map(([id, [x, z, icon, name]]) => ({ id, x, z, icon, name })),
+  me: () => (IN_SPACE ? null : { x: me.root.position.x, z: me.root.position.z, rot: me.root.rotation.y }),
+  note: () => (IN_SPACE ? '지금은 건물 마당 안에 계세요. 가고 싶은 곳을 누르면 문으로 나와서 가요.' : '빨간 점이 지금 계신 곳이에요. 법당·예배당·성당은 문까지 가면 저절로 들어가요.'),
+  walk: (id) => walkToM(id), jump: (id) => goTown(id) });
+  $('#guide').onclick = () => GM.open(); });
 for (const [id, dx, dz] of [['arbor', 0, 1], ['temple', 1, 0], ['chapel', -1, 0], ['cathedral', 0, -1]]) { const x = dx * 9.1, z = dz * 9.1, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(dx, dz); scene.add(g);
   for (const sd of [-1.5, 1.5]) add(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 10), M('#7a2f24'), sd, 1.6, 0, g);
   add(new THREE.BoxGeometry(4.0, 0.22, 0.5), M('#3f3d40'), 0, 3.25, 0, g); add(new THREE.BoxGeometry(3.4, 0.16, 0.3), M('#7a2f24'), 0, 2.85, 0, g);

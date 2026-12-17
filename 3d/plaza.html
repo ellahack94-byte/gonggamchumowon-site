@@ -1446,7 +1446,15 @@ let near = SPOTS[0];
 { const G = SPOTS.filter((s) => !["hall", "grave", "sit"].includes(s.act)), escH = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
   $('#guide-list').innerHTML = G.map((s, i) => `<button class="btn" data-sp="${i}" style="text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px">${escH(s.name)}<br><small style="opacity:.7">${escH(s.sub)}</small></button>`).join('');
   $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b) return; const sp = G[+b.dataset.sp]; $('#s-guide').hidden = true; goTo(sp.pos.clone()); toast(`${sp.name}(으)로 가요`); });
-  $('#guide').onclick = () => { $('#s-guide').hidden = false; }; }
+  $('#guide').onclick = () => { $('#s-guide').hidden = false; };
+  // 12/17 새 안내도(시험: ?map=new 일 때만)
+  if (new URLSearchParams(location.search).get('map') === 'new') import('./guidemap.js?v=1').then(({ makeGuideMap }) => { const xs = G.map((s) => s.pos.x), zs = G.map((s) => s.pos.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, E = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 10;
+    const IC = { bow: '🔥', walk: '⛰️', letter: '✉️', bell: '🔔', ribbon: '🎀', board: '📋', my: '🏠', figs: '🏛️', memhall: '🏯' };
+    const GM = makeGuideMap({ THREE, renderer, scene, title: '추모 광장 길 찾기', zoom: 3, extent: E, center: [cx, cz], accent: '#b98a52', dark: true, exposure: 1.5,
+      places: () => G.map((s, i) => ({ id: String(i), x: s.pos.x, z: s.pos.z, icon: IC[s.act] || '📍', name: s.name, sub: s.sub })),
+      me: () => ({ x: me.root.position.x, z: me.root.position.z, rot: me.root.rotation.y }),
+      walk: (id) => { const sp = G[+id]; goTo(sp.pos.clone()); toast(`${sp.name}(으)로 가요`); } });
+    $('#guide').onclick = () => GM.open(); }); }
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2000); }
 $('#go').addEventListener('click', () => {
   if (near.act === 'sit') { me.sitAt = near; me.sit = false; me.target = near.pos.clone(); send(); toast('벤치로 가서 앉아요'); }

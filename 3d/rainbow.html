@@ -2314,6 +2314,13 @@ function walkTo(id) { if (PLAY.climb.on) { me.path = me.path || []; toast('구�
   path.push(dest); me.path = path; me.target = me.path.shift(); me.onArrive = null; $('#s-guide').hidden = true; toast(`${MAPP[id][3]}(으)로 걸어가요`); send(); }
 $('#guide').onclick = () => { $('#guide-list').innerHTML = drawMap() + '<p style="text-align:center;font-size:13px;margin:4px 0 10px">장소를 누르면 그곳까지 걸어가요</p>' + Object.entries(MAPP).map(([id, [, , e, n]]) => `<div style="display:flex;gap:6px"><button class="btn" data-go="${id}" style="flex:1;text-align:left">${e} ${n} · 걸어가기</button><button class="btn" data-g="${id}" style="flex:0 0 auto">바로</button></div>`).join(''); $('#s-guide').hidden = false; };
 $('#guide-list').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) walkTo(b.dataset.go); });
+// 12/17 새 안내도(시험: ?map=new 일 때만) — 실제 동산을 위에서 찍은 지도 + 큰 표지 + 거리·시간
+if (QS.get('map') === 'new') import('./guidemap.js?v=1').then(({ makeGuideMap }) => { const GM = makeGuideMap({ THREE, renderer, scene, title: '무지개 별빛 동산 길 찾기', extent: 92, accent: '#e2789a',
+  places: () => Object.entries(MAPP).map(([id, [x, z, icon, name]]) => ({ id, x: SPACES[id] ? SPACES[id].gate.x : x, z: SPACES[id] ? SPACES[id].gate.z : z, icon, name })),
+  me: () => (INSIDE || IN_SPACE ? null : { x: me.root.position.x, z: me.root.position.z, rot: me.root.rotation.y }),
+  note: () => (INSIDE || IN_SPACE ? '지금은 건물 안에 계세요. 가고 싶은 곳을 누르면 밖으로 나와서 걸어가요.' : '빨간 점이 지금 계신 곳이에요. 가고 싶은 곳을 누르세요.'),
+  walk: (id) => walkTo(id), jump: (id) => goTo(id) });
+  $('#guide').onclick = () => GM.open(); });
 // 연못 둘레 네 갈래 길 입구: 아치 문과 이름 현판(처음 들어와도 어디로 가는지 보이게)
 for (const [id, dx, dz] of [['cafe', 0, 1], ['park', 1, 0], ['arbor', -1, 0], ['beach', 0, -1]]) { const x = dx * 9.4, z = dz * 9.4, rot = Math.atan2(dx, dz);
   placeModel('arch', x, z, dz ? Math.PI / 2 : 0, 3.3); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshBasicMaterial({ map: canvasTex(520, 124, (c, w, h) => { c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 30); c.fill(); c.strokeStyle = '#e5a0b4'; c.lineWidth = 7; c.stroke(); c.fillStyle = '#5b3f4a'; c.font = '700 50px "IBM Plex Sans KR", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${MAPP[id][2]} ${MAPP[id][3].split('·')[0]} 가는 길`, w / 2, h / 2 + 3); }), transparent: true }));
