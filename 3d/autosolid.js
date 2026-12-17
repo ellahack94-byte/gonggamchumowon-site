@@ -102,11 +102,15 @@ export function makeSolids(THREE, opts = {}) {
 export function makeNav(THREE, opts) {
   const NAV = { S: 0.5, X0: -96, N: 384, free: null, ready: false, job: 0 };
   const resolve = opts.resolve, skip = opts.skip || (() => false);
-  function build() {
-    const job = ++NAV.job, N = NAV.N, S = NAV.S, X0 = NAV.X0, free = new Uint8Array(N * N), P = new THREE.Vector3(); let i = 0;
-    const chunk = () => { if (job !== NAV.job) return; const end = Math.min(N, i + 24);
-      for (; i < end; i++) for (let j = 0; j < N; j++) { const x = X0 + i * S, z = X0 + j * S; if (skip(x, z)) continue; P.set(x, 0, z); resolve(P, 0.36); if (Math.abs(P.x - x) < 0.02 && Math.abs(P.z - z) < 0.02) free[i * N + j] = 1; }
-      if (i < N) setTimeout(chunk, 0); else { NAV.free = free; NAV.ready = true; } };
+  /* 12/17 렉 원인: 한 번에 24줄(9천 칸)씩 재느라 한 묶음에 0.1~0.23초(휴대폰은 그 몇 배) 멈췄고, 그게 16번씩, 처음 1분 반 동안 5번 되풀이됐다.
+     → 한 번에 3ms만 재고 쉬었다가 잇는다. 물건 목록이 그대로면(sig 같으면) 다시 재지 않는다 */
+  function build(sig) {
+    if (sig !== undefined && sig === NAV.sig && (NAV.ready || NAV.busy)) return; NAV.sig = sig;
+    const job = ++NAV.job, N = NAV.N, S = NAV.S, X0 = NAV.X0, free = new Uint8Array(N * N), P = new THREE.Vector3(); let k = 0; NAV.busy = true;
+    const chunk = () => { if (job !== NAV.job) return; const t0 = performance.now();
+      while (k < N * N) { for (let e = Math.min(N * N, k + 16); k < e; k++) { const i = (k / N) | 0, j = k - i * N, x = X0 + i * S, z = X0 + j * S; if (skip(x, z)) continue; P.set(x, 0, z); resolve(P, 0.36); if (Math.abs(P.x - x) < 0.02 && Math.abs(P.z - z) < 0.02) free[k] = 1; }
+        if (performance.now() - t0 > 3) break; }
+      if (k < N * N) setTimeout(chunk, 12); else { NAV.free = free; NAV.ready = true; NAV.busy = false; } };
     setTimeout(chunk, 0);
   }
   const idx = (v) => [Math.round((v.x - NAV.X0) / NAV.S), Math.round((v.z - NAV.X0) / NAV.S)];
@@ -137,4 +141,14 @@ export function makeNav(THREE, opts) {
     const fin = me.target; me.path = [...pts.slice(1), fin, ...(me.path || [])]; me.target = pts[0]; me.navFor = me.target;
   }
   return { NAV, build, route, path, clear };
+}
+
+/* 12/17 손으로 적은 부딪힘 목록(수백 개)을 한 걸음마다 전부 훑던 것을 4m 칸으로 나눠 가까운 것만 본다.
+   목록 길이가 바뀌면(건물 실내가 늦게 생기는 등) 칸을 다시 나눈다. off 표시는 그때그때 본다 */
+export function gridOf(list, CELL = 4) {
+  let n = -1; const grid = new Map(), key = (i, j) => i * 100003 + j;
+  function fill() { grid.clear(); n = list.length;
+    for (const c of list) { const rr = c.r !== undefined ? c.r : (c.rot ? Math.hypot(c.hw, c.hd) : 0), rx = c.r !== undefined || c.rot ? rr : c.hw, rz = c.r !== undefined || c.rot ? rr : c.hd;
+      for (let i = Math.floor((c.x - rx - 1) / CELL); i <= Math.floor((c.x + rx + 1) / CELL); i++) for (let j = Math.floor((c.z - rz - 1) / CELL); j <= Math.floor((c.z + rz + 1) / CELL); j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); } } }
+  return { each(x, z, fn) { if (n !== list.length) fill(); const a = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (a) for (const c of a) fn(c); } };
 }

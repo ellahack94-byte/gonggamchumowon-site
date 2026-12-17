@@ -517,6 +517,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { setLite, liteOf } from './bake.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -719,7 +720,9 @@ try {
 const HQ = new URLSearchParams(location.search).get('hq') === '1';
 const LOW = !HQ && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
 /* 12/8 대표님: 앱에서 끊김. 휴대폰은 1.5배까지만 그리고, 해상도를 자주 바꾸지 않는다(바꿀 때마다 화면 버퍼를 새로 만들어 끊긴다) */
-const MOBILE = !!window.ChumowonApp || /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // 앱 안에서만 가볍게(휴대폰 브라우저는 이미 부드러움, 12/8)
+/* 12/17 대표님 '폰 홈페이지도 똑같이 렉' → 휴대폰 브라우저도 앱과 똑같이 가볍게(화면 1.5배, 빛 번짐·빛살 끄기, 그림자는 바뀔 때만) */
+const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+const MOBILE = !!window.ChumowonApp || PHONE || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const MAX_PR = HQ ? (window.devicePixelRatio || 1) : Math.min(window.devicePixelRatio || 1, MOBILE ? (LOW ? 1.25 : 1.5) : LOW ? 1.5 : 2);
 let prTarget = MAX_PR, prNow = MAX_PR;
 renderer.setPixelRatio(prNow);
@@ -728,7 +731,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LOW || PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // 부드러운 그림자는 휴대폰 그래픽에 무겁다
 renderer.shadowMap.autoUpdate = false; // 그림자는 몇 프레임에 한 번만 다시 그린다(빛과 물체가 거의 안 움직인다)
 renderer.shadowMap.needsUpdate = true;
 
@@ -771,6 +774,8 @@ function chrysanthemumGeometry(ws = 6, hs = 4) {
 const CHRYS = chrysanthemumGeometry();
 /* 꽃 제단(수백 송이)용: 꽃잎 면을 줄인 국화. 제단 거리에서는 똑같이 보이고 그리는 양은 절반쯤 */
 const CHRYS_MID = chrysanthemumGeometry(5, 3);
+/* 12/17 휴대폰 제단용: 꽃잎 하나를 8면으로(제단 국화 61만 면 → 약 25만 면). 화면에서는 꽃 모양이 그대로 보인다 */
+const CHRYS_PH = chrysanthemumGeometry(4, 2);
 /* 멀리 보이는 꽃밭용 가벼운 국화(삼각형 약 100개, 원래의 1/15). 가까이 보는 꽃다발·제단은 원래 모양을 쓴다. */
 const CHRYS_LO = (() => {
   const star = (R, r, n, rot) => { const sh = new THREE.Shape(); for (let i = 0; i <= n * 2; i++) { const a = rot + (i / (n * 2)) * Math.PI * 2, rr = i % 2 ? r : R; if (i === 0) sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } return new THREE.ShapeGeometry(sh, 1); };
@@ -2241,8 +2246,9 @@ function buildAltar() {
     });
   }
   const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
-  const flowerWall = new THREE.InstancedMesh(CHRYS_MID, flowerMat, slots.length);
-  flowerWall.castShadow = true; flowerWall.receiveShadow = true;
+  /* 12/17 렉 원인: 제단 국화 856송이 × 716면 = 한 장면에 61만 면(다른 공간 전체의 2배). 휴대폰은 면을 줄인 국화로 그리고 그림자도 안 그린다 */
+  const flowerWall = new THREE.InstancedMesh(MOBILE ? CHRYS_PH : CHRYS_MID, flowerMat, slots.length);
+  flowerWall.castShadow = !MOBILE; flowerWall.receiveShadow = true;
   {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     slots.forEach((s, i) => {
@@ -4855,7 +4861,7 @@ function buildGrave() {
           scene.environment = res.env;
           scene.environmentRotation.set(0, theta, 0);
           scene.environmentIntensity = cfg.ei;
-          hemi.intensity = T.hemi[2] * 0.3;
+          hemi.intensity = T.hemi[2] * (MOBILE && !HQ ? 1.15 : 0.3); // 12/17 휴대폰 가벼운 재질은 하늘빛(환경광)을 못 받으니 하늘빛 조명을 그대로 둔다
           sun.intensity = T.si * 0.85;
         }
       });
@@ -6903,7 +6909,7 @@ const FX = (() => {
   }
 
   // ---- 빛 번짐 ----
-  let composer = null, rp = null, bloom = null, grade = null, shafts2 = null, on = !LOW;
+  let composer = null, rp = null, bloom = null, grade = null, shafts2 = null, on = !LOW && !PHONE && !window.ChumowonApp; // 12/17 휴대폰은 화면 전체를 4번 더 그리는 빛 번짐·빛살을 끈다
   try {
     composer = new EffectComposer(renderer); rp = new RenderPass(scenes.altar.scene, camera); composer.addPass(rp);
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.5, 0.88);
@@ -7012,7 +7018,7 @@ const FX = (() => {
 })();
 { const _set = setScene; setScene = (name) => { _set(name); FX.intro(name); }; FX.intro(S.scene); }
 
-let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false, thinned = false, shadowEvery = 8, prCap = MAX_PR, fastChecks = 0;
+let interacting = false, ftAvg = 16, frameNo = 0, lastPrCheck = 0, settleAt = 0, slowChecks = 0, lite = false, thinned = false, shadowEvery = MOBILE ? 90 : 8, prCap = MAX_PR, fastChecks = 0;
 const loopStart = performance.now();
 controls.addEventListener('start', () => { interacting = true; });
 controls.addEventListener('end', () => { interacting = false; settleAt = performance.now() + 350; });
@@ -7086,6 +7092,10 @@ function pet3dTick(dt, t) {
     pTurn(o.spine, _pS, Math.sin(T * 2.2) * 0.012);
   }
 }
+/* 12/17 휴대폰: 빛 계산이 무거운 재질(금속·거칠기 계산)을 가벼운 재질로 바꿔 그린다(그림 1장 시간 약 22% 줄어듦, 모습은 거의 같음).
+   새로 생기는 물건도 0.5초마다 찾아 바꾼다 */
+function liteScan() { for (const k in scenes) { const sc = scenes[k] && scenes[k].scene; if (sc) sc.traverse((o) => { if (o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) o.material = liteOf(o.material); }); } }
+if (MOBILE && !HQ) { setLite(true); liteScan(); setInterval(liteScan, 500); }
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
@@ -7109,7 +7119,7 @@ renderer.setAnimationLoop(() => {
     if (!lite) { slowChecks = ftAvg > 40 && prTarget <= prFloor ? slowChecks + 1 : 0; if (slowChecks >= 3) { lite = true; try { scenes.grave.lighten(2); } catch (_) {} } }
   }
   setPR(HQ ? MAX_PR : prTarget); // 움직이는 동안 해상도를 바꾸지 않는다(그 왕복이 끊김)
-  if (frameNo % (lite ? 90 : interacting ? 20 : shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
+  if (frameNo % (lite ? 90 : interacting && !MOBILE ? 20 : shadowEvery) === 0) renderer.shadowMap.needsUpdate = true; // 12/17 휴대폰: 화면을 돌려도 그림자는 그대로라 다시 안 그린다(몇 장면마다 멈칫하던 원인)
   if (scenes.active === scenes.altar && S.theme === 'garden' && frameNo % 120 === 0) { try { scenes.altar.markGarden(); scenes.altar.updateGardenView(); } catch (_) {} }
   const t = clock.elapsedTime;
   if (view === 'gallery') return;

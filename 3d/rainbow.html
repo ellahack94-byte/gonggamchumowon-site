@@ -213,7 +213,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHub } from './hub.js?v=5';
-import { makeSolids, makeNav } from './autosolid.js?v=3';
+import { makeSolids, makeNav, gridOf } from './autosolid.js?v=4';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -528,6 +528,9 @@ function applyData() {
     if (it.m3d || (QS.get('m3dtest') && no === 1)) M3D.push({ g, it, state: 0, a: Math.random() * 6.28 });
     if (it.photo) tl.load(WEB_API + '?c=' + encodeURIComponent(it.code) + '&img=p', (t) => { t.colorSpace = THREE.SRGBColorSpace; const fr = new THREE.Mesh(new THREE.CircleGeometry(0.27, 32), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); fr.position.set(0, 1.36, 0.83); g.add(fr); }, undefined, () => {});
   }
+  statsText();
+}
+function statsText() {
   const left = Math.max(0, DATA.left ?? (CAP - FILLED.size));
   $('#seat').innerHTML = `${DATA.hall || 1}관 · 남은 자리 <em>${left.toLocaleString()}</em> / ${CAP}`;
   const st = DATA.stats || {};
@@ -535,12 +538,15 @@ function applyData() {
 }
 applyData();
 async function loadData() {
-  try { const r = await fetch(WEB_API + '?rainbow=1', { cache: 'no-store' }); if (r.ok) { DATA = await r.json(); applyData(); renderToday();
+  try { const r = await fetch(WEB_API + '?rainbow=1', { cache: 'no-store' }); if (r.ok) { const j = await r.json();
+    /* 12/17 렉 원인: 90초마다 바뀐 게 없어도 집·이름판·사진·3D 아이를 전부 지우고 새로 만들었다(사진도 다시 받아 올림) → 그때마다 멈칫.
+       자리 목록이 그대로면 숫자 글씨만 바꾼다. 또 ?c=로 들어왔을 때 90초마다 그 집으로 다시 끌려가던 것도 처음 한 번만 */
+    const sig = JSON.stringify(j.items || []); DATA = j; if (sig !== loadData.sig) { loadData.sig = sig; applyData(); } else statsText(); renderToday();
     if (pal && pal.code && (!pet.obj || pet.obj.type !== 'm3d') && DATA.items.some((x) => x.code === pal.code && x.m3d)) spawnPet();
     autoMine();
     // ?c=번호로 들어오면(앱의 '별빛 동산에서 보기') 그 아이 집 앞으로 간다
     const want = (QS.get('c') || '').toUpperCase(), hit = want && DATA.items.find((x) => x.code === want);
-    if (hit && SEATS[hit.seat - 1]) setTimeout(() => goSeat(SEATS[hit.seat - 1]), 600); } } catch (e) {}
+    if (hit && SEATS[hit.seat - 1] && !loadData.went) { loadData.went = true; setTimeout(() => goSeat(SEATS[hit.seat - 1]), 600); } } } catch (e) {}
 }
 loadData(); setInterval(loadData, 90e3);
 // 다녀간 마음(하루 한 번)
@@ -1956,11 +1962,12 @@ const SOLID = makeSolids(THREE, {
   skipRoots: () => [me.root, pet.obj && pet.obj.root, ...PACK.map((f) => f.o.root), ...[...LIVE.others.values()].map((o) => o.root), ball.m, PLAY.bb.m, ...PLAY.lant.map((l) => l.g)],
   clearZones: () => { const z = [{ x: 0, z: 0, r: 0.5 }]; for (const S of Object.values(SPACES)) { z.push({ x: S.gate.x, z: S.gate.z, r: 2.6 }, { x: S.out.x, z: S.out.z, r: 1.6 }, { x: S.spawn.x, z: S.spawn.z, r: 3.6 }); } return z; } });
 const NAVI = makeNav(THREE, { resolve: (P, r) => resolveColl(P, r), skip: (x, z) => Math.hypot(x, z) < 5.9 || z < -97.4 }); // 집 사이로 돌아가는 길 찾기(autosolid.js)
-function solidsNow() { try { SOLID.rebuild(scene); NAVI.build(); } catch (e) {} }
+let SOL_N = -1; const COLLG = gridOf(COLL);
+function solidsNow() { try { let n = 0; scene.traverseVisible((o) => { if (o.isMesh) n++; }); if (n !== SOL_N) { SOL_N = n; SOLID.rebuild(scene); } NAVI.build(SOLID.list.length + ':' + COLL.length); } catch (e) {} } // 12/17 바뀐 게 없으면 다시 재지 않는다
 
 [3000, 9000, 20000, 45000, 90000].forEach((ms) => setTimeout(solidsNow, ms));
 function resolveColl(P, rad = 0.32, isPet = false) {
-  for (const c of COLL) pushOut(P, c, rad); SOLID.each(P.x, P.z, (c) => pushOut(P, c, rad)); if (P.z < -97.6 && P.z > -300) P.z = -97.6; // 동산 바다로는 들어가지 않는다(멀리 떨어진 나무숲은 빼고)
+  COLLG.each(P.x, P.z, (c) => pushOut(P, c, rad)); SOLID.each(P.x, P.z, (c) => pushOut(P, c, rad)); if (P.z < -97.6 && P.z > -300) P.z = -97.6; // 동산 바다로는 들어가지 않는다(멀리 떨어진 나무숲은 빼고)
   if (isPet) pushOut(P, { x: 0, z: 0, r: 5.6 }, rad); }
 // 바깥 부딪힘: 카페 유리벽·탁자, 놀이 기구
 COLL.push(...CAFE_COLL); COLL.push({ x: TOWN.park.x + 3, z: TOWN.park.z - 3, r: 1.0 });
@@ -2402,7 +2409,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { COLL, pushOut, renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
 window.__ready = true;
 </script>
 <script type="module" src="tidy.js?v=2"></script>

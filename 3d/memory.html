@@ -191,7 +191,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHub } from './hub.js?v=5';
-import { makeSolids, makeNav } from './autosolid.js?v=3';
+import { makeSolids, makeNav, gridOf } from './autosolid.js?v=4';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -764,9 +764,10 @@ const SOLID = makeSolids(THREE, {
   skipRoots: () => [me.root, ...[...LIVE.others.values()].map((o) => o.root)],
   clearZones: () => { const z = []; for (const S of Object.values(SPACES)) z.push({ x: S.gate.x, z: S.gate.z, r: 2.6 }, { x: S.out.x, z: S.out.z, r: 1.6 }, { x: S.spawn.x, z: S.spawn.z, r: 3.6 }); return z; } });
 const NAVI = makeNav(THREE, { resolve: (P, r) => mResolve(P, r), skip: (x, z) => Math.hypot(x, z) < 5.9 }); // 사당 사이로 돌아가는 길 찾기(autosolid.js)
-function solidsNow() { try { SOLID.rebuild(scene); NAVI.build(); } catch (e) {} }
+let SOL_N = -1; const MCOLLG = gridOf(MCOLL);
+function solidsNow() { try { let n = 0; scene.traverseVisible((o) => { if (o.isMesh) n++; }); if (n !== SOL_N) { SOL_N = n; SOLID.rebuild(scene); } NAVI.build(SOLID.list.length + ':' + MCOLL.length); } catch (e) {} } // 12/17 바뀐 게 없으면 다시 재지 않는다
 [3000, 9000, 20000, 45000, 90000].forEach((ms) => setTimeout(solidsNow, ms));
-function mResolve(P, rad = 0.32) { for (const c of MCOLL) mPush(P, c, rad); SOLID.each(P.x, P.z, (c) => mPush(P, c, rad)); }
+function mResolve(P, rad = 0.32) { MCOLLG.each(P.x, P.z, (c) => mPush(P, c, rad)); SOLID.each(P.x, P.z, (c) => mPush(P, c, rad)); }
 // 긴 의자·벤치: 앉는 자리 앞 0.65m가 '다가가는 곳'
 function seatApproach(s) { return s.pos.clone().add(new THREE.Vector3(Math.sin(s.rot), 0, Math.cos(s.rot)).multiplyScalar(0.65)); }
 // 의자(등받이 있는 나무 의자)
@@ -1063,7 +1064,7 @@ renderer.setAnimationLoop(() => {
   controls.update(); if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__mg = { renderer, get composer() { return composer; }, mResolve, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort, musicZone, get mZone() { return mZone; }, get mKey() { return mKey; } };
+if (QS.get('shot')) window.__mg = { mPush, renderer, get composer() { return composer; }, mResolve, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort, musicZone, get mZone() { return mZone; }, get mKey() { return mKey; } };
 window.__ready = true;
 </script>
 <script type="module" src="tidy.js?v=2"></script>
