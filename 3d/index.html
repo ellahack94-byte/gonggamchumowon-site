@@ -6088,6 +6088,27 @@ window.chumowonPlaceInfo = (p) => {
 };
 $('#who-place').addEventListener('click', () => toApp({ type: 'place' }));
 window.chumowonView = (v) => { if (['hall', 'gallery', 'guest'].includes(v)) setView(v); }; // 앱의 '시작하기' 안내에서 추모갤러리로 바로 데려갈 때
+// 12/17 대표님 "무조건 사진 올리게": 앱이 막 만든 추모관에서 부르면 화면 가운데에 큰 '사진 고르기' 단추를 띄운다.
+// 사진첩은 화면 안에서 사람이 눌러야 열리므로(휴대폰 규칙) 단추는 #g-file을 여는 label이다.
+window.chumowonAskPhotos = (n) => {
+  setView('gallery');
+  let o = document.getElementById('ask-ph');
+  if (!o) {
+    o = document.createElement('div');
+    o.id = 'ask-ph';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-modal', 'true');
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(20,17,12,.62)';
+    o.innerHTML = '<div style="width:100%;max-width:360px;background:#FBF8F2;color:#2A241B;border-radius:18px;padding:26px 22px 16px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+      '<div style="font-size:21px;font-weight:700;line-height:1.4">함께한 날의 사진을<br>' + (n || 3) + '장 이상 올려 주세요</div>' +
+      '<p style="font-size:15.5px;line-height:1.6;color:#6B6252;margin:10px 0 18px">사진이 모이면 장지와 추모갤러리가 채워지고,<br>가족이 들어와 함께 볼 수 있어요.</p>' +
+      '<label for="g-file" style="display:block;padding:17px 0;border-radius:30px;font-size:18px;font-weight:700;color:#1E170C;background:linear-gradient(135deg,#E9CF96,#C39A55);cursor:pointer">사진 고르기</label>' +
+      '<p style="font-size:13.5px;color:#8A806E;margin:12px 0 0">여러 장을 한 번에 고를 수 있어요</p></div>';
+    document.body.appendChild(o);
+  }
+  o.hidden = false;
+};
+$('#g-file').addEventListener('change', () => { const o = document.getElementById('ask-ph'); if (o) o.hidden = true; });
 function setView(v) {
   view = v;
   $('#tab-hall').setAttribute('aria-selected', String(v === 'hall'));
