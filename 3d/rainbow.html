@@ -2381,7 +2381,10 @@ function bakeHere(key, c, rad) { if (BAKED.has(key)) return; BAKED.add(key);
   for (const m of M3D) if (m.obj) ex.add(m.obj.root); for (const f of PACK) if (f.o) ex.add(f.o.root); for (const o of LIVE.others.values()) ex.add(o.root); for (const st of (ROOM.staff || [])) if (st && st.root) ex.add(st.root); if (pet.obj) ex.add(pet.obj.root);
   for (const v of Object.values(CARE)) if (v && v.isObject3D) ex.add(v);
   bakeStatic(scene, key, c, rad, ex, () => { renderer.shadowMap.needsUpdate = true; }); }
-let bakeIn = 0; function bakeTick() { const now = performance.now(); if (spaceBusy) { bakeIn = now + 2000; return; } if (now < bakeAt || now < bakeIn) return; if (IN_SPACE) { const S = SPACES[IN_SPACE]; if (!BAKED.has(IN_SPACE)) { bakeAt = now + 2500; bakeHere(IN_SPACE, S.o, 95); } } else if (now > 9000 && !BAKED.has('town')) { bakeAt = performance.now() + 2500; bakeHere('town', new THREE.Vector3(0, 0, 0), 120); } }
+let bakeIn = 0; function bakeTick() { const now = performance.now(); if (spaceBusy) { bakeIn = now + 2000; return; } if (now < bakeAt || now < bakeIn) return; if (IN_SPACE) { const S = SPACES[IN_SPACE]; if (!BAKED.has(IN_SPACE)) { bakeAt = now + 2500; bakeHere(IN_SPACE, S.o, 95); } } else if (now > 9000 && !BAKED.has('town')) { bakeAt = performance.now() + 2500; bakeHere('town', new THREE.Vector3(0, 0, 0), 120); }
+  /* 12/17 카페 등 건물 안은 처음 들어갈 때 합치느라 멈칫했다 → 동산에서 2초 넘게 가만히 서 있을 때 하나씩 미리 합쳐 둔다 */
+  else if (now > 20000) { const p = me.root.position; if (bakeTick.px === undefined || Math.abs(p.x - bakeTick.px) + Math.abs(p.z - bakeTick.pz) > 0.05) { bakeTick.px = p.x; bakeTick.pz = p.z; bakeTick.still = now; return; }
+    if (now - bakeTick.still < 2000) return; const id = Object.keys(SPACES).find((k) => !BAKED.has(k)); if (id) { bakeAt = now + 3000; bakeHere(id, SPACES[id].o, 95); } } }
 let SHADOW = null; const clock = new THREE.Clock(); let frameNo = 0, ft = 16, lastT = performance.now(), lowQ = PHONE;
 function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 const v3 = new THREE.Vector3();

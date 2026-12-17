@@ -1047,7 +1047,10 @@ function bakeHere(key, c, rad) { if (BAKED.has(key)) return; BAKED.add(key);
 function bakeTick() { const now = performance.now(); if (spaceBusy) { bakeIn = now + 2000; return; } if (now < bakeAt || now < bakeIn) return;
   if (IN_SPACE) { if (!BAKED.has(IN_SPACE)) { bakeAt = now + 2500; bakeHere(IN_SPACE, SPACES[IN_SPACE].o, 95); } return; }
   if (now > 9000 && !BAKED.has('town')) { bakeAt = now + 2500; bakeHere('town', new THREE.Vector3(0, 0, 0), 130); return; }
-  for (const [k, t] of Object.entries(TOWN)) if (now > 12000 && !BAKED.has('t:' + k) && Math.hypot(t.x, t.z) > 200) { bakeAt = now + 2500; bakeHere('t:' + k, new THREE.Vector3(t.x, 0, t.z), 60); return; } }
+  for (const [k, t] of Object.entries(TOWN)) if (now > 12000 && !BAKED.has('t:' + k) && Math.hypot(t.x, t.z) > 200) { bakeAt = now + 2500; bakeHere('t:' + k, new THREE.Vector3(t.x, 0, t.z), 60); return; }
+  /* 12/17 건물 안도 2초 넘게 가만히 서 있을 때 하나씩 미리 합쳐 둔다(들어갈 때 멈칫 줄이기) */
+  if (now > 20000) { const p = me.root.position; if (bakeTick.px === undefined || Math.abs(p.x - bakeTick.px) + Math.abs(p.z - bakeTick.pz) > 0.05) { bakeTick.px = p.x; bakeTick.pz = p.z; bakeTick.still = now; return; }
+    if (now - bakeTick.still < 2000) return; const id = Object.keys(SPACES).find((k) => !BAKED.has(k)); if (id) { bakeAt = now + 3000; bakeHere(id, SPACES[id].o, 95); } } }
 let SHADOW = null; const clock = new THREE.Clock(); let frameNo = 0, ft = 16, lastT = performance.now(), lowQ = PHONE;
 function setPR(v) { v = Math.round(v * 4) / 4; if (v === prNow) return; prNow = v; renderer.setPixelRatio(v); if (composer) composer.setPixelRatio(v); }
 renderer.setAnimationLoop(() => {
