@@ -59,3 +59,15 @@ function open() {
 }
 btn.addEventListener('click', open);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sh.hidden) close(); });
+
+// 12/17 렉 실측용: 주소 끝에 ?fps=1 을 붙이면 왼쪽 아래에 '초당 장면 수'와 '가장 길게 멈춘 시간'을 띄운다(대표님 휴대폰에서 직접 재기)
+if (/[?&]fps=1/.test(location.search)) {
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:10px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:80;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.72);color:#fff;font:700 16px/1.35 system-ui,sans-serif;pointer-events:none;white-space:pre';
+  document.body.appendChild(b);
+  let n = 0, worst = 0, last = performance.now(), t0 = last;
+  const tick = (now) => { const d = now - last; last = now; n++; if (d > worst) worst = d;
+    if (now - t0 >= 1000) { const fps = Math.round(n * 1000 / (now - t0)); b.textContent = `초당 ${fps}장\n가장 긴 멈춤 ${Math.round(worst)}ms\n화질 ${devicePixelRatio.toFixed(1)}`; b.style.background = fps >= 40 ? 'rgba(20,110,50,.8)' : fps >= 25 ? 'rgba(160,110,0,.85)' : 'rgba(170,30,30,.85)'; n = 0; worst = 0; t0 = now; }
+    requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
