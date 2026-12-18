@@ -956,7 +956,7 @@ $('#c-acts').addEventListener('click', async (e) => {
   if (b.dataset.make !== undefined) return makeSeat();
   if (b.dataset.bmove !== undefined) { $('#b-pet').click(); toast('아이 이름 옆 "바닷가로 옮기기"를 눌러 주세요', 3200); return; }
   if (b.dataset.deco) { openDeco(b.dataset.deco); return; }
-  if (b.dataset.bgift && focusBeach) { const it = BEACH_FILLED.get(focusBeach.no); if (!it) return; b.disabled = true; try { const r = await fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: it.code, tribute: b.dataset.bgift }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.ok) { toast(j.already ? '오늘은 이미 놓았어요. 내일 또 와 주세요' : `${it.name}에게 ${GIFTS[b.dataset.bgift][1]}을 놓았어요`); hearts(new THREE.Vector3(focusBeach.x, 0, focusBeach.z), 6); if (!j.already) earn('gift', 3, 3); } else toast(j.error || '놓지 못했어요'); } catch (err) { toast('연결이 잠시 끊겼어요'); } b.disabled = false; return; }
+  if (b.dataset.bgift && focusBeach) { const it = BEACH_FILLED.get(focusBeach.no); if (!it) return; b.disabled = true; try { const r = await fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: it.code, tribute: b.dataset.bgift }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.ok) { toast(j.already ? '오늘은 이미 놓았어요. 내일 또 와 주세요' : `${it.name}에게 ${GIFTS[b.dataset.bgift][1]}을 놓았어요`); hearts(new THREE.Vector3(focusBeach.x, 0, focusBeach.z), 6); if (!j.already) earn('gift', 3, 3); misDone('flower'); } else toast(j.error || '놓지 못했어요'); } catch (err) { toast('연결이 잠시 끊겼어요'); } b.disabled = false; return; }
   if (b.dataset.open) { location.href = '/m/?c=' + encodeURIComponent(b.dataset.open) + (APP ? '&app=1' : ''); return; }
   const kind = b.dataset.gift; if (!kind || !focusSeat) return;
   const it = FILLED.get(focusSeat.no); if (!it) return;
@@ -964,7 +964,7 @@ $('#c-acts').addEventListener('click', async (e) => {
   try {
     const r = await fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: it.code, tribute: kind }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { it.gifts = it.gifts || {}; if (!j.already) { it.gifts[kind] = (it.gifts[kind] || 0) + 1; DATA.stats.gifts = (DATA.stats.gifts || 0) + 1; applyStatsOnly(); drawGifts(); }
+    if (r.ok && j.ok) { misDone('flower'); it.gifts = it.gifts || {}; if (!j.already) { it.gifts[kind] = (it.gifts[kind] || 0) + 1; DATA.stats.gifts = (DATA.stats.gifts || 0) + 1; applyStatsOnly(); drawGifts(); }
       toast(j.already ? `오늘은 이미 ${GIFTS[kind][1]}을 놓았어요. 내일 또 와 주세요` : `${it.name}에게 ${GIFTS[kind][1]}을 놓았어요`); hearts(new THREE.Vector3(focusSeat.x, 0, focusSeat.z), 6); cardKey = ''; showSeat(focusSeat); stampToday(true); if (!j.already) earn('gift', 3, 3); }
     else toast(j.error || '놓지 못했어요. 잠시 뒤 다시 해 주세요');
   } catch (err) { toast('연결이 잠시 끊겼어요'); }
@@ -1362,7 +1362,7 @@ function teleport(to, rotY) { const d = to.clone().sub(me.root.position); d.y = 
   me.target = null; me.path = []; me.onArrive = null; if (rotY !== undefined) { me.root.rotation.y = rotY; const o = camera.position.clone().sub(controls.target), hl = Math.max(7, Math.hypot(o.x, o.z)); o.x = -Math.sin(rotY) * hl; o.z = -Math.cos(rotY) * hl; o.y = Math.max(4, o.y); controls.target.copy(me.root.position).add(new THREE.Vector3(Math.sin(rotY) * 4, 1.2, Math.cos(rotY) * 4)); camera.position.copy(controls.target).add(o); } }
 function spaceGo(text, fn) { if (spaceBusy) return; spaceBusy = true; if (me.sit) standUp(); me.lie = false; sfade.textContent = text; sfade.style.opacity = '1';
   setTimeout(() => { fn(); renderer.shadowMap.needsUpdate = true; setTimeout(() => { sfade.style.opacity = '0'; spaceBusy = false; spaceCool = performance.now() + 1500; }, 350); }, 480); }
-function enterSpace(id, then) { const S = SPACES[id]; if (!S || IN_SPACE === id) { if (then) then(); return; }
+function enterSpace(id, then) { const S = SPACES[id]; if (!S || IN_SPACE === id) { if (then) then(); return; } if (id === 'beach') misDone('beach');
   spaceGo(S.name, () => { teleport(S.spawn, S.spawnRot); IN_SPACE = id; curZone = ''; renderChips(); toast(S.hello, 3400); send(); if (then) setTimeout(then, 450); }); } /* 화면이 다 밝아진 뒤(바쁨이 풀린 뒤) 이어서 */
 function leaveSpace(then) { const S = SPACES[IN_SPACE]; if (!S) { if (then) then(); return; }
   spaceGo('🌈 무지개 동산', () => { teleport(S.out, S.outRot); IN_SPACE = null; curZone = ''; renderChips(); toast(`${S.name} 문 앞으로 나왔어요`, 2400); send(); if (then) setTimeout(then, 450); }); }
@@ -1563,13 +1563,13 @@ const ARB2 = { flies: [] };
   const pathM = M('#d9c6a5', { map: tex('assets/tex/large_floor_tiles_02_diff.jpg', 4), roughness: 0.9 });
   const ave = new THREE.Mesh(new THREE.PlaneGeometry(5, 86), pathM); ave.rotation.x = -Math.PI / 2; ave.position.set(O.x, 0.03, O.z - 3); ave.receiveShadow = true; scene.add(ave);
   // 아이 나무 자리: 큰 길 양옆 9줄 × 10곳(입구 가까운 곳·길 가까운 곳부터 채운다)
-  const spots = []; for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) spots.push(new THREE.Vector3(O.x + sd * (6 + c * 5), 0, O.z - 28 + r * 6));
+  const spots = []; for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) spots.push(new THREE.Vector3(O.x + sd * (6.5 + c * 5.8), 0, O.z - 28 + r * 7)); /* 12/18 넓게: 옆 5→5.8m, 줄 6→7m */
   spots.sort((a, b) => (Math.abs(a.x - O.x) * 0.6 + (a.z - O.z)) - (Math.abs(b.x - O.x) * 0.6 + (b.z - O.z))); ARBOR_SPOTS.push(...spots);
   { const m4 = new THREE.Matrix4(), mound = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 0.72, 0.1, 18), M('#9b7653'), spots.length); spots.forEach((p, i) => { m4.makeTranslation(p.x, 0.05, p.z); mound.setMatrixAt(i, m4); }); mound.receiveShadow = true; scene.add(mound);
     const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.8 }), spots.length * 8), cols = ['#f7c6d0', '#fff3b0', '#c9e4ff', '#ffffff'].map((c) => new THREE.Color(c)); let n = 0;
     spots.forEach((p) => { for (let f = 0; f < 8; f++) { const a = f / 8 * Math.PI * 2; m4.makeTranslation(p.x + Math.cos(a) * 0.95, 0.1, p.z + Math.sin(a) * 0.95); fl.setMatrixAt(n, m4); fl.setColorAt(n, cols[f % 4]); n++; } }); scene.add(fl);
     // 줄 사이 오솔길(가로)
-    for (let r = 0; r < 9; r++) { const z = O.z - 28 + r * 6 + 3; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(23, 1.4), pathM); st.rotation.x = -Math.PI / 2; st.position.set(O.x + sd * 14.5, 0.025, z); st.receiveShadow = true; scene.add(st); } } }
+    for (let r = 0; r < 9; r++) { const z = O.z - 28 + r * 7 + 3.5; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(26.5, 1.6), pathM); st.rotation.x = -Math.PI / 2; st.position.set(O.x + sd * 16.1, 0.025, z); st.receiveShadow = true; scene.add(st); } } }
   // 큰 길 가로등(따뜻한 빛)과 벤치
   for (let z = -40; z <= 26; z += 8) for (const sd of [-1, 1]) { const x = O.x + sd * 3.1; add(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 8), M('#3f4a45', { metalness: 0.4 }), x, 1.3, O.z + z); add(new THREE.SphereGeometry(0.2, 12, 10), M('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 0.9 }), x, 2.7, O.z + z); glow(x, 2.7, O.z + z, 1.2, '#ffe2a8'); COLL.push({ x, z: O.z + z, r: 0.15 }); }
   for (const z of [-30, -6, 18]) for (const sd of [-1, 1]) bench(O.x + sd * 3.6, O.z + z + 4, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 'arbor');
@@ -1697,7 +1697,7 @@ const SEA2 = { mesh: null, base: null, tex: null, foam: [], wind: [] };
 
 // --- 아이들 자리 240: 나무 길 양옆 8줄 × 15자리. 줄 사이 5m(꽃길), 자리 사이 3.6m
 const BEACH_SEATS = []; const BEACH_FILLED = new Map();
-{ let no = 0; for (let r = 0; r < 8; r++) for (let c = 0; c < 30; c++) { const side = c < 15 ? -1 : 1, k = c % 15; no++; BEACH_SEATS.push({ no, x: BO.x + side * (7.4 + k * 3.6), z: BO.z - 18 + r * 5 }); }
+{ let no = 0; for (let r = 0; r < 8; r++) for (let c = 0; c < 30; c++) { const side = c < 15 ? -1 : 1, k = c % 15; no++; BEACH_SEATS.push({ no, x: BO.x + side * (7.4 + k * 4.3), z: BO.z - 18 + r * 6 }); } /* 12/18 대표님 '촘촘해': 옆 3.6→4.3m, 줄 5→6m */
   // 빈 자리: 낮은 흰 돌판 + 조개 하나(누가 와도 반겨 주는 자리)
   const N = BEACH_SEATS.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(up, Math.PI), one = new THREE.Vector3(1, 1, 1);
   const plinthG = new THREE.BoxGeometry(1.6, 0.18, 0.95); plinthG.translate(0, 0.09, 0.05);
@@ -1708,8 +1708,8 @@ const BEACH_SEATS = []; const BEACH_FILLED = new Map();
   for (const im of [pIM, sIM, shIM]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); } SEA2.empty = [pIM, sIM, shIM];
   // 줄 사이 꽃길(흰 자갈 띠 + 줄 번호 말뚝)
   const peb = M('#f5f1e8', { roughness: 0.9 });
-  for (let r = 0; r < 8; r++) for (const sd of [-1, 1]) { const zz = BO.z - 18 + r * 5 + 2.5; if (r < 7) { const m = add(new THREE.BoxGeometry(52, 0.04, 1.4), peb, BO.x + sd * 32.6, 0.04, zz); m.castShadow = false; }
-    const pt = signText2(`${r + 1}줄 · ${r * 30 + (sd < 0 ? 1 : 16)}~${r * 30 + (sd < 0 ? 15 : 30)}번`); pt.scale.setScalar(0.42); pt.position.set(BO.x + sd * 4.6, 0.9, BO.z - 18 + r * 5); scene.add(pt); }
+  for (let r = 0; r < 8; r++) for (const sd of [-1, 1]) { const zz = BO.z - 18 + r * 6 + 3; if (r < 7) { const m = add(new THREE.BoxGeometry(61, 0.04, 1.6), peb, BO.x + sd * 37.5, 0.04, zz); m.castShadow = false; }
+    const pt = signText2(`${r + 1}줄 · ${r * 30 + (sd < 0 ? 1 : 16)}~${r * 30 + (sd < 0 ? 15 : 30)}번`); pt.scale.setScalar(0.42); pt.position.set(BO.x + sd * 4.6, 0.9, BO.z - 18 + r * 6); scene.add(pt); }
 }
 
 // --- 꾸밀 수 있는 비석: 모양·돌 색·꽃·장난감 + 단계(1~5). 단계가 오를수록 더 빛나고 풍성해진다
@@ -1873,7 +1873,7 @@ function sitNearest() { const mp = me.root.position, para = curZone === 'beach' 
 function standUp() { me.sit = false; me.sitAt = null; if (me.model) me.model.position.y = 0; renderChips(); }
 // 공 던지기: 앞쪽으로 공이 굴러가고 아이가 물어 온다
 const ball = { m: null, v: new THREE.Vector3(), state: '', t: 0 };
-function throwBall() { if (!ball.m) { ball.m = add(new THREE.SphereGeometry(0.13, 16, 12), M('#d8f05a', { roughness: 0.6 })); } const dir = new THREE.Vector3(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y));
+function throwBall() { misDone('ball'); if (!ball.m) { ball.m = add(new THREE.SphereGeometry(0.13, 16, 12), M('#d8f05a', { roughness: 0.6 })); } const dir = new THREE.Vector3(Math.sin(me.root.rotation.y), 0, Math.cos(me.root.rotation.y));
   ball.m.position.copy(me.root.position).add(new THREE.Vector3(0, 1.2, 0)); ball.v.copy(dir.multiplyScalar(7 + Math.random() * 3)).add(new THREE.Vector3(0, 3.5, 0)); ball.state = 'fly'; ball.t = 0; ball.m.visible = true; }
 function ballFrame(dt) { if (!ball.m || !ball.state) return; const o = pet.obj;
   if (ball.state === 'fly') { ball.v.y -= 9.8 * dt; ball.m.position.addScaledVector(ball.v, dt); if (IN_SPACE) spaceClamp(ball.m.position); if (ball.m.position.y < 0.13) { ball.m.position.y = 0.13; ball.v.y *= -0.45; ball.v.x *= 0.7; ball.v.z *= 0.7; if (Math.abs(ball.v.y) < 0.6) ball.state = 'wait'; } }
@@ -1888,7 +1888,7 @@ async function plantTree() { if (!pal || !pal.code) { toast('먼저 "우리 아�
   try { await callFn('treeAct', { code: pal.code, kind: 'plant' }); const it = (DATA.items || []).find((x) => x.code === pal.code); if (it) it.tree = { water: 0 }; syncTrees(); const t = myTree(); if (t) { const at = ARBOR_SPOTS[t.spot]; me.target = at.clone().add(new THREE.Vector3(0, 0, 1.4)); }
     toast(`${pal.name} 나무를 심었어요. 모두에게 보이고, 누구나 메모를 붙일 수 있어요 🌱`, 3600); earn('tree', 5, 1); } catch (e) { toast((e && e.message) || '심지 못했어요'); } }
 async function waterTree() { const t = myTree(); if (!t) { toast('먼저 우리 아이 나무를 심어 주세요'); return; }
-  try { const r = await callFn('treeAct', { code: t.code, kind: 'water' }); if (r.already) { toast('오늘은 이미 물을 줬어요. 내일 또 와 주세요'); return; } const it = (DATA.items || []).find((x) => x.code === t.code); if (it) it.tree = { water: r.water }; syncTrees(); toast(`${t.name} 나무가 조금 자랐어요 (${r.water}번째 물)`); earn('treeWater', 2, 1); } catch (e) { toast((e && e.message) || '물을 주지 못했어요'); } }
+  try { const r = await callFn('treeAct', { code: t.code, kind: 'water' }); if (r.already) { toast('오늘은 이미 물을 줬어요. 내일 또 와 주세요'); return; } const it = (DATA.items || []).find((x) => x.code === t.code); if (it) it.tree = { water: r.water }; syncTrees(); toast(`${t.name} 나무가 조금 자랐어요 (${r.water}번째 물)`); earn('treeWater', 2, 1); misDone('tree'); } catch (e) { toast((e && e.message) || '물을 주지 못했어요'); } }
 // 나무에 메모: 가까운 나무를 고르고, 메모를 넘겨 읽고, 붙인다
 const NOTE_C = { yellow: '#fff3a8', pink: '#ffd1dc', sky: '#cfe8ff', mint: '#c9f2dd', purple: '#e3d4ff', apricot: '#ffe0c2' };
 const noteSheet = document.createElement('div'); noteSheet.className = 'sheet'; noteSheet.hidden = true; noteSheet.id = 's-note';
@@ -1929,7 +1929,7 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
   if (k === 'enterPark') { enterSpace('park'); return; }
   if (k === 'enterArbor') { enterSpace('arbor'); return; }
   if (k === 'lie') { if (me.sit) standUp(); me.lie = !me.lie; toast(me.lie ? '잔디에 누워 하늘을 봐요. 다시 누르면 일어나요' : '일어났어요'); return; }
-  if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'menu') { $('#s-menu').hidden = false; } else if (k === 'treat' || k === 'water') petBowl(k);
+  if (k === 'sit') sitNearest(); else if (k === 'stand') standUp(); else if (k === 'menu') { $('#s-menu').hidden = false; } else if (k === 'treat' || k === 'water') { petBowl(k); if (k === 'water' && pet.obj) misDone('water'); }
   else if (k === 'ball') { if (me.sit) standUp(); throwBall(); } else if (k === 'run') { if (pet.obj) { pet.zoomies = 4; say('신난다!', 1800); } else toast('함께 걷는 아이가 없어요'); }
   else if (k === 'plant') plantTree(); else if (k === 'waterTree') waterTree(); else if (k === 'notes') openNotes(); });
 // 길 찾기(바로 가기)
@@ -2068,7 +2068,7 @@ function clearOrder() { for (const o of [ORD.cup, ORD.plate, ORD.tray]) if (o) o
 function placeOrder() { if (!ORD.d && !ORD.t) { toast('음료나 아이 간식을 하나 골라 주세요'); return; }
   for (const o of [ORD.cup, ORD.plate]) if (o) o.removeFromParent(); ORD.cup = ORD.plate = null;
   ORD.stage = 'making'; ORD.readyAt = performance.now() + 8000; staffSay(0, '주문 받았어요! 자리로 가져다드릴게요'); const st = ROOM.staff[1]; if (st) st.target = ROOM.local(4.3, 5.1 + CAFE_DZ);
-  cafeMode = 'act'; if (!ORD.seat) goSitInside(); renderCafe(); toast('주문했어요. 앉아서 기다리면 직원이 가져다드려요', 3000); }
+  cafeMode = 'act'; if (!ORD.seat) goSitInside(); renderCafe(); toast('주문했어요. 앉아서 기다리면 직원이 가져다드려요', 3000); misDone('cafe'); }
 function orderReady() { readyChime(); if (navigator.vibrate) try { navigator.vibrate(80); } catch (e) {} ORD.stage = 'serving';
   const D = MENU_D.find((x) => x[0] === ORD.d), T = MENU_T.find((x) => x[0] === ORD.t), st = ROOM.staff[1];
   ORD.tray = new THREE.Group(); add(new THREE.BoxGeometry(0.5, 0.02, 0.34), M('#8a5a36'), 0, 0, 0, ORD.tray);
@@ -2380,6 +2380,10 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
   if (APP && !window.__appCall) throw new Error('앱을 최신 버전으로 업데이트하면 올릴 수 있어요');
   await loadFb(); const u = await GG.user(); if (!GG.isMember(u)) { const kind = { storyPost: 'upload', storyReact: 'write', rainbowPlace: 'pet', enshrine: 'enshrine' }[fn] || 'write'; if (window.CMNudge) window.CMNudge.show(kind, true); else location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('로그인한 뒤 할 수 있어요'); }
   return GG.call(fn, data); }
+/* 12/18 대표님 요일 미션(mission.js). 로그인 안 한 분도 오늘 미션은 보이고, 하면 로그인 안내가 뜬다 */
+let MIS = null; function misDone(t) { try { if (MIS) MIS.done(t); } catch (e) {} }
+const misInfo = async () => { if (APP) return window.__appCall ? callFn('missionInfo', {}) : null; await loadFb(); return GG.call('missionInfo', {}); };
+import('./mission.js?v=1').then((m) => { MIS = m.petMission({ callFn, toast, quietInfo: misInfo }); }).catch(() => {});
 /* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
 const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'pet', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#3a2f3a', accent: '#e5a0b4', wood: '#a0764e' },

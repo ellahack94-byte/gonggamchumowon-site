@@ -1028,6 +1028,11 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
   if (APP && !window.__appCall) throw new Error('앱을 최신 버전으로 업데이트하면 올릴 수 있어요');
   await loadFb(); const u = await GG.user(); if (!GG.isMember(u)) { const kind = { storyPost: 'upload', storyReact: 'write', rainbowPlace: 'pet', enshrine: 'enshrine' }[fn] || 'write'; if (window.CMNudge) window.CMNudge.show(kind, true); else location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('로그인한 뒤 할 수 있어요'); }
   return GG.call(fn, data); }
+/* 12/18 대표님 '오늘의 추모': 오늘 기일(없으면 탄신일·이번 주 기일)인 공개 추모관 분 · 보기 20P · 생전 이야기 30P · 헌화 20P (mission.js) */
+{ const misInfo = async () => { if (APP) return window.__appCall ? callFn('missionInfo', {}) : null; await loadFb(); return GG.call('missionInfo', {}); };
+  const flower = async (code) => { try { const r = await fetch(WEB_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c: code, tribute: 'flower' }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.ok) { toast(j.already ? '오늘은 이미 헌화하셨어요' : '헌화했어요. 마음이 전해졌어요'); return true; } toast(j.error || '헌화하지 못했어요'); return false; } catch (e) { toast('연결이 잠시 끊겼어요'); return false; } };
+  const appMsg = APP && (window.ChumowonPlaza || window.ChumowonApp) ? (m) => { try { (window.ChumowonPlaza || window.ChumowonApp).postMessage(JSON.stringify(m)); } catch (e) {} } : null;
+  import('./mission.js?v=1').then((m) => m.todayMemory({ callFn, toast, quietInfo: misInfo, flower, app: appMsg, open: (code) => { location.href = '/m/?c=' + encodeURIComponent(code) + (APP ? '&app=1' : ''); } })).catch(() => {}); }
 /* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
 const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'person', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#2b2230', accent: '#c9a466', wood: '#5b4130' },
