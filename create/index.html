@@ -74,6 +74,11 @@
             <div class="copyline"><code id="link"></code><button class="btn line sm" type="button" id="cp2">링크 복사</button></div>
             <a class="btn line sm" id="view" href="#">웹 추모관 보기</a>
           </div>
+          <div id="appbox" hidden style="display:grid;gap:8px;padding:14px;border-radius:14px;background:rgba(201,162,92,.12)">
+            <b>📱 사진·가족 초대는 앱에서 이어 하세요</b>
+            <p class="hint" style="margin:0">앱을 받아 지금과 같은 계정으로 로그인하면 이 추모관이 그대로 있어요. 사진을 한 번에 여러 장 올리고, 카카오톡으로 가족을 초대할 수 있어요.</p>
+            <a class="btn gold sm" id="getapp" href="https://play.google.com/store/apps/details?id=com.chumowon.app&amp;referrer=utm_source%3Dweb_create" target="_blank" rel="noopener">앱 받기 (무료)</a>
+          </div>
           <a class="btn gold sm" id="tobugo" href="/bugo/">이어서 부고장 만들기</a>
           <a class="btn line sm" href="/my/">내 추모관으로</a>
         </div>
@@ -165,6 +170,8 @@
       $('#cp').onclick = (e) => copy(code, e.target);
       $('#tobugo').href = '/bugo/?code=' + encodeURIComponent(code) + '&name=' + encodeURIComponent(name);
       $('#tobugo').hidden = pet;
+      /* 12/19 만든 직후 앱 받기 안내 — 시험 주소(?flow=new)에서만. 대표님이 '적용해' 하시면 모두에게 */
+      if (new URLSearchParams(location.search).get('flow') === 'new' && !window.ChumowonApp) { const ios = /iPhone|iPad|iPod/.test(navigator.userAgent); $('#getapp').href = ios ? 'https://apps.apple.com/kr/app/id6843130282' : 'https://play.google.com/store/apps/details?id=com.chumowon.app&referrer=utm_source%3Dweb_create'; $('#appbox').hidden = false; }
       $('#done').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { msg(e.message, true); $('#go').disabled = false; }
   });
