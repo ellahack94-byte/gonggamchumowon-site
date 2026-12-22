@@ -151,7 +151,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=32"></script>
+<script src="/js/site.js?v=33"></script>
 <script>
 (async () => {
   // 12/11: 먼저 쓰고, 보낼 때 로그인할지 고른다(급한 분은 로그인 없이). 쓰던 내용은 이 브라우저에 저절로 저장돼 로그인하고 돌아와도 그대로다.
@@ -161,6 +161,9 @@
   const qs = new URLSearchParams(location.search);
   let id = /^[a-z0-9]{10}$/.test(qs.get('id') || '') ? qs.get('id') : '';
   const msg = (t, e) => { $('#msg').textContent = t; $('#msg').classList.toggle('err', !!e); };
+  // 12/23 어디서 그만두는지 보기: 단계마다 이 브라우저에서 한 번만 센다(숫자만, 누구인지는 남기지 않음)
+  const step = (s) => { try { if (sessionStorage.getItem('fn-' + s)) return; sessionStorage.setItem('fn-' + s, '1'); } catch (e) {} GG.call('funnel', { step: s }).catch(() => {}); };
+  if (!id) step('web_bugo_open');
   const row = (box, html) => { const d = document.createElement('div'); d.className = 'rrow'; d.innerHTML = html + '<button class="delrow" type="button">빼기</button>'; box.appendChild(d); d.querySelector('.delrow').onclick = () => d.remove(); return d; };
   const addChief = (rel = '', name = '', tel = '') => { if ($('#chief').children.length >= 30) return; const d = row($('#chief'), `<div class="field"><input type="text" maxlength="8" placeholder="관계(아들)" aria-label="관계" class="c-rel" list="rels"></div><div class="field"><input type="text" maxlength="20" placeholder="성함" aria-label="상주 성함" class="c-name"></div><div class="field"><input type="tel" maxlength="20" placeholder="연락처(선택)" aria-label="상주 연락처" class="c-tel"></div>`); d.querySelector('.c-rel').value = rel; d.querySelector('.c-name').value = name; d.querySelector('.c-tel').value = tel; };
   const addAcct = (who = '', bank = '', num = '') => { if ($('#accts').children.length >= 4) return; const d = row($('#accts'), `<div class="field"><input type="text" maxlength="20" placeholder="받는 분(상주 홍길동)" aria-label="받는 분" class="a-who"></div><div class="field"><input type="text" maxlength="12" placeholder="은행" aria-label="은행" class="a-bank"></div><div class="field"><input type="text" maxlength="30" placeholder="계좌번호" aria-label="계좌번호" class="a-num" inputmode="numeric"></div>`); d.querySelector('.a-who').value = who; d.querySelector('.a-bank').value = bank; d.querySelector('.a-num').value = num; };
@@ -216,7 +219,7 @@
   } catch (e) {}
   const saveDraft = () => { try { localStorage.setItem(DK, JSON.stringify({ b: collect(), at: Date.now() })); $('#saved').textContent = '쓰던 내용은 이 브라우저에 저절로 저장돼요.'; } catch (e) {} };
   $('#hq').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#findHall').click(); } });
-  $('#f').addEventListener('input', (e) => { if (e.target.id === 'hq') return; dirty = true; clearTimeout(tmr); tmr = setTimeout(saveDraft, 700); });
+  $('#f').addEventListener('input', (e) => { if (!id) step('web_bugo_typed'); if (e.target.id === 'hq') return; dirty = true; clearTimeout(tmr); tmr = setTimeout(saveDraft, 700); });
   $('#f').addEventListener('click', (e) => { if (e.target.closest('.delrow, .addrow')) { dirty = true; setTimeout(saveDraft, 100); } });
   window.addEventListener('beforeunload', (e) => { if (dirty) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
 
@@ -250,15 +253,19 @@
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const b = collect();
+    if (!id) step('web_bugo_try');
     if (!b.name) { msg('고인 성함을 적어 주세요.', true); $('#name').focus(); return; }
     if (!skipLogin && !GG.isMember(GG.auth.currentUser)) {
+      if (!id) step('web_bugo_gate');
       saveDraft(); $('#gate').hidden = false; $('#gate').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
     $('#gate').hidden = true;
     $('#go').disabled = true; msg('저장하는 중이에요…');
     try {
+      const isNew = !id;
       const r = await GG.call('saveBugo', { bugo: b, id: id || undefined });
       id = r.id;
+      if (isNew) step('web_bugo_sent');
       const file = $('#photo').files[0];
       if (file) {
         msg('영정 사진을 올리는 중이에요…');
@@ -273,8 +280,8 @@
       const link = 'https://b.gonggamchumowon.co.kr/' + id;
       $('#link').textContent = link; $('#view').href = link;
       $('#done').hidden = false; $('#f').hidden = true;
-      $('#cp').onclick = async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = '복사했어요'; } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } };
-      $('#share').onclick = async () => { const text = `[부고] 故 ${b.name} 님께서 ${b.term}하셨기에 삼가 알려 드립니다.\n오시는 길·일정과 근조화환 보내기는 아래 링크에서 볼 수 있어요.`; if (navigator.share) { try { await navigator.share({ title: '부고', text, url: link }); } catch (er) {} } else { try { await navigator.clipboard.writeText(text + '\n' + link); toast('알림 글과 링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.'); } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } } };
+      $('#cp').onclick = async (e) => { step('web_bugo_shared'); try { await navigator.clipboard.writeText(link); e.target.textContent = '복사했어요'; } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } };
+      $('#share').onclick = async () => { step('web_bugo_shared'); const text = `[부고] 故 ${b.name} 님께서 ${b.term}하셨기에 삼가 알려 드립니다.\n오시는 길·일정과 근조화환 보내기는 아래 링크에서 볼 수 있어요.`; if (navigator.share) { try { await navigator.share({ title: '부고', text, url: link }); } catch (er) {} } else { try { await navigator.clipboard.writeText(text + '\n' + link); toast('알림 글과 링크를 복사했어요. 카카오톡에 붙여 넣어 보내세요.'); } catch (er) { toast('링크를 길게 눌러 복사해 주세요'); } } };
       $('#again').onclick = () => { $('#f').hidden = false; $('#done').hidden = true; $('#go').disabled = false; $('#go').textContent = '고친 내용 저장하기'; $('#thanksf').hidden = false; history.replaceState(null, '', '/bugo/?id=' + id); };
       $('#done').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) { msg(e.message, true); $('#go').disabled = false; }

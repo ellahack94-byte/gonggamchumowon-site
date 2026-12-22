@@ -123,7 +123,10 @@ window.figBrowser = (box, figs, card, opts) => {
     let f = qs.get('from');
     // 네이버 검색광고는 소재 주소를 고치지 않아도 n_media·n_query(자동 추적 URL 파라미터)나 광고 이동 주소(adcr)로 알아본다
     if (!f && (qs.get('n_media') || qs.get('n_query') || qs.get('n_ad') || /adcr\.naver\.com|ad\.search\.naver\.com/.test(document.referrer || ''))) f = 'nad';
-    if (!['bugo', 'memo', 'qr', 'blog', 'nad'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
+    // 12/23 구글 광고(gad)·메타 광고(meta)·뉴스와이어·인스타도 센다. 구글 광고는 주소에 gclid가 붙어 오면 알아본다.
+    if (!f && qs.get('gclid')) f = 'gad';
+    if (!f && qs.get('fbclid')) f = /instagram/i.test(document.referrer || '') ? 'ig' : 'meta';
+    if (!['bugo', 'memo', 'qr', 'blog', 'nad', 'gad', 'meta', 'newswire', 'ig'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
     sessionStorage.setItem('ref-' + f, '1');
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
   } catch (e) {}
