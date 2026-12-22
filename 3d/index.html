@@ -6175,8 +6175,9 @@ function renderGallery() {
   }).join('');
   grid.querySelectorAll('video[data-v]').forEach((v) => v.addEventListener('loadedmetadata', () => {
     const it = G.list[Number(v.dataset.v)];
+    if (!it) return;
     it.dur = fmtTime(v.duration);
-    const b = v.parentElement.querySelector('.badge span');
+    const b = v.parentElement && v.parentElement.querySelector('.badge span'); // 12/23 목록을 다시 그려 영상이 빠지면 부모가 없다
     if (b) b.textContent = it.dur;
   }, { once: true }));
   videoThumbs(grid);
