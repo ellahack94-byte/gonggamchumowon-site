@@ -598,7 +598,14 @@ const WEB_MEDIA = [];
     } catch (e) {}
   }
 }
-if (S.pet && !S.petReady) { S.theme = 'pet'; S.form = 'pet'; S.place = 'rainbow'; S.deco = []; S.time = 'day'; S.flower = 'mix'; }
+if (S.pet && !S.petReady) { S.theme = 'pet'; S.form = 'petcol'; S.place = 'rainbow'; S.deco = []; S.time = 'day'; S.flower = 'mix'; }
+/* 12/23 반려동물은 반려동물 전용 꾸미기만: 사람용 테마·장지 형식·장소·석물·분향소 장식이 저장돼 있어도 반려동물 것으로 돌린다 */
+const PET_FORMS = ['petcol', 'pettree', 'petstone'], PET_PLACES = ['rainbow', 'hill', 'flowers', 'lake', 'seaside', 'island'];
+if (S.pet) {
+  S.theme = 'pet'; S.deco = []; S.adeco = []; S.religion = 'mu';
+  if (QP.form && PET_FORMS.includes(QP.form)) S.form = QP.form; else if (!PET_FORMS.includes(S.form)) S.form = 'petcol';
+  if (!PET_PLACES.includes(S.place)) S.place = 'rainbow';
+}
 /* 앱에서 열면 이 추모관에 저장해 둔 꾸미기 설정과 가족이 올린 파일을 불러온다 */
 const SAVED_MEDIA = [];
 WEB_MEDIA.forEach((m) => SAVED_MEDIA.push(m));
@@ -952,6 +959,167 @@ function skinVisitor(A, root, legs, upper, held) {
     } };
   }).catch(() => {});
 }
+
+/* ================= 12/23 반려동물 전용 공간(추모방·별빛 봉안당·수목장·사진 비석) 공통 재료 =================
+   대표님이 보낸 실제 반려동물 추모실·봉안당 사진을 기준으로 다시 만들었다.
+   사람 추모관의 국화 제단·화환·위패·향로·제사상·석물은 반려동물 공간에 하나도 쓰지 않는다. */
+const PET = (() => {
+  const L = {};
+  /* 나무 결: 밝은 자작·오크(봉안함 칸), 짙은 월넛(유골함), 체리(사진 유골함) */
+  L.woodTex = (seed, base, line, rep) => makeTex(512, 512, (c, w, h) => {
+    const r = rng(seed); c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) {
+      const y0 = r() * h, a = 0.04 + r() * 0.1; c.strokeStyle = line.replace('A', a.toFixed(3)); c.lineWidth = 0.6 + r() * 2.2;
+      c.beginPath(); let y = y0; c.moveTo(0, y); for (let x = 0; x <= w; x += 16) { y += (r() - 0.5) * 2.2 + Math.sin(x * 0.02 + i) * 0.6; c.lineTo(x, y); } c.stroke();
+    }
+    for (let i = 0; i < 4; i++) { const x = r() * w, y = r() * h; const g = c.createRadialGradient(x, y, 0, x, y, 18 + r() * 20); g.addColorStop(0, line.replace('A', '0.16')); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 40, y - 40, 80, 80); }
+  }, { repeat: rep || [1, 1] });
+  const M = {};
+  L.mat = (k) => M[k] || (M[k] = ({
+    birch: () => new THREE.MeshStandardMaterial({ map: L.woodTex(11, '#e3c79f', 'rgba(150,104,58,A)'), roughness: 0.55 }),
+    oak: () => new THREE.MeshStandardMaterial({ map: L.woodTex(23, '#caa077', 'rgba(110,72,38,A)'), roughness: 0.5 }),
+    walnut: () => new THREE.MeshStandardMaterial({ map: L.woodTex(37, '#6e4a33', 'rgba(36,20,10,A)'), roughness: 0.42 }),
+    cherry: () => new THREE.MeshStandardMaterial({ map: L.woodTex(41, '#b06a43', 'rgba(70,30,12,A)'), roughness: 0.4 }),
+    quartz: () => new THREE.MeshStandardMaterial({ map: makeTex(512, 256, (c, w, h) => { const r = rng(5); c.fillStyle = '#f5f2ec'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { c.strokeStyle = 'rgba(170,160,150,' + (0.08 + r() * 0.12) + ')'; c.lineWidth = 0.5 + r(); c.beginPath(); let x = r() * w, y = 0; c.moveTo(x, y); while (y < h) { x += (r() - 0.5) * 40; y += 12 + r() * 20; c.lineTo(x, y); } c.stroke(); } }), roughness: 0.18, metalness: 0, envMap: envTex, envMapIntensity: 0.5 }),
+    ivory: () => new THREE.MeshStandardMaterial({ color: '#f6f0e4', roughness: 0.92 }),
+    linen: () => new THREE.MeshStandardMaterial({ map: makeTex(256, 256, (c, w, h) => { c.fillStyle = '#f3ede2'; c.fillRect(0, 0, w, h); const r = rng(8); for (let i = 0; i < 1600; i++) { c.fillStyle = 'rgba(180,165,140,' + (r() * 0.12) + ')'; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1); } }, { repeat: [3, 3] }), roughness: 0.95 }),
+    satin: () => new THREE.MeshStandardMaterial({ color: '#f8f3ea', roughness: 0.35, metalness: 0.05, envMap: envTex, envMapIntensity: 0.35 }),
+    lavCloth: () => new THREE.MeshStandardMaterial({ color: '#cbbbe0', roughness: 0.85 }),
+    brass: () => new THREE.MeshStandardMaterial({ color: '#c9a86a', roughness: 0.3, metalness: 0.9, envMap: envTex, envMapIntensity: 0.7 }),
+    glass: () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, envMap: envTex, envMapIntensity: 1.2, depthWrite: false }),
+    navy: () => new THREE.MeshStandardMaterial({ color: '#1f2a4d', roughness: 0.92 }),
+    ceramic: () => new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.28, envMap: envTex, envMapIntensity: 0.4 }),
+    celadon: () => new THREE.MeshStandardMaterial({ color: '#a9b8a2', roughness: 0.3, envMap: envTex, envMapIntensity: 0.4 }),
+    leaf: () => new THREE.MeshStandardMaterial({ color: '#7f9a7a', roughness: 0.7, side: THREE.DoubleSide }),
+    euca: () => new THREE.MeshStandardMaterial({ color: '#9fb3a2', roughness: 0.75, side: THREE.DoubleSide }),
+    stem: () => new THREE.MeshStandardMaterial({ color: '#6e8a5e', roughness: 0.8 }),
+    flower: () => new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide, vertexColors: true }),
+    puff: () => new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+    glowWarm: () => new THREE.MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }),
+    glowSoft: () => new THREE.MeshBasicMaterial({ color: '#fff1d8', toneMapped: false }),
+    black: () => new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.35, metalness: 0.6 }),
+  })[k]());
+  L.box = (m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
+  L.rbox = (m, w, h, d, r, x, y, z) => { // 모서리를 굴린 상자(가구 마감)
+    const s = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r;
+    s.moveTo(-a, -h / 2); s.lineTo(a, -h / 2); s.absarc(a, -b, r, -Math.PI / 2, 0); s.lineTo(w / 2, b); s.absarc(a, b, r, 0, Math.PI / 2); s.lineTo(-a, h / 2); s.absarc(-a, b, r, Math.PI / 2, Math.PI); s.lineTo(-w / 2, -b); s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d - 0.01, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 1, curveSegments: 4 }); g.translate(0, 0, -(d - 0.01) / 2);
+    const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o;
+  };
+
+  /* ---- 꽃: 흰 장미, 수국, 리시안셔스, 라벤더, 안개꽃, 유칼립투스 (모두 한 묶음 모양을 여러 개 찍어 낸다) ---- */
+  function petalCup(rad, h, n, seg) { // 꽃잎 한 겹: 위가 벌어진 컵
+    const pts = []; for (let i = 0; i <= seg; i++) { const t = i / seg; pts.push(new THREE.Vector2(rad * (0.25 + 0.75 * Math.sin(t * Math.PI * 0.62)), h * t)); }
+    const g = new THREE.LatheGeometry(pts, n); return g;
+  }
+  /* 12/23 대표님: 반려동물 공간은 귀여운 그림체로. 꽃은 동글동글 큼직한 다섯 잎 꽃·방울꽃·둥근 잎 */
+  const colorize = (g, col) => { const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  L.ROSE = (() => { // 다섯 잎 꽃: 둥근 꽃잎 다섯 장이 살짝 오목하게, 가운데 노란 꽃술
+    const parts = [];
+    for (let k = 0; k < 5; k++) { const c = new THREE.CircleGeometry(0.03, 12); c.scale(0.9, 1.15, 1); const p = c.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, (x * x + y * y) * 4.5); } c.translate(0, 0.03, 0); c.rotateZ((k / 5) * Math.PI * 2); c.rotateX(-Math.PI / 2); parts.push(colorize(c.index ? c.toNonIndexed() : c, '#ffffff')); }
+    const core = new THREE.SphereGeometry(0.016, 10, 6); core.scale(1, 0.6, 1); core.translate(0, 0.008, 0); parts.push(colorize(core.toNonIndexed(), '#ffd75e'));
+    const m = mergeGeometries(parts); m.computeVertexNormals(); return m;
+  })();
+  L.POM = (() => { const g = new THREE.SphereGeometry(0.04, 16, 12); g.scale(1, 0.85, 1); return g; })(); // 방울꽃
+  L.LEAF = (() => { const g = new THREE.SphereGeometry(0.035, 10, 6); g.scale(0.75, 0.2, 1.25); g.translate(0, 0, 0.03); return g; })(); // 통통한 둥근 잎
+  L.HYD = (() => { // 수국: 반구 위에 네잎 꽃 50송이
+    const parts = [], r = rng(4), q = new THREE.Quaternion(), mm = new THREE.Matrix4(), up = new THREE.Vector3(0, 0, 1);
+    const flo = (() => { const s = new THREE.Shape(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; s.moveTo(0, 0); s.quadraticCurveTo(Math.cos(a - 0.5) * 0.018, Math.sin(a - 0.5) * 0.018, Math.cos(a) * 0.016, Math.sin(a) * 0.016); s.quadraticCurveTo(Math.cos(a + 0.5) * 0.018, Math.sin(a + 0.5) * 0.018, 0, 0); } return new THREE.ShapeGeometry(s, 2); })();
+    for (let i = 0; i < 46; i++) { const u = r() * Math.PI * 2, v = Math.acos(1 - r() * 1.1), n = new THREE.Vector3(Math.sin(v) * Math.cos(u), Math.cos(v), Math.sin(v) * Math.sin(u)); q.setFromUnitVectors(up, n); mm.compose(n.clone().multiplyScalar(0.07), q, new THREE.Vector3(1, 1, 1)); const g = flo.clone(); g.applyMatrix4(mm); parts.push(g); }
+    const m = mergeGeometries(parts); m.computeVertexNormals(); return m;
+  })();
+  L.LISI = (() => { const g = petalCup(0.034, 0.05, 6, 3); g.computeVertexNormals(); return g; })(); // 리시안셔스
+  L.LAV = (() => { // 라벤더 한 줄기
+    const parts = [new THREE.CylinderGeometry(0.003, 0.004, 0.32, 4).translate(0, 0.16, 0)];
+    for (let i = 0; i < 12; i++) { const s = new THREE.IcosahedronGeometry(0.009 - i * 0.0004, 0); s.translate(Math.sin(i * 2.1) * 0.006, 0.22 + i * 0.011, Math.cos(i * 2.1) * 0.006); parts.push(s); }
+    return mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g));
+  })();
+  L.GYP = (() => { const parts = [], r = rng(9); for (let i = 0; i < 26; i++) { const s = new THREE.IcosahedronGeometry(0.006, 0); s.translate((r() - 0.5) * 0.12, r() * 0.07, (r() - 0.5) * 0.12); parts.push(s); } return mergeGeometries(parts); })(); // 안개꽃
+  L.EUC = (() => { // 유칼립투스: 둥근 잎이 줄기를 따라
+    const parts = [new THREE.CylinderGeometry(0.0025, 0.003, 0.3, 4).translate(0, 0.15, 0)];
+    for (let i = 0; i < 9; i++) { const c = new THREE.CircleGeometry(0.02 - i * 0.0012, 8); c.rotateY(i * 1.9); c.rotateX(0.4); c.translate(Math.sin(i * 1.9) * 0.012, 0.03 + i * 0.03, Math.cos(i * 1.9) * 0.012); parts.push(c); }
+    return mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g));
+  })();
+  L.PETAL = (() => { const g = new THREE.CircleGeometry(0.016, 6); g.scale(1, 1.4, 1); g.rotateX(-Math.PI / 2); return g; })();
+  /* 꽃을 흩어 꽂는다: spots = [[x,y,z, 크기, 색, 기울기x, 기울기z]] */
+  L.inst = (geo, matKey, spots, opts = {}) => {
+    const mat = opts.mat || (matKey === 'flower' ? L.mat('flower') : L.mat(matKey));
+    const im = new THREE.InstancedMesh(geo, mat, spots.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+    spots.forEach((s, i) => { e.set(s[5] || 0, s[7] || 0, s[6] || 0); q.setFromEuler(e); mm.compose(new THREE.Vector3(s[0], s[1], s[2]), q, new THREE.Vector3(s[3], s[3], s[3])); im.setMatrixAt(i, mm); if (s[4]) im.setColorAt(i, c.set(s[4])); });
+    im.castShadow = opts.shadow !== false; im.receiveShadow = true; return im;
+  };
+  /* 꽃 무더기: 가운데(cx,cy,cz)를 중심으로 반지름 R 안에 장미·수국·리시안셔스·안개꽃·유칼립투스를 섞는다 */
+  L.bouquet = (g, cx, cy, cz, R, seed, o = {}) => {
+    const r = rng(seed), n = o.n || 1, roses = [], hyd = [], lis = [], gyp = [], euc = [], lav = [];
+    const palR = o.rose || ['#fffaf3', '#ffb3c7', '#ffc89a', '#ffe27a', '#cdb6ff', '#a9d4ff', '#ffd1e0'], palH = o.hyd || ['#ffc6d6', '#d9c6ff', '#bfe0ff', '#fff0b0', '#ffffff', '#c7efd6'], palL = o.lis || ['#ffffff', '#ffe9f0'], leafs = [];
+    const sy = o.sy == null ? 0.5 : o.sy, sx = o.sx || 1, K = o.k || 1.35;
+    const pt = () => { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R; return [cx + Math.cos(a) * d * sx, cy + (1 - d / R) * R * sy * r() * 0.6, cz + Math.sin(a) * d]; };
+    for (let i = 0; i < 6 * n; i++) { const p = pt(); hyd.push([p[0], p[1], p[2], K * (1.05 + r() * 0.5), pick(palH, r), (r() - 0.5) * 0.5, (r() - 0.5) * 0.5]); }
+    for (let i = 0; i < 14 * n; i++) { const p = pt(); roses.push([p[0], p[1] + 0.05, p[2], K * (1.5 + r() * 0.6), pick(palR, r), (o.face == null ? 0.85 : o.face) + (r() - 0.5) * 0.5, (r() - 0.5) * 0.6, (r() - 0.5) * 0.5]); }
+    for (let i = 0; i < 5 * n; i++) { const p = pt(); lis.push([p[0], p[1] + 0.04, p[2], K * (1.1 + r() * 0.4), pick(palL, r), (o.face == null ? 0.85 : o.face) + (r() - 0.5) * 0.6, (r() - 0.5) * 0.8]); }
+    for (let i = 0; i < 5 * n; i++) { const p = pt(); gyp.push([p[0], p[1] + 0.04, p[2], K * (0.8 + r() * 0.5), '#ffffff', 0, 0, r() * 3]); }
+    for (let i = 0; i < 4 * n; i++) { const p = pt(); euc.push([p[0], p[1] - 0.07, p[2], K * (0.45 + r() * 0.3), null, (r() - 0.5) * 1.6, (r() - 0.5) * 1.6, r() * 3]); }
+    for (let i = 0; i < 10 * n; i++) { const p = pt(); leafs.push([p[0], p[1] - 0.02, p[2], K * (0.9 + r() * 0.5), pick(['#9fd3a5', '#b6e0b0', '#8fc99a'], r), -0.4 - r() * 0.5, (r() - 0.5) * 0.6, r() * 6.28]); }
+    if (o.lav) for (let i = 0; i < o.lav; i++) { const p = pt(); lav.push([p[0], p[1] - 0.12, p[2], 0.8 + r() * 0.4, null, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7]); }
+    g.add(L.inst(L.LEAF, 'puff', leafs));
+    g.add(L.inst(L.POM, 'puff', hyd), L.inst(L.ROSE, 'flower', roses), L.inst(L.ROSE, 'flower', lis), L.inst(L.GYP, 'glowSoft', gyp, { shadow: false, mat: L.mat('ivory') }));
+    if (lav.length) g.add(L.inst(L.LAV, 'lav', lav, { mat: L.lavMat || (L.lavMat = new THREE.MeshStandardMaterial({ color: '#9b86c9', roughness: 0.7 })) }));
+  };
+
+  /* ---- 소품 ---- */
+  L.candle = (h, glassR) => { // 유리 촛대 속 기둥초(불꽃은 따로)
+    const g = new THREE.Group();
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(glassR * 0.55, glassR * 0.55, h, 24), L.mat('ivory')); wax.position.y = h / 2; wax.castShadow = true; g.add(wax);
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(glassR, glassR * 0.92, h * 1.9, 28, 1, true), L.mat('glass')); gl.position.y = h * 0.95; g.add(gl);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(glassR * 1.05, glassR * 1.05, 0.012, 28), L.mat('glass')); base.position.y = 0.006; g.add(base);
+    g.userData.flameY = h + 0.03; return g;
+  };
+  L.flame = (glowTex) => {
+    const g = new THREE.Group();
+    const f = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffd38a', toneMapped: false })); f.scale.set(0.009, 0.024, 0.009); g.add(f);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85 })); s.scale.set(0.16, 0.16, 0.16); g.add(s);
+    g.userData.f = f; g.userData.s = s; return g;
+  };
+  L.bowl = (r, name) => { // 밥그릇(도자기), 안쪽에 사료
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(0, 0), new THREE.Vector2(r * 0.8, 0), new THREE.Vector2(r, r * 0.55), new THREE.Vector2(r * 0.92, r * 0.58), new THREE.Vector2(r * 0.72, r * 0.14), new THREE.Vector2(0, r * 0.14)], 28), L.mat('ceramic'));
+    b.castShadow = true; g.add(b);
+    const kib = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(r * 0.09, 0), new THREE.MeshStandardMaterial({ color: '#9a6a3c', roughness: 0.8 }), 26), mm = new THREE.Matrix4(), rr = rng(3);
+    for (let i = 0; i < 26; i++) { const a = rr() * 6.28, d = Math.sqrt(rr()) * r * 0.7; mm.makeTranslation(Math.cos(a) * d, r * 0.22 + rr() * r * 0.12, Math.sin(a) * d); kib.setMatrixAt(i, mm); } g.add(kib);
+    return g;
+  };
+  L.bone = (len, m) => { const g = new THREE.Group(); m = m || L.mat('ivory'); const c = new THREE.Mesh(new THREE.CylinderGeometry(len * 0.11, len * 0.11, len, 10), m); c.rotation.z = Math.PI / 2; g.add(c); [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(len * 0.16, 10, 8), m); s.position.set(a * len / 2, 0, b * len * 0.11); g.add(s); }); g.traverse((o) => { o.castShadow = true; }); return g; };
+  L.ball = (r, col) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })); b.castShadow = true; return b; };
+  L.bojagi = (r, col) => { // 보자기로 싼 유골함: 둥근 몸통 위에 매듭
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col || '#f1ebdf', roughness: 0.9, side: THREE.DoubleSide });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), m); body.scale.set(1, 1.05, 1); body.position.y = r; body.castShadow = true; g.add(body);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 14, 10), m); knot.position.y = r * 2.02; g.add(knot);
+    for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, r * 0.8, 12, 1, true), m); ear.position.set(s * r * 0.42, r * 2.12, 0); ear.rotation.z = -s * 1.1; g.add(ear); }
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, r * 0.035, 6, 40), new THREE.MeshStandardMaterial({ color: '#c9a86a', roughness: 0.5 })); tie.rotation.x = Math.PI / 2; tie.position.y = r * 1.55; tie.scale.set(0.62, 0.62, 1); g.add(tie);
+    return g;
+  };
+  L.plush = (col, s) => { // 작은 곰 인형(장난감 바구니·봉안함 칸)
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.05 * s, 12, 10), m); b.scale.set(1, 1.15, 0.9); b.position.y = 0.05 * s; g.add(b);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.038 * s, 12, 10), m); h.position.y = 0.12 * s; g.add(h);
+    for (const x of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.014 * s, 8, 6), m); e.position.set(x * 0.028 * s, 0.152 * s, 0); g.add(e); }
+    g.traverse((o) => { o.castShadow = true; }); return g;
+  };
+  /* 하트 모양 */
+  L.heartShape = (s) => { const h = new THREE.Shape(); h.moveTo(0, -0.5 * s); h.bezierCurveTo(-0.15 * s, -0.32 * s, -0.55 * s, -0.12 * s, -0.5 * s, 0.17 * s); h.bezierCurveTo(-0.45 * s, 0.45 * s, -0.08 * s, 0.5 * s, 0, 0.26 * s); h.bezierCurveTo(0.08 * s, 0.5 * s, 0.45 * s, 0.45 * s, 0.5 * s, 0.17 * s); h.bezierCurveTo(0.55 * s, -0.12 * s, 0.15 * s, -0.32 * s, 0, -0.5 * s); return h; };
+  /* 집 모양(봉안함 칸 속 원목 집) */
+  L.houseShape = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h * 0.62); s.lineTo(0, h); s.lineTo(-w / 2, h * 0.62); s.lineTo(-w / 2, 0); return s; };
+  /* 하트·집 모양으로 사진을 잘라 붙이는 판: UV를 모양의 테두리 상자에 맞춘다 */
+  L.shapePhoto = (shape, tex) => {
+    const g = new THREE.ShapeGeometry(shape, 24); g.computeBoundingBox(); const bb = g.boundingBox, uv = g.attributes.uv, p = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
+    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.35, roughness: 0.5 }));
+  };
+  /* 새긴 글씨판(캔버스): 이름·날짜·한 줄 */
+  L.textTex = (w, h, draw) => makeTex(w, h, draw);
+  L.petName = () => S.name || '우리 아이';
+  return L;
+})();
 
 function buildAltar() {
   const scene = new THREE.Scene();
@@ -2002,35 +2170,11 @@ function buildAltar() {
       /* 12/9 다시 만들기: 옆벽 붉은 기둥과 나무 띠 */
       roomDress(g, { trim: wood, postMat: new THREE.MeshStandardMaterial({ color: '#8a2e1e', roughness: 0.55 }), posts: [0.05, 3.15, 6.25], postW: 0.24, crownY: 3.85 });
     } else if (k === 'pet') {
-      /* 반려동물 방: 크림색 발자국 벽지, 뒷벽에 무지개, 방석과 장난감 바구니 */
-      const pawWall = makeTex(512, 512, (c, w, h) => {
-        c.fillStyle = '#fbf3e8'; c.fillRect(0, 0, w, h);
-        const r = rng(12);
-        for (let i = 0; i < 26; i++) {
-          const x = r() * w, y = r() * h, a = r() * 6.28, s0 = 7 + r() * 4;
-          c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = ['rgba(232,170,190,.45)', 'rgba(170,196,232,.45)', 'rgba(240,206,140,.45)'][i % 3];
-          c.beginPath(); c.ellipse(0, 0, s0 * 1.2, s0, 0, 0, Math.PI * 2); c.fill();
-          [[-1.3, -1.5], [-0.45, -2.1], [0.45, -2.1], [1.3, -1.5]].forEach(([dx, dy]) => { c.beginPath(); c.arc(dx * s0, dy * s0, s0 * 0.42, 0, Math.PI * 2); c.fill(); });
-          c.restore();
-        }
-      }, { repeat: [6, 2.5] });
-      const wm = new THREE.MeshStandardMaterial({ map: pawWall, roughness: 0.9 });
-      g.add(panel(16, 4.3, wm, 0, 2.15, BACK_Z + 0.004));
-      const sw = wm.clone(); g.add(panel(10, 4.3, sw, -SIDE_X + 0.01, 2.15, 3.2, Math.PI / 2), panel(10, 4.3, sw, SIDE_X - 0.01, 2.15, 3.2, -Math.PI / 2));
-      ['#ff9b9b', '#ffc48a', '#ffe48c', '#a9e3a4', '#94cdf3', '#a7b0f0', '#cba6ec'].forEach((c, i) => {
-        const band = new THREE.Mesh(new THREE.TorusGeometry(2.6 - i * 0.14, 0.07, 8, 64, Math.PI), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
-        band.position.set(0, 1.3, BACK_Z + 0.02 + i * 0.001); g.add(band);
-      });
-      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.14, 32), new THREE.MeshStandardMaterial({ color: '#f2b8c6', roughness: 0.95 }));
-      cushion.position.set(-2.2, 0.07, -0.6); cushion.castShadow = true; g.add(cushion);
-      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.3, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#c9a36b', roughness: 0.9, side: THREE.DoubleSide }));
-      basket.position.set(2.2, 0.15, -0.6); g.add(basket);
-      [['#f2c94c', 0.1], ['#7cc3f0', -0.08]].forEach(([c, dx]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); b.position.set(2.2 + dx, 0.33, -0.6); g.add(b); });
-      /* 12/9 다시 만들기: 흰 나무 징두리와 연분홍 몰딩, 동그란 벽등, 분홍 매단 등 */
-      const ptrim = new THREE.MeshStandardMaterial({ color: '#e9cdb8', roughness: 0.6 });
-      roomDress(g, { wain: new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.7 }), wainH: 0.95, wainSlats: 0.46, trim: ptrim, sconce: 'globe', sconceZ: [0.05, 3.15] });
-      const shadeP = new THREE.MeshStandardMaterial({ color: '#f6c9d2', roughness: 0.8, side: THREE.DoubleSide });
-      for (const z of [1.0, 4.0]) pendant(g, 0, z, shadeP, ptrim);
+      /* 12/23 반려동물 추모방: 따뜻한 미색 회벽, 원목 걸레받이와 몰딩, 벽 위쪽 간접조명. 무지개·발자국 벽지는 뺐다(유치해 보임) */
+      const ptrim = PET.mat('oak');
+      roomDress(g, { wain: PET.mat('birch'), wainH: 0.12, trim: ptrim, sconce: 'globe', sconceZ: [3.6] });
+      for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 9.6), PET.mat('glowWarm')); c.position.set(sx * (SIDE_X - 0.04), 3.95, 3.0); g.add(c); }
+      { const c = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.02, 0.02), PET.mat('glowWarm')); c.position.set(0, 3.95, BACK_Z + 0.04); g.add(c); }
     } else if (k === 'vip') {
       /* VIP 추모홀: 검은 대리석 벽에 금빛 기둥과 띠, 우물천장, 샹들리에 */
       const marbleD = makeTex(1024, 512, (c, w, h) => {
@@ -2099,7 +2243,7 @@ function buildAltar() {
     columbarium: { floor: () => themePhoto('marble_tiles', [5, 5]), wallTex: 'beige_wall_001', wall: '#ffffff', side: '#f7f4ee', pillar: '#ece6da', bg: '#5b564f', lift: 0.15, expMul: 0.56, noRunner: true }, // 12/8 휴대폰에서 하얗게 날아감: 밝기·안개색·노출을 함께 낮춤
     chapel: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f4f0e8', side: '#f4f0e8', pillar: '#7a5a3c', bg: '#2b2824', lift: 0.6 },
     hanok: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#f0e2c4', side: '#efe0c0', pillar: '#6a3d24', bg: '#1d1610', lift: 0.35 },
-    pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: null, wall: '#fbf3e8', side: '#fbf3e8', pillar: '#e9d8c4', bg: '#3b3a40', lift: 0.7, noRunner: true },
+    pet: { floor: () => themePhoto('oak_wood_planks', [4, 4]), wallTex: 'white_plaster_02', wall: '#f3e8da', side: '#f5ebdf', pillar: '#d8b892', bg: '#2a241f', lift: 0.2, expMul: 0.9, noRunner: true },
     vip: { floor: () => tex('vipFloor', () => stoneFloor(27, '#1b1918', 'rgba(214,180,110,A)')), wallTex: null, wall: '#121012', side: '#141214', pillar: '#2a2420', bg: '#0a0908', lift: 0.25, noRunner: true },
     temple: { floor: () => themePhoto('japanese_cedar_planks', [4, 4]), wallTex: 'clay_plaster', wall: '#3b2114', side: '#5a3420', pillar: '#7a2a1c', bg: '#140d08', lift: 0.3, noRunner: true },
     garden: { floor: () => themePhoto('large_floor_tiles_02', [4, 4]), wallTex: 'white_plaster_02', wall: '#ffffff', side: '#f6f4ef', pillar: '#c9c2b4', bg: '#3a3f3a', lift: 0.55 },
@@ -2241,7 +2385,7 @@ function buildAltar() {
     const tm = new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 0.95 });
     TIERS.forEach((T) => {
       const bx = new THREE.Mesh(new THREE.BoxGeometry(T.half * 2, T.y1 - T.y0, T.d + 0.04), tm);
-      bx.position.set(0, (T.y0 + T.y1) / 2, T.z - T.d / 2 - 0.02 + 0.06); bx.receiveShadow = true; bx.castShadow = true;
+      bx.position.set(0, (T.y0 + T.y1) / 2, T.z - T.d / 2 - 0.02 + 0.06); bx.receiveShadow = true; bx.castShadow = true; bx.userData.tier = true;
       scene.add(bx);
     });
   }
@@ -2325,6 +2469,18 @@ function buildAltar() {
   scene.add(portrait);
 
   function drawDefaultPhoto(c, w, h) {
+    if (S.pet) { // 반려동물: 따뜻한 베이지 바탕에 강아지 실루엣
+      const g0 = c.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, '#efe4d4'); g0.addColorStop(1, '#d9c7ad'); c.fillStyle = g0; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#c4ab8a'; const cx = w / 2, cy = h * 0.42, R = w * 0.2;
+      c.beginPath(); c.ellipse(cx, cy, R, R * 0.92, 0, 0, Math.PI * 2); c.fill();
+      for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(cx + sx * R * 0.95, cy - R * 0.15, R * 0.32, R * 0.62, sx * 0.35, 0, Math.PI * 2); c.fill(); }
+      c.beginPath(); c.ellipse(cx, cy + R * 0.42, R * 0.5, R * 0.38, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(w * 0.2, h); c.bezierCurveTo(w * 0.24, h * 0.68, w * 0.36, h * 0.62, cx, h * 0.62); c.bezierCurveTo(w * 0.64, h * 0.62, w * 0.76, h * 0.68, w * 0.8, h); c.fill();
+      c.fillStyle = '#6e5a44'; for (const sx of [-1, 1]) { c.beginPath(); c.arc(cx + sx * R * 0.36, cy - R * 0.05, R * 0.08, 0, Math.PI * 2); c.fill(); }
+      c.beginPath(); c.ellipse(cx, cy + R * 0.32, R * 0.14, R * 0.1, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(90,70,50,.85)'; c.font = '500 30px "Noto Sans KR", sans-serif'; c.textAlign = 'center'; c.fillText('아이 사진을 올려 주세요', w / 2, h * 0.93);
+      return;
+    }
     const g = c.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#5d5851'); g.addColorStop(1, '#3a3631');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -2582,6 +2738,7 @@ function buildAltar() {
   }
 
   function burn() {
+    if (S.pet) { if (api.petTreat) api.petTreat(); return true; }
     if (S.religion === 'ki') { toast('기도를 올렸습니다. 주님의 위로가 함께하시길 빕니다.'); return false; }
     S.lit = true;
     tips.forEach((t) => t.material = new THREE.MeshBasicMaterial({ color: '#ff7a36' }));
@@ -2822,6 +2979,215 @@ function buildAltar() {
     AV.run(Q, true);
   }
   const avatarStep = (t, dt) => AV.step(t, dt);
+  /* ================= 12/23 반려동물 추모방 =================
+     실제 반려동물 장례식장 추모실처럼: 원목 수납장 위 흰 석재 상판, 꽃으로 감싼 원목 꽃관(이불 덮은 아이),
+     원목 결 벽에 꽃으로 두른 큰 사진 액자, 유리 촛대, 하트 사진 유골함·보자기 유골함, 밥그릇·간식·장난감, 아이 방석.
+     사람 분향소의 국화 제단·화환·위패·향로·병풍·제사상·종교 장식은 반려동물 방에서 모두 뺀다(층을 바꿔 그리지 않는다). */
+  const petRoom = new THREE.Group();
+  if (S.pet) {
+    const HIDE = 7; // 사람 분향소 물건은 이 층으로 옮겨 카메라에 안 보이게
+    const hideAll = (o) => o && o.traverse((n) => n.layers.set(HIDE));
+    [table, clothTop, drape, skirtF, flowerWall, leaves, tierLeaves, portrait, cross, lanterns, wreathGroup, screen, runner, hallG, tablet, burner, cup, bulG, riteG].forEach(hideAll);
+    Object.values(adeco).forEach(hideAll);
+    scene.children.filter((o) => o.userData.tier).forEach(hideAll);
+    wreathGroup.visible = false;
+    scene.add(petRoom);
+    const P = PET, m = P.mat;
+    /* ---- 뒤 벽: 따뜻한 원목 결 벽(세로 살) + 가운데 아치 모양 은은한 빛 ---- */
+    const wallG = new THREE.Group(); petRoom.add(wallG);
+    const WZ = -0.95; // 수납장 바로 뒤에 선 원목 벽
+    wallG.add(P.box(m('oak'), 4.2, 3.3, 0.14, 0, 1.65, WZ - 0.07));
+    { // 세로 원목 살
+      const n = 46, slat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 3.3, 0.04), m('birch'), n), mm = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) { const x = -2.07 + i * 0.092; if (Math.abs(x) < 0.92) { mm.makeScale(0, 0, 0); } else mm.makeTranslation(x, 1.65, WZ + 0.02); slat.setMatrixAt(i, mm); }
+      slat.castShadow = true; slat.receiveShadow = true; wallG.add(slat);
+    }
+    { // 가운데 아치: 크림색 판 + 테두리 빛
+      const sh = new THREE.Shape(), w = 0.9, hh = 2.55; sh.moveTo(-w, 0); sh.lineTo(-w, hh - w); sh.absarc(0, hh - w, w, Math.PI, 0, true); sh.lineTo(w, 0); sh.lineTo(-w, 0);
+      const arch = new THREE.Mesh(new THREE.ShapeGeometry(sh, 32), new THREE.MeshStandardMaterial({ color: '#ffeee8', roughness: 0.9, emissive: '#ffe4d6', emissiveIntensity: 0.2 }));
+      arch.position.set(0, 0.86, WZ + 0.005); arch.receiveShadow = true; wallG.add(arch);
+      const glow = new THREE.Mesh(new THREE.ShapeGeometry(sh, 32), new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0.22, toneMapped: false, depthWrite: false }));
+      glow.scale.set(1.04, 1.02, 1); glow.position.set(0, 0.83, WZ + 0.001); wallG.add(glow);
+      const rimPts = []; for (let i = 0; i <= 40; i++) { const a = Math.PI - (i / 40) * Math.PI; rimPts.push(new THREE.Vector3(Math.cos(a) * w, 0.86 + hh - w + Math.sin(a) * w, WZ + 0.03)); }
+      const rimC = new THREE.CatmullRomCurve3([new THREE.Vector3(-w, 0.86, WZ + 0.03), ...rimPts, new THREE.Vector3(w, 0.86, WZ + 0.03)]);
+      wallG.add(new THREE.Mesh(new THREE.TubeGeometry(rimC, 80, 0.018, 6), m('brass')));
+    }
+    // 원목 벽 위·아래 간접조명 띠
+    wallG.add(P.box(m('glowWarm'), 4.2, 0.02, 0.02, 0, 3.31, WZ + 0.06));
+    /* ---- 추모 수납장: 바닥에서 띄운 원목장 + 흰 석재 상판 + 아래 은은한 빛 ---- */
+    const CZ = 0.05, TOP = 0.82;
+    const cab = new THREE.Group(); petRoom.add(cab);
+    cab.add(P.rbox(m('birch'), 3.0, 0.66, 0.78, 0.08, 0, 0.45, CZ - 0.02));
+    { // 세로 홈(플루팅) 문짝
+      const n = 30, fl = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.6, 8, 1, false, 0, Math.PI), m('birch'), n), mm = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0));
+      for (let i = 0; i < n; i++) { mm.compose(new THREE.Vector3(-1.45 + i * 0.1, 0.45, CZ + 0.37), q, new THREE.Vector3(1, 1, 1)); fl.setMatrixAt(i, mm); }
+      fl.castShadow = true; cab.add(fl);
+    }
+    { const top = P.rbox(m('quartz'), 3.12, 0.88, 0.05, 0.12, 0, TOP - 0.025, CZ); top.rotation.x = -Math.PI / 2; cab.add(top); }
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.6), new THREE.MeshBasicMaterial({ color: '#ffd9a6', transparent: true, opacity: 0.55, toneMapped: false, depthWrite: false }));
+    under.rotation.x = -Math.PI / 2; under.position.set(0, 0.006, CZ + 0.05); cab.add(under);
+    cab.add(P.box(m('glowWarm'), 2.9, 0.012, 0.012, 0, 0.115, CZ + 0.36));
+    { const ul = new THREE.PointLight('#ffcf8a', 1.2, 2.2, 2); ul.position.set(0, 0.08, CZ + 0.5); cab.add(ul); }
+
+    /* ---- 원목 꽃관: 열린 오동나무 관 안에 새틴 안감, 이불 덮은 아이, 둘레 꽃 ---- */
+    const coffin = new THREE.Group(); coffin.position.set(0, TOP, CZ - 0.08); petRoom.add(coffin);
+    { const W = 0.98, D = 0.5, H = 0.2, t = 0.025, wood = m('birch');
+      coffin.add(P.box(wood, W, 0.02, D, 0, 0.01, 0));
+      coffin.add(P.box(wood, W, H, t, 0, H / 2, D / 2 - t / 2), P.box(wood, W, H + 0.06, t, 0, (H + 0.06) / 2, -D / 2 + t / 2));
+      coffin.add(P.box(wood, t, H, D, -W / 2 + t / 2, H / 2, 0), P.box(wood, t, H, D, W / 2 - t / 2, H / 2, 0));
+      coffin.add(P.box(m('satin'), W - 0.05, 0.03, D - 0.05, 0, 0.04, 0));
+      // 이불(삼베·리넨 결) 아래 누운 아이: 둥근 몸
+      const quilt = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 18), m('linen')); quilt.scale.set(1.55, 0.42, 0.85); quilt.position.set(-0.04, 0.1, 0); quilt.castShadow = true; coffin.add(quilt);
+      const pillow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 12), m('satin')); pillow.scale.set(1.2, 0.45, 1); pillow.position.set(0.3, 0.09, 0); coffin.add(pillow);
+      const lace = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.008, 6, 48), m('ivory')); lace.rotation.x = Math.PI / 2; lace.scale.set(1.55, 0.85, 1); lace.position.set(-0.04, 0.095, 0); coffin.add(lace);
+      // 둘레 꽃: 관 가장자리 안쪽을 따라
+      const g = new THREE.Group(); coffin.add(g);
+      for (let i = 0; i < 6; i++) { const x = -0.38 + i * 0.152; P.bouquet(g, x, 0.12, 0.2, 0.05, 300 + i, { n: 0.5, k: 0.9, sy: 0.2 }); P.bouquet(g, x, 0.16, -0.19, 0.08, 320 + i, { n: 1, k: 1.2, sy: 0.3 }); }
+      P.bouquet(g, -0.4, 0.15, 0, 0.1, 340, { n: 1.2, k: 1.2 }); P.bouquet(g, 0.42, 0.13, 0.02, 0.07, 341, { n: 0.6, k: 1 });
+      // 흩뿌린 꽃잎
+      const r = rng(77), pet = []; for (let i = 0; i < 34; i++) pet.push([-0.3 + r() * 0.55, 0.19 + r() * 0.02, (r() - 0.5) * 0.24, 0.8 + r() * 0.6, pick(['#fbf6ee', '#e7dcf3', '#f6e9ee'], r), (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, r() * 6]);
+      g.add(P.inst(P.PETAL, 'flower', pet));
+      // 앞면 이름 동판
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.07), new THREE.MeshStandardMaterial({ map: P.textTex(512, 128, (c, w, h) => { c.fillStyle = '#c9a86a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8f7340'; c.lineWidth = 6; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#3d2f17'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(64, 700); c.fillText(P.petName(), w / 2, h / 2 + 2); }), roughness: 0.35, metalness: 0.6, envMap: envTex }));
+      plate.position.set(0, H / 2, D / 2 + 0.002); coffin.add(plate);
+      coffin.userData.plate = plate;
+    }
+
+    /* ---- 큰 사진 액자: 원목 벽 아치 가운데, 수국·장미·유칼립투스로 두르고 라벤더 리본 ---- */
+    const PF = new THREE.Group(); PF.position.set(0, 2.02, WZ + 0.06); petRoom.add(PF);
+    { const fw = 0.86, fh = 1.1;
+      PF.add(P.rbox(m('birch'), fw, fh, 0.08, 0.12, 0, 0, 0));
+      PF.add(P.rbox(m('ivory'), fw - 0.1, fh - 0.1, 0.02, 0.08, 0, 0, 0.035));
+      { // 리본: 액자 위 큼직한 분홍 리본
+        const rb = new THREE.MeshStandardMaterial({ color: '#ffb8c8', roughness: 0.55 }), bow = new THREE.Group();
+        for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), rb); l.scale.set(1.3, 0.8, 0.45); l.position.set(sx * 0.11, 0, 0); l.rotation.z = sx * 0.25; bow.add(l); const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.14, 4, 8), rb); t.position.set(sx * 0.06, -0.12, 0); t.rotation.z = sx * 0.4; bow.add(t); }
+        const kn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), rb); bow.add(kn); bow.position.set(0, fh / 2 + 0.01, 0.07); bow.traverse((o) => { o.castShadow = true; }); PF.add(bow);
+      }
+      { // 별 전구 줄: 아치를 따라 노란 별
+        const st = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, rr = k % 2 ? 0.018 : 0.042; k ? st.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : st.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        const sg = new THREE.ExtrudeGeometry(st, { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
+        const stars = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: '#ffe07a', emissive: '#ffcf4a', emissiveIntensity: 0.6, roughness: 0.5 }), 15), mm = new THREE.Matrix4();
+        for (let k = 0; k < 15; k++) { const a = Math.PI * (0.06 + 0.88 * k / 14); mm.makeTranslation(-Math.cos(a) * 0.98, 0.86 + 2.55 - 0.9 + Math.sin(a) * 0.98 - 2.02 - 0.06 * Math.sin(k * 1.3), 0.04); stars.setMatrixAt(k, mm); }
+        PF.add(stars);
+      }
+      const ph = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.2, (fw - 0.2) * 4 / 3), new THREE.MeshStandardMaterial({ map: photoTex, emissiveMap: photoTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.28, roughness: 0.5 }));
+      ph.position.set(0, 0.0, 0.052); PF.add(ph);
+      // 꽃 장식: 위쪽 모서리에서 내려오는 꽃 무더기 두 개
+      const g = new THREE.Group(); PF.add(g);
+      P.bouquet(g, -0.4, 0.5, 0.1, 0.24, 401, { n: 3.2, sy: 0.5, k: 1.5 });
+      P.bouquet(g, -0.1, 0.6, 0.08, 0.14, 403, { n: 1.4, sy: 0.4, k: 1.4 });
+      P.bouquet(g, 0.42, -0.52, 0.1, 0.2, 402, { n: 2.6, sy: 0.5, k: 1.5 });
+      P.bouquet(g, 0.48, -0.2, 0.08, 0.1, 404, { n: 1, sy: 0.4, k: 1.3 });
+      const spot = new THREE.SpotLight('#fff1dc', 9, 4.5, 0.42, 0.7, 1.6); spot.position.set(0, 3.6, 1.4); spot.target.position.set(0, 2.0, WZ); petRoom.add(spot, spot.target);
+    }
+
+    /* ---- 꽃: 수납장 양 끝 낮은 꽃 장식, 원목 벽 앞 큰 꽃병 둘 ---- */
+    { const g = new THREE.Group(); petRoom.add(g);
+      P.bouquet(g, -1.3, TOP + 0.1, CZ - 0.16, 0.22, 501, { n: 3, lav: 14, k: 1.5 });
+      P.bouquet(g, 1.3, TOP + 0.1, CZ - 0.16, 0.22, 502, { n: 3, lav: 14, k: 1.5 });
+      for (const sx of [-1, 1]) {
+        const vx = sx * 1.95, vz = -0.62;
+        const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.7, 28, 1, true), m('glass')); vase.position.set(vx, 0.35, vz); g.add(vase);
+        const water = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.4, 20), new THREE.MeshStandardMaterial({ color: '#dfeee9', transparent: true, opacity: 0.35, roughness: 0.1 })); water.position.set(vx, 0.2, vz); g.add(water);
+        const lav = [], r = rng(600 + sx); for (let i = 0; i < 26; i++) lav.push([vx + (r() - 0.5) * 0.12, 0.62 + r() * 0.1, vz + (r() - 0.5) * 0.12, 2.2 + r() * 0.6, null, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5]);
+        g.add(P.inst(P.LAV, 'lav', lav, { mat: P.lavMat || (P.lavMat = new THREE.MeshStandardMaterial({ color: '#9b86c9', roughness: 0.7 })) }));
+        P.bouquet(g, vx, 1.22, vz, 0.3, 610 + sx, { n: 4, sy: 0.7, k: 1.7 });
+      }
+    }
+
+    /* ---- 촛불: 사람 분향소의 놋쇠 촛대를 유리 촛대로 바꿔 수납장 양 끝 앞에 ---- */
+    candles.forEach((c, i) => {
+      const sx = i ? 1 : -1;
+      c.g.children.forEach((ch) => { if (ch.geometry === holderGeo) ch.visible = false; });
+      c.g.position.set(sx * 0.98, TOP - 0.12, CZ + 0.24);
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.38, 28, 1, true), m('glass')); gl.position.y = 0.122 + 0.2; c.g.add(gl);
+      const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.015, 28), m('walnut')); coaster.position.y = 0.122; c.g.add(coaster);
+    });
+    // 작은 티라이트 줄
+    { const glowT = candles[0].glow.material.map;
+      for (let i = 0; i < 5; i++) { const x = -0.36 + i * 0.18, t = new THREE.Group(); t.position.set(x, TOP, CZ + 0.24);
+        const cup2 = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.025, 0.035, 18), m('glass')); cup2.position.y = 0.018; t.add(cup2);
+        const w2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 18), m('ivory')); w2.position.y = 0.01; t.add(w2);
+        const f = P.flame(glowT); f.position.y = 0.036; f.scale.setScalar(0.7); t.add(f); petRoom.add(t);
+        candles.push({ g: t, flame: f.userData.f, glow: f.userData.s, light: new THREE.Object3D(), phase: i * 1.7 }); }
+    }
+
+    /* ---- 하트 사진 유골함(왼쪽), 보자기 유골함(오른쪽) ---- */
+    { const g = new THREE.Group(); g.position.set(-0.78, TOP, CZ - 0.12); petRoom.add(g);
+      g.add(P.box(m('cherry'), 0.3, 0.17, 0.21, 0, 0.085, 0));
+      g.add(P.box(m('cherry'), 0.33, 0.02, 0.24, 0, 0.18, 0));
+      const hs = P.heartShape(0.34);
+      const hb = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.025, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 20 }), m('birch'));
+      hb.position.set(0, 0.36, -0.02); hb.castShadow = true; g.add(hb);
+      const hp = P.shapePhoto(P.heartShape(0.25), photoTex); hp.position.set(0, 0.38, 0.012); g.add(hp);
+      const tt = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.05), new THREE.MeshBasicMaterial({ transparent: true, map: P.textTex(512, 96, (c, w, h) => { c.fillStyle = '#5a3b22'; c.textAlign = 'center'; c.font = '600 40px "Noto Serif KR", serif'; c.fillText('늘 내 곁에, 영원히 내 마음에', w / 2, 60); }) }));
+      tt.position.set(0, 0.09, 0.107); g.add(tt);
+      g.rotation.y = 0.28;
+    }
+    { const b = P.bojagi(0.085, '#f2ece2'); b.position.set(0.78, TOP + 0.03, CZ - 0.12); petRoom.add(b);
+      const st = P.box(m('walnut'), 0.26, 0.03, 0.26, 0.78, TOP + 0.015, CZ - 0.12); petRoom.add(st); }
+
+    /* ---- 아이 물건: 밥그릇, 간식 접시, 공 — 상판 앞쪽 ---- */
+    const treatsG = new THREE.Group(); petRoom.add(treatsG);
+    { const bw = P.bowl(0.075); bw.position.set(-0.52, TOP, CZ + 0.27); petRoom.add(bw);
+      const tray = P.rbox(m('walnut'), 0.24, 0.16, 0.02, 0.03, 0.52, TOP + 0.01, CZ + 0.27); tray.rotation.x = -Math.PI / 2; petRoom.add(tray);
+      for (let i = 0; i < 3; i++) { const bn = P.bone(0.07, new THREE.MeshStandardMaterial({ color: '#d9b28a', roughness: 0.8 })); bn.position.set(0.46 + i * 0.05, TOP + 0.035, CZ + 0.24 + (i % 2) * 0.05); bn.rotation.y = i * 0.7; treatsG.add(bn); }
+      const ball = P.ball(0.045, '#e8b84a'); ball.position.set(1.18, TOP + 0.045, CZ + 0.28); petRoom.add(ball);
+    }
+    /* ---- 아이 방석: 사진으로 만든 3D 아이가 서는 자리(제단 오른쪽 앞) ---- */
+    { const cush = new THREE.Group(); cush.position.set(1.0, 0, 0.95); petRoom.add(cush);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.1, 40), new THREE.MeshStandardMaterial({ color: '#e9dfcf', roughness: 1 })); base.position.y = 0.05; base.castShadow = true; base.receiveShadow = true; cush.add(base);
+      const rim2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 14, 48), new THREE.MeshStandardMaterial({ color: '#efe6d8', roughness: 1 })); rim2.rotation.x = Math.PI / 2; rim2.position.y = 0.1; rim2.castShadow = true; cush.add(rim2);
+      const pl = P.plush('#c9a27c', 1.6); pl.position.set(-0.3, 0.12, -0.18); pl.rotation.y = 0.6; cush.add(pl);
+    }
+    /* ---- 바닥 러그와 장난감 바구니 ---- */
+    { const rug = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ map: P.textTex(256, 256, (c, w, h) => { c.fillStyle = '#d9eee2'; c.fillRect(0, 0, w, h); const r = rng(2); for (let i = 0; i < 3000; i++) { c.fillStyle = 'rgba(160,140,110,' + r() * 0.1 + ')'; c.fillRect(r() * w, r() * h, 1, 2); } }), roughness: 1 }));
+      rug.material.map = null; rug.material.color.set('#d6ece0'); rug.rotation.x = -Math.PI / 2; rug.scale.set(0.8, 0.6, 1); rug.position.set(0, 0.004, 1.9); rug.receiveShadow = true; petRoom.add(rug);
+      const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.24, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#c8a573', roughness: 0.95, side: THREE.DoubleSide })); bk.position.set(-1.6, 0.12, 0.85); bk.castShadow = true; petRoom.add(bk);
+      [['#f0c6cf', -1.66, 0.9], ['#bcd3ea', -1.52, 0.8]].forEach(([c, x, z]) => { const p = P.plush(c, 1.3); p.position.set(x, 0.18, z); petRoom.add(p); });
+      const b2 = P.ball(0.05, '#7cb6de'); b2.position.set(-1.58, 0.29, 0.9); petRoom.add(b2);
+    }
+    /* ---- 양옆 벽: 원목 집 모양 칸(봉안 선반 느낌) 안에 은은한 빛과 작은 사진·소품 ---- */
+    { for (const sx of [-1, 1]) {
+        const shelf = new THREE.Group(); shelf.position.set(sx * (SIDE_X - 0.2), 0, 0.6); shelf.rotation.y = -sx * Math.PI / 2; petRoom.add(shelf);
+        const cols = 5, rows = 4, cw = 0.5, ch2 = 0.5, d = 0.34, w = cols * cw, h = rows * ch2;
+        shelf.add(P.box(m('birch'), w + 0.04, 0.03, d, 0, 0.4, 0));
+        for (let r = 0; r <= rows; r++) shelf.add(P.box(m('birch'), w + 0.04, 0.025, d, 0, 0.4 + r * ch2, 0));
+        for (let c2 = 0; c2 <= cols; c2++) shelf.add(P.box(m('birch'), 0.025, h, d, -w / 2 + c2 * cw, 0.4 + h / 2, 0));
+        shelf.add(P.box(m('oak'), w, h, 0.02, 0, 0.4 + h / 2, -d / 2));
+        const glowM = new THREE.MeshBasicMaterial({ color: '#ffe0ae', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
+        const hs = P.houseShape(0.3, 0.34), houseGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.2, bevelEnabled: false });
+        const rr = rng(sx > 0 ? 71 : 72);
+        for (let r = 0; r < rows; r++) for (let c2 = 0; c2 < cols; c2++) {
+          const x = -w / 2 + cw * (c2 + 0.5), y = 0.4 + ch2 * r;
+          const gl = new THREE.Mesh(new THREE.PlaneGeometry(cw - 0.04, 0.02), glowM); gl.position.set(x, y + ch2 - 0.03, d / 2 - 0.02); gl.rotation.x = Math.PI / 2; shelf.add(gl);
+          const k = rr();
+          if (k < 0.45) { const hm = new THREE.Mesh(houseGeo, m('birch')); hm.position.set(x, y + 0.02, -0.08); hm.castShadow = true; shelf.add(hm);
+            const urn = P.bojagi(0.045, pick(['#f2ece2', '#dfe6ef', '#f1dde3'], rr)); urn.position.set(x, y + 0.02, 0.06); shelf.add(urn); }
+          else if (k < 0.75) { const fr = P.box(m('walnut'), 0.14, 0.18, 0.015, x - 0.06, y + 0.11, 0.02); fr.rotation.x = -0.12; shelf.add(fr); const pl2 = P.plush(pick(['#e9d7c1', '#f0c6cf', '#c9a27c'], rr), 0.9); pl2.position.set(x + 0.1, y + 0.02, 0.05); shelf.add(pl2); }
+          else { const bw2 = P.bowl(0.05); bw2.position.set(x, y + 0.02, 0.05); shelf.add(bw2); }
+        }
+        const sl = new THREE.PointLight('#ffd7a0', 1.4, 3, 2); sl.position.set(0, 1.6, 0.6); shelf.add(sl);
+      }
+    }
+    /* ---- 천장 매입 간접조명 줄 ---- */
+    { const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 6.0), m('glowSoft')); strip.rotation.x = Math.PI / 2; strip.position.set(-1.6, 4.23, 2.4); const s2 = strip.clone(); s2.position.x = 1.6; ceilPiece(petRoom, strip); ceilPiece(petRoom, s2); }
+    petRoom.traverse((o) => { if (o.isMesh && o.castShadow === undefined) o.castShadow = true; });
+    petRoom.userData.coffin = coffin; petRoom.userData.treats = treatsG;
+    /* 반려동물 방에서 국화 대신 흰 장미·리시안셔스를 올린다 */
+    offerFlowers.geometry = P.ROSE; offerFlowers.material = P.mat('flower');
+    petRoom.userData.offer = () => { // 흰 장미를 상판 앞 가장자리에 가지런히 눕힌다
+      if (offered >= 40) return false;
+      const i = offered++, r = rng(500 + i), x = -0.9 + (i % 12) * 0.16 + (r() - 0.5) * 0.04, z = CZ + 0.4 + Math.floor(i / 12) * 0.012;
+      const mm = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.9, 0, (r() - 0.5) * 0.6));
+      mm.compose(new THREE.Vector3(x, TOP + 0.03, z), q, new THREE.Vector3(1.1, 1.1, 1.1)); offerFlowers.setMatrixAt(i, mm);
+      offerFlowers.setColorAt(i, new THREE.Color(pick(['#fbf6ee', '#f6efe9', '#efe6f6', '#fdf9f3'], r)));
+      mm.compose(new THREE.Vector3(x - 0.08, TOP + 0.01, z - 0.02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2 - 0.1)), new THREE.Vector3(1, 1, 1)); offerStems.setMatrixAt(i, mm);
+      offerFlowers.count = offered; offerStems.count = offered; offerFlowers.instanceMatrix.needsUpdate = true; offerStems.instanceMatrix.needsUpdate = true; if (offerFlowers.instanceColor) offerFlowers.instanceColor.needsUpdate = true;
+      return true;
+    };
+  }
+
   const api = {
     scene: scene,
     get exposure() { return exposure; },
@@ -2832,6 +3198,11 @@ function buildAltar() {
     burn: burn, offer: offer, avatarDo: avatarDo, avatar: AV, update: update, rite: rite, setWreaths: setWreaths, applyAdeco: applyAdeco, wreathAt: (n) => wreathSpots[n] || null
   };
   paintFlowers(); applyFrame(); applyBackdrop(); applyTheme(); applyReligion(); applyCandles(); applyAdeco();
+  if (S.pet) {
+    api.offer = petRoom.userData.offer; api.petRoom = petRoom;
+    let treats = 3; const tg = petRoom.userData.treats;
+    api.petTreat = () => { if (treats >= 14) return; const i = treats++, r = rng(800 + i), bn = PET.bone(0.07, new THREE.MeshStandardMaterial({ color: pick(['#d9b28a', '#e8c49a', '#c99a6a', '#f2d7b2'], r), roughness: 0.8 })); bn.position.set(0.42 + (i % 5) * 0.045, 0.82 + 0.035 + Math.floor(i / 5) * 0.022, 0.05 + 0.2 + (i % 2) * 0.06); bn.rotation.y = r() * 3; tg.add(bn); renderer.shadowMap.needsUpdate = true; };
+  }
   return api;
 }
 
@@ -4026,6 +4397,150 @@ function buildGrave() {
   addPortrait(forms.family, photoStele(), 0.95, 0, 0.95, -0.2);
   addPortrait(forms.memorial, photoStele(), 1.3, 0, 0.25, -0.35);
   addPortrait(forms.pet, portraitPlate(0.2), 0, 0.62, -0.27);
+  /* ================= 12/23 반려동물 장지 3종 (귀여운 그림체) =================
+     실제로 많이 고르는 순서: 수목장 30%, 메모리얼스톤 15%, 봉안당 11%.
+     ① 별빛 봉안당: 원목 집 모양 칸이 가득한 유리 지붕 정자. 가운데 큰 칸이 우리 아이 자리(유리문·사진·보자기 유골함·인형)
+     ② 수목장: 동그란 나무 아래 꽃잔디 둘레, 하트 사진 이름표
+     ③ 메모리얼 스톤: 사진을 새긴 검은 돌판과 알록달록 추모 구슬 접시 */
+  {
+    const P = PET, m = P.mat, txt = (w, h, draw) => P.textTex(w, h, draw);
+    const pastel = ['#ffd1dc', '#ffe6a8', '#cfe8ff', '#dccdff', '#c9efd9', '#ffd9bf'];
+    const dates = () => [S.born, S.died].filter(Boolean).join(' ~ ');
+    const petPhotoMat = () => new THREE.MeshStandardMaterial({ map: ptex(), emissiveMap: ptex(), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.35, roughness: 0.5 });
+    const petPhotos = []; // 사진이 바뀌면 다시 씌운다
+    const nameTex = (w, h, bg, fg, sub) => txt(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(Math.round(h * 0.38), 700); c.fillText(P.petName(), w / 2, h * (sub ? 0.38 : 0.5)); if (sub) { c.font = '500 ' + Math.round(h * 0.17) + 'px "Noto Sans KR", sans-serif'; c.fillText(sub, w / 2, h * 0.76); } });
+    const roundTop = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.lineTo(-w / 2, 0); return s; };
+    const pastelHouse = (() => { const s = P.houseShape(0.34, 0.36); const g = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }); g.translate(0, 0, -0.11); return g; })();
+
+    { /* ① 별빛 봉안당 */
+      const g = new THREE.Group();
+      const deck = P.rbox(m('birch'), 4.6, 3.4, 0.14, 0.25, 0, 0.07, -0.6); deck.rotation.x = -Math.PI / 2; g.add(deck);
+      const cw = 0.5, wall = (cols, rows, special) => { // 집 모양 칸 벽 하나
+        const w = new THREE.Group(), W = cols * cw, Hh = rows * cw, d = 0.42, y0 = 0.14;
+        w.add(P.box(m('oak'), W + 0.08, Hh + 0.08, 0.04, 0, y0 + Hh / 2, -d / 2));
+        const frames = [];
+        const sp = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && special && special(c, r);
+        for (let r = 0; r <= rows; r++) for (let c = 0; c < cols; c++) { if (sp(c, r) && sp(c, r - 1)) continue; const b = new THREE.BoxGeometry(cw + 0.04, 0.04, d); b.translate(-W / 2 + cw * (c + 0.5), y0 + r * cw, 0); frames.push(b); }
+        for (let c = 0; c <= cols; c++) for (let r = 0; r < rows; r++) { if (sp(c, r) && sp(c - 1, r)) continue; const b = new THREE.BoxGeometry(0.04, cw, d); b.translate(-W / 2 + c * cw, y0 + cw * (r + 0.5), 0); frames.push(b); }
+        const fr = new THREE.Mesh(mergeGeometries(frames), m('birch')); fr.castShadow = true; fr.receiveShadow = true; w.add(fr);
+        const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(cw - 0.06, 0.03), new THREE.MeshBasicMaterial({ color: '#ffe3ae', toneMapped: false }), cols * rows);
+        const houses = new THREE.InstancedMesh(pastelHouse, new THREE.MeshStandardMaterial({ roughness: 0.6 }), cols * rows);
+        const urns = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 16, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), cols * rows);
+        const knots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.85 }), cols * rows);
+        const mm = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), one = new THREE.Vector3(1, 1, 1), r0 = rng(cols * 31 + rows), c0 = new THREE.Color(); let n = 0;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const x = -W / 2 + cw * (c + 0.5), y = y0 + cw * r;
+          if (special && special(c, r)) { [glow, houses, urns, knots].forEach((im) => im.setMatrixAt(n, mm.makeScale(0, 0, 0))); n++; continue; }
+          glow.setMatrixAt(n, mm.compose(new THREE.Vector3(x, y + cw - 0.04, d / 2 - 0.05), q, one));
+          const full = r0() < 0.72; // 빈 칸도 조금 남겨 둔다(실제 봉안당처럼)
+          houses.setMatrixAt(n, full ? mm.makeTranslation(x, y + 0.03, -0.06) : mm.makeScale(0, 0, 0)); houses.setColorAt(n, c0.set(pick(['#f3dcc0', '#f6e7d2', '#ecd2b4'], r0)));
+          urns.setMatrixAt(n, full ? mm.makeTranslation(x, y + 0.08, 0.1) : mm.makeScale(0, 0, 0)); urns.setColorAt(n, c0.set(pick(pastel, r0)));
+          knots.setMatrixAt(n, full ? mm.makeTranslation(x, y + 0.15, 0.1) : mm.makeScale(0, 0, 0)); knots.setColorAt(n, c0.set(pick(pastel, r0)));
+          n++;
+        }
+        [houses, urns, knots].forEach((im) => { im.castShadow = true; im.receiveShadow = true; w.add(im); }); w.add(glow);
+        return w;
+      };
+      /* 뒷벽 9×5, 가운데 2×2 자리는 우리 아이 큰 칸 */
+      const back = wall(9, 5, (c, r) => c >= 3 && c <= 5 && r >= 1 && r <= 3); back.position.set(0, 0.14, -2.05); g.add(back);
+      { const cx = 0, cy = 0.28 + 0.5 + 0.75, my = new THREE.Group(); my.position.set(cx, cy, -2.05); g.add(my); // 우리 아이 칸 (3칸×3칸 크기)
+        const S3 = 1.5;
+        for (const [w, h, x, y] of [[S3, 0.06, 0, S3 / 2], [S3, 0.06, 0, -S3 / 2], [0.06, S3, -S3 / 2, 0], [0.06, S3, S3 / 2, 0]]) my.add(P.box(m('birch'), w, h, 0.42, x, y, 0));
+        my.add(P.box(new THREE.MeshStandardMaterial({ color: '#f6e6d2', roughness: 0.9, emissive: '#ffe6c2', emissiveIntensity: 0.08 }), S3 - 0.08, S3 - 0.08, 0.02, 0, 0, -0.2));
+        const house = new THREE.Mesh(new THREE.ExtrudeGeometry(P.houseShape(0.95, 1.02), { depth: 0.3, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), m('birch')); house.position.set(0, -0.68, -0.18); house.castShadow = true; my.add(house);
+        const roof = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.moveTo(-0.52, 0.6); s.lineTo(0, 1.06); s.lineTo(0.52, 0.6); s.lineTo(0.46, 0.56); s.lineTo(0, 0.98); s.lineTo(-0.46, 0.56); return s; })(), { depth: 0.34, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: '#ffb7c5', roughness: 0.6 })); roof.position.set(0, -0.68, -0.2); my.add(roof);
+        const ph = P.shapePhoto(P.heartShape(0.46), ptex()); ph.position.set(0, -0.12, 0.185); my.add(ph); petPhotos.push(ph);
+        const hb = new THREE.Mesh(new THREE.ExtrudeGeometry(P.heartShape(0.52), { depth: 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 20 }), new THREE.MeshStandardMaterial({ color: '#ffd1dc', roughness: 0.5 })); hb.position.set(0, -0.12, 0.15); my.add(hb);
+        const urn = P.bojagi(0.11, '#fff1f4'); urn.position.set(-0.4, -0.68, 0.06); my.add(urn);
+        const pl = P.plush('#e8c9a2', 2.0); pl.position.set(0.42, -0.68, 0.06); pl.rotation.y = -0.4; my.add(pl);
+        const bl = P.ball(0.05, '#7cc7ff'); bl.position.set(0.25, -0.63, 0.13); my.add(bl);
+        const fl = new THREE.Group(); my.add(fl); P.bouquet(fl, -0.15, -0.6, 0.12, 0.12, 901, { n: 1.4, k: 1.2, sy: 0.4 });
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(S3 - 0.1, S3 - 0.1), m('glass')); glass.position.z = 0.21; my.add(glass);
+        const handle = P.box(m('brass'), 0.03, 0.18, 0.03, 0.62, 0, 0.23); my.add(handle);
+        const lamp = new THREE.PointLight('#ffdca8', 0.7, 1.8, 2); lamp.position.set(0, 0.5, 0.3); my.add(lamp);
+        // 이름표: 칸 아래 동판
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.2), new THREE.MeshStandardMaterial({ map: nameTex(720, 160, '#f1d8a6', '#5a4020', dates()), roughness: 0.4, metalness: 0.4, envMap: envTex }));
+        tag.position.set(0, -S3 / 2 - 0.14, 0.23); my.add(tag); g.userData.tag = tag;
+      }
+      /* 옆벽 4×5 둘 */
+      for (const sx of [-1, 1]) { const w = wall(4, 5); w.position.set(sx * 2.4, 0.14, -1.05); w.rotation.y = -sx * Math.PI / 2; g.add(w); }
+      /* 유리 지붕: 흰 둥근 보 + 반투명 유리 */
+      const beamM = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.5 });
+      for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.9, 16), beamM); post.position.set(sx * 2.4, 1.6, 0.55); post.castShadow = true; g.add(post); }
+      for (const z of [-2.25, -1.25, -0.3, 0.55]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 4.8, 4, 10), beamM); b.rotation.z = Math.PI / 2; b.position.set(0, 3.05, z); b.castShadow = true; g.add(b); }
+      for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 2.8, 4, 10), beamM); b.rotation.x = Math.PI / 2; b.position.set(x, 3.06, -0.85); g.add(b); }
+      const roofG = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 2.9), new THREE.MeshStandardMaterial({ color: '#dff1ff', transparent: true, opacity: 0.22, roughness: 0.05, envMap: envTex, depthWrite: false, side: THREE.DoubleSide })); roofG.rotation.x = -Math.PI / 2; roofG.position.set(0, 3.08, -0.85); roofG.userData.noSolid = true; g.add(roofG);
+      /* 간판: 앞 보 위 둥근 원목 판 + 별 */
+      { const sign = new THREE.Group(); sign.position.set(0, 3.42, 0.58); g.add(sign);
+        const sb = P.rbox(m('birch'), 1.9, 0.46, 0.08, 0.2, 0, 0, 0); sign.add(sb);
+        const label = (new URLSearchParams(location.search).get('pname') || '').slice(0, 14);
+        const st = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.38), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, map: txt(880, 190, (c, w, h) => { c.fillStyle = '#6b4a2a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(label ? 50 : 70, 700); c.fillText('★ 별빛 봉안당 ★', w / 2, label ? h * 0.36 : h / 2); if (label) { c.font = '600 40px "Noto Sans KR", sans-serif'; c.fillStyle = '#9a6e45'; c.fillText(label, w / 2, h * 0.76); } }) }));
+        st.position.z = 0.045; sign.add(st);
+      }
+      /* 앞: 둥근 대리석 탁자 + 하늘색 벨벳 의자, 올리브 화분 둘, 꽃 */
+      { const tb = new THREE.Group(); tb.position.set(-1.25, 0.14, 0.25); g.add(tb);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 36), m('quartz')); top.position.y = 0.62; top.castShadow = true; tb.add(top);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.12, 0.6, 16), m('brass')); leg.position.y = 0.3; tb.add(leg);
+        const bench = P.rbox(new THREE.MeshStandardMaterial({ color: '#a9cdf0', roughness: 0.95 }), 1.1, 0.42, 0.4, 0.12, 0.95, 0.42, 0.35); bench.rotation.x = -Math.PI / 2; bench.position.set(1.0, 0.36, 0.3); g.add(bench);
+        for (const sx of [-1, 1]) { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.5, 24), new THREE.MeshStandardMaterial({ color: '#f6efe6', roughness: 0.7 })); pot.position.set(sx * 2.05, 0.39, 0.85); pot.castShadow = true; g.add(pot);
+          for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.24 - i * 0.012, 16, 12), new THREE.MeshStandardMaterial({ color: pick(['#9fd3a5', '#8cc79a', '#b5e0b0'], rng(i + sx * 9)), roughness: 0.9 })); b.position.set(sx * 2.05 + Math.sin(i * 2.2) * 0.18, 1.0 + i * 0.09, 0.85 + Math.cos(i * 2.2) * 0.14); b.castShadow = true; g.add(b); } }
+        const fl = new THREE.Group(); g.add(fl); P.bouquet(fl, -1.25, 0.82, 0.25, 0.14, 911, { n: 1.4, k: 1.4 });
+      }
+      forms.petcol = g;
+    }
+
+    { /* ② 수목장: 동그란 나무 + 꽃잔디 + 하트 이름표 */
+      const g = new THREE.Group();
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(1.4, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a8d58a', roughness: 1 })); mound.scale.set(1, 0.12, 1); mound.position.set(0, 0, -0.4); mound.receiveShadow = true; g.add(mound);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.7, 14), new THREE.MeshStandardMaterial({ color: '#b88a62', roughness: 0.9 })); trunk.position.set(0, 0.95, -0.55); trunk.castShadow = true; g.add(trunk);
+      const leafM = new THREE.MeshStandardMaterial({ color: '#a8e69c', roughness: 0.85, emissive: '#3c7a3a', emissiveIntensity: 0.25 }), r = rng(5);
+      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.55 + r() * 0.25, 20, 14), leafM); b.position.set((r() - 0.5) * 1.3, 2.05 + r() * 0.6, -0.55 + (r() - 0.5) * 1.0); b.castShadow = true; g.add(b); }
+      const fruits = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffb3c7', roughness: 0.6 }), 26), mm = new THREE.Matrix4();
+      for (let i = 0; i < 26; i++) { const a = r() * 6.28, y = 1.9 + r() * 0.9, rr = 0.75 + r() * 0.15; mm.makeTranslation(Math.cos(a) * rr, y, -0.55 + Math.sin(a) * rr * 0.8); fruits.setMatrixAt(i, mm); } g.add(fruits);
+      // 꽃잔디(분홍·자주) 둘레
+      const ph = [], rr2 = rng(8); for (let i = 0; i < 160; i++) { const a = rr2() * 6.28, d = 0.75 + rr2() * 0.55; ph.push([Math.cos(a) * d, 0.12 + rr2() * 0.03, -0.4 + Math.sin(a) * d, 1.3 + rr2() * 0.6, pick(['#ff9ec4', '#ffb8d4', '#f6a0e0', '#ffffff'], rr2), 0.1 * (rr2() - 0.5), 0, rr2() * 6]); }
+      g.add(P.inst(P.ROSE, 'flower', ph));
+      const peb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 6), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.6 }), 44);
+      for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.28; mm.compose(new THREE.Vector3(Math.cos(a) * 1.45, 0.04, -0.4 + Math.sin(a) * 1.45), new THREE.Quaternion(), new THREE.Vector3(1.2, 0.6, 1)); peb.setMatrixAt(i, mm); } g.add(peb);
+      // 하트 이름표: 나무 기둥 위 하트 판에 사진과 이름
+      const sg = new THREE.Group(); sg.position.set(0.55, 0, 0.75); sg.rotation.y = -0.25; g.add(sg);
+      sg.add(P.box(m('oak'), 0.07, 0.75, 0.07, 0, 0.37, 0));
+      const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(P.heartShape(0.56), { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 20 }), new THREE.MeshStandardMaterial({ color: '#ffd1dc', roughness: 0.5 })); heart.position.set(0, 0.95, -0.01); heart.castShadow = true; sg.add(heart);
+      const hp = P.shapePhoto(P.heartShape(0.42), ptex()); hp.position.set(0, 0.97, 0.067); sg.add(hp); petPhotos.push(hp);
+      const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.13), new THREE.MeshStandardMaterial({ map: nameTex(500, 130, '#fff7ec', '#6b4a2a'), roughness: 0.7 })); nm.position.set(0, 0.62, 0.045); sg.add(nm);
+      const bw = P.bowl(0.08); bw.position.set(-0.55, 0.05, 0.75); g.add(bw);
+      const bl = P.ball(0.07, '#ffd46b'); bl.position.set(-0.25, 0.09, 0.95); g.add(bl);
+      forms.pettree = g;
+    }
+
+    { /* ③ 메모리얼 스톤: 사진을 새긴 검은 돌판 + 추모 구슬 접시 */
+      const g = new THREE.Group();
+      const base = P.rbox(granite, 1.3, 0.9, 0.16, 0.12, 0, 0.08, -0.25); base.rotation.x = -Math.PI / 2; g.add(base);
+      const slabSh = roundTop(0.82, 0.78);
+      const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(slabSh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 3, curveSegments: 24 }), new THREE.MeshStandardMaterial({ color: '#2a2a2e', roughness: 0.18, metalness: 0.2, envMap: envTex, envMapIntensity: 0.9 }));
+      slab.position.set(0, 0.16, -0.55); slab.rotation.x = -0.12; slab.castShadow = true; g.add(slab);
+      const face = new THREE.Group(); face.position.set(0, 0.16, -0.55); face.rotation.x = -0.12; g.add(face);
+      const photo = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), new THREE.MeshStandardMaterial({ map: ptex(), color: '#d9d4cc', emissiveMap: ptex(), emissive: new THREE.Color('#bdb7ad'), emissiveIntensity: 0.25, roughness: 0.4 }));
+      photo.position.set(0, 0.5, 0.119); face.add(photo); petPhotos.push(photo);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.012, 8, 48), m('brass')); ring.position.set(0, 0.5, 0.12); face.add(ring);
+      const words = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.26), new THREE.MeshBasicMaterial({ transparent: true, map: txt(720, 260, (c, w, h) => { c.fillStyle = '#efe6d6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(64, 700); c.fillText(P.petName(), w / 2, 52); c.font = '500 28px "Noto Sans KR", sans-serif'; c.fillText(dates(), w / 2, 112); c.font = '500 34px "Noto Serif KR", serif'; c.fillText(josa(P.petName(), '과', '와') + ' 함께여서 행복했어', w / 2, 170); c.fillText('고맙고 사랑해', w / 2, 220); }) }));
+      words.position.set(0, 0.17, 0.119); face.add(words); g.userData.words = words;
+      // 추모 구슬(메모리얼 스톤) 접시: 파스텔 구슬
+      const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.05, 32, 1, true), m('glass')); dish.position.set(0.42, 0.185, 0.02); g.add(dish);
+      const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.1, envMap: envTex, envMapIntensity: 1 }), 30), mm = new THREE.Matrix4(), rb = rng(12);
+      for (let i = 0; i < 30; i++) { const a = rb() * 6.28, d = Math.sqrt(rb()) * 0.15; mm.compose(new THREE.Vector3(0.42 + Math.cos(a) * d, 0.18 + rb() * 0.03, 0.02 + Math.sin(a) * d), new THREE.Quaternion(), new THREE.Vector3(1, 0.7, 1)); beads.setMatrixAt(i, mm); beads.setColorAt(i, new THREE.Color(pick(['#b9e3ff', '#ffd1e3', '#fff1b0', '#d8ccff', '#c6f2dc', '#ffffff'], rb))); }
+      g.add(beads);
+      // 꽃병과 꽃
+      const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.24, 20), m('ceramic')); vase.position.set(-0.45, 0.28, 0.0); vase.castShadow = true; g.add(vase);
+      const fl = new THREE.Group(); g.add(fl); P.bouquet(fl, -0.45, 0.45, 0.0, 0.12, 921, { n: 1.4, k: 1.3 });
+      // 둘레 동글동글 꽃밭
+      const ph = [], r3 = rng(30); for (let i = 0; i < 70; i++) { const a = r3() * 6.28, d = 0.85 + r3() * 0.3; ph.push([Math.cos(a) * d, 0.06, -0.25 + Math.sin(a) * d * 0.8, 1.3 + r3() * 0.5, pick(['#ffb3c7', '#ffe27a', '#cdb6ff', '#a9d4ff', '#ffffff'], r3), 0.2, 0, r3() * 6]); }
+      g.add(P.inst(P.ROSE, 'flower', ph));
+      forms.petstone = g;
+    }
+    PET.gravePhotos = petPhotos;
+    ['petcol', 'pettree', 'petstone'].forEach((k) => plot.add(forms[k]));
+  }
   function applyPortraitBits() {
     portraitBits.forEach((b) => { b.visible = S.gportrait !== false; b.traverse((o) => { if (o.userData.photo && ptex() && o.userData.photo.material.map !== ptex()) { o.userData.photo.material.map = ptex(); o.userData.photo.material.needsUpdate = true; } }); });
   }
@@ -4081,7 +4596,7 @@ function buildGrave() {
      가리지 않고 화면 안에 다 들어오는 자리를 고른다. 액자는 늘 카메라를 바라본다. */
   /* 처음 화면의 카메라 자리(frameGrave와 같은 계산). 사진 자리는 늘 이 시점에서 잰다. */
   function homeCam() {
-    const k = SIZE[S.size] || 1, f = k * (S.form === 'royal' ? 1.55 : S.form === 'family' ? 1.3 : S.form === 'tree' ? 1.3 : S.form === 'pet' ? 0.72 : 1);
+    const k = SIZE[S.size] || 1, f = k * (S.form === 'royal' ? 1.55 : S.form === 'family' ? 1.3 : S.form === 'tree' ? 1.3 : S.form === 'pet' ? 0.72 : S.form === 'petcol' ? 0.82 : S.form === 'pettree' ? 0.75 : S.form === 'petstone' ? 0.5 : 1);
     return { pos: baseCam.pos.clone().multiplyScalar(f), target: new THREE.Vector3(0, Math.min(1.2 * f, 2.4), S.form === 'royal' ? -1.0 * k : 0) };
   }
   /* 액자 자리 고르기
@@ -4658,7 +5173,7 @@ function buildGrave() {
     const k = SIZE[S.size] || 1;
     plot.scale.setScalar(k);
     if (S.place === 'island') { reseat(); sand.scale.set(plotExtent(), 1, plotExtent()); }
-    const f = k * (S.form === 'royal' ? 1.55 : S.form === 'family' ? 1.3 : S.form === 'tree' ? 1.3 : S.form === 'pet' ? 0.72 : 1);
+    const f = k * (S.form === 'royal' ? 1.55 : S.form === 'family' ? 1.3 : S.form === 'tree' ? 1.3 : S.form === 'pet' ? 0.72 : S.form === 'petcol' ? 0.82 : S.form === 'pettree' ? 0.75 : S.form === 'petstone' ? 0.5 : 1);
     seatFar();
     seatPath();
     api.cam.pos.copy(baseCam.pos).multiplyScalar(f);
@@ -5329,7 +5844,9 @@ const CATS = {
   altar: [['reco', '추천'], ['wreath', '근조화환'], ['adeco', '분향소 장식'], ['portrait', '영정사진'], ['name', '이름'], ['religion', '종교'], ['flower', '꽃'], ['backdrop', '테마'], ['light', '조명'], ['music', '음악']],
   grave: [['reco', '추천'], ['form', '형식'], ['place', '장소'], ['size', '크기'], ['deco', '석물'], ['bouquet', '꽃다발'], ['photos', '사진'], ['tree', '나무'], ['stone', '비석'], ['name', '이름'], ['time', '시간'], ['music', '음악']]
 };
-let currentCat = { altar: 'reco', grave: 'reco' };
+/* 12/23 반려동물은 반려동물 전용 메뉴만(근조화환·분향소 장식·종교·국화·석물·비석·나무·크기 없음) */
+const PET_CATS = { altar: [['portrait', '아이 사진'], ['name', '이름'], ['light', '조명'], ['music', '음악']], grave: [['form', '장지 형식'], ['place', '장소'], ['bouquet', '꽃다발'], ['photos', '사진'], ['name', '이름'], ['time', '시간'], ['music', '음악']] };
+let currentCat = S.pet ? { altar: 'portrait', grave: 'form' } : { altar: 'reco', grave: 'reco' };
 
 function chips(key, label, list, disabled) {
   return '<div class="group"><span>' + label + '</span><div class="opts" role="group" aria-label="' + label + '">' +
@@ -5564,7 +6081,7 @@ function renderPanel() {
   if (c === 'reco') {
     h = recoPanel();
   } else if (c === 'portrait') {
-    h = '<div class="group"><span>영정 사진</span><div class="opts">' +
+    h = '<div class="group"><span>' + (S.pet ? '아이 사진' : '영정 사진') + '</span><div class="opts">' +
       '<label class="opt upload" for="f-photo">사진 올리기</label><input type="file" id="f-photo" accept="image/*" class="sr">' +
       '<button class="opt" data-act="photo-reset">예시 사진으로</button></div>' +
       '<p class="note">올린 사진은 이 추모관에만 쓰이고 휴대폰 안에 보관돼요. 장지의 비석 사진에도 같은 사진이 쓰여요.</p></div>' +
@@ -5574,7 +6091,7 @@ function renderPanel() {
         '<label class="slide"><b>좌우</b><input type="range" id="p-x" min="-1.5" max="1.5" step="0.01" value="' + (S.px || 0) + '"></label>' +
         '<label class="slide"><b>상하</b><input type="range" id="p-y" min="-1.5" max="1.5" step="0.01" value="' + (S.py || 0) + '"></label>' +
         '<div class="opts"><button class="opt" data-act="photo-fit">처음대로</button></div></div>' : '') +
-      buyBar() + chips('frame', '액자', [['black', '검은 액자 · 근조 리본'], ['gold', '금색 액자'], ['wood', '원목 액자'], ['vip', '금빛 VIP 액자']]);
+      (S.pet ? '' : buyBar() + chips('frame', '액자', [['black', '검은 액자 · 근조 리본'], ['gold', '금색 액자'], ['wood', '원목 액자'], ['vip', '금빛 VIP 액자']]));
   } else if (c === 'name') {
     h = nameFields();
   } else if (c === 'religion') {
@@ -5589,7 +6106,7 @@ function renderPanel() {
   } else if (c === 'light') {
     h = buyBar() + chips('light', '조명', [['candle', '촛불만'], ['soft', '은은하게'], ['bright', '밝게']]);
   } else if (c === 'music') {
-    const list = [['none', '끄기'], ['chimes', '풍경 소리'], ['temple', '산사의 종'], ['moktak', '목탁 소리']];
+    const list = S.pet ? [['none', '끄기'], ['chimes', '풍경 소리']] : [['none', '끄기'], ['chimes', '풍경 소리'], ['temple', '산사의 종'], ['moktak', '목탁 소리']];
     const bgmList = BGM.map((b) => ['bgm:' + b[0], b[1]]);
     if (customAudio) list.push(['custom', '내 음악 · ' + customName]);
     const hymnList = HYMNS.map((x) => ['hymn:' + x[0], x[2] + '장 ' + x[1]]);
@@ -5602,9 +6119,10 @@ function renderPanel() {
       '<p class="note">고인께서 좋아하시던 노래를 가족이 직접 올려 배경음악으로 틀 수 있어요. 시안에서는 이 화면에서만 재생되고 저장되지 않습니다.</p></div>' +
       '<p class="note">노래와 배경음악은 상업적 이용이 허락된 곡입니다. 풍경·종·목탁 소리는 앱이 직접 만들어 들려 드립니다.</p>';
   } else if (c === 'form') {
-    h = buyBar() + saleNote() + chips('form', '장지 형식', (S.pet ? [['pet', '반려동물 비석']] : []).concat(GRAVE.form));
+    h = S.pet ? chips('form', '반려동물 장지', [['petcol', '별빛 봉안당'], ['pettree', '수목장'], ['petstone', '메모리얼 스톤']]) + '<p class="note">별빛 봉안당은 원목 집 모양 칸 가운데 우리 아이 자리가, 수목장은 동그란 나무와 하트 이름표가, 메모리얼 스톤은 사진을 새긴 돌판과 추모 구슬이 놓여요. 모두 무료예요.</p>'
+      : buyBar() + saleNote() + chips('form', '장지 형식', GRAVE.form);
   } else if (c === 'place') {
-    h = buyBar() + saleNote() + chips('place', '장지 장소', (S.pet ? [['rainbow', '무지개 언덕']] : []).concat(GRAVE.place));
+    h = S.pet ? buyBar() + chips('place', '장지 장소', [['rainbow', '무지개 언덕']].concat(GRAVE.place.filter((o) => PET_PLACES.includes(o[0])))) : buyBar() + saleNote() + chips('place', '장지 장소', GRAVE.place);
   } else if (c === 'size') {
     h = buyBar() + saleNote() + chips('size', '봉분·묘역 크기', GRAVE.size) + '<p class="note">왕릉처럼 크게 할수록 화면이 뒤로 물러나 전체가 보여요.</p>';
   } else if (c === 'photos') {
@@ -5654,7 +6172,7 @@ function renderPanel() {
   const fp = document.getElementById('f-phrase'); if (fp) fp.addEventListener('input', () => { S.phraseText = fp.value.slice(0, 30); clearTimeout(nameTimer); nameTimer = setTimeout(() => scenes.altar.paintTexts(), 180); });
 }
 function renderCats() {
-  const list = CATS[S.scene];
+  const list = (S.pet ? PET_CATS : CATS)[S.scene];
   $('#cats').innerHTML = list.map((c) => '<button class="cat" role="tab" data-cat="' + c[0] + '" aria-selected="' + (currentCat[S.scene] === c[0]) + '">' + c[1] + '</button>').join('');
   renderPanel();
 }
@@ -5671,7 +6189,7 @@ function setEditing(on) {
   editing = on;
   $('#sheet').classList.toggle('editing', on);
   $('#ed-head').hidden = !on;
-  if (on) { const c = (CATS[S.scene] || []).find((x) => x[0] === currentCat[S.scene]); $('#ed-title').textContent = c ? c[1] : '꾸미기'; $('#panel').scrollTop = 0; }
+  if (on) { const c = ((S.pet ? PET_CATS : CATS)[S.scene] || []).find((x) => x[0] === currentCat[S.scene]); $('#ed-title').textContent = c ? c[1] : '꾸미기'; $('#panel').scrollTop = 0; }
   frameShift();
 }
 function unpaidNow() { // 사지 않은 미리보기가 있나
@@ -5860,12 +6378,14 @@ $('#panel').addEventListener('click', (e) => {
 });
 
 function updateActions() {
-  $('#act-incense').textContent = S.religion === 'ki' ? '기도하기' : '분향하기';
+  $('#act-incense').textContent = S.pet ? '간식 주기' : S.religion === 'ki' ? '기도하기' : '분향하기';
+  if (S.pet) { $('#act-flower').textContent = '꽃 올리기'; $('#act-bow').textContent = '인사하기'; $('#act-gbow').textContent = '인사하기'; }
 }
 /* 누구나 보는 화면(공개 추모관·홈페이지)에서는 실제 수가 10이 넘을 때만 숫자를 보여 준다 */
 const SHOW_COUNT_MIN = 10;
 const OPEN_VIEW = !!(S.public || new URLSearchParams(location.search).get('web'));
 function updateCount() {
+  if (S.pet) { $('#count').textContent = S.scene === 'altar' ? (OPEN_VIEW && (S.incense + S.flowers) < SHOW_COUNT_MIN ? '간식과 꽃을 올려 마음을 전해 주세요' : '간식 ' + S.incense.toLocaleString('ko-KR') + ' · 꽃 ' + S.flowers.toLocaleString('ko-KR')) : '놓인 꽃다발 ' + S.bouquets + '개 · 최대 6개'; return; }
   if (S.scene === 'altar' && OPEN_VIEW && (S.incense + S.flowers) < SHOW_COUNT_MIN) { $('#count').textContent = S.religion === 'ki' ? '기도하고 국화를 올려 마음을 전해 주세요' : '분향하고 국화를 올려 마음을 전해 주세요'; return; }
   $('#count').textContent = S.scene === 'altar'
     ? (S.religion === 'ki' ? '기도 ' : '분향 ') + S.incense.toLocaleString('ko-KR') + ' · 헌화 ' + S.flowers.toLocaleString('ko-KR') + (S.rites ? ' · ' + { yu: '제사', mu: '제사', bul: '공양', ki: '예배', cat: '기도' }[riteKey()] + ' ' + S.rites + '회' : '')
@@ -6010,6 +6530,7 @@ const LIVE = (() => {
 })();
 $('#act-incense').addEventListener('click', () => {
   // 기록은 누르는 즉시, 향이 피어오르는 모습은 내가 제단 앞에 가서 올리는 순간
+  if (S.pet) { S.incense++; tributeTap('incense'); LIVE.act('incense'); updateCount(); scenes.altar.avatarDo('flower', () => { scenes.altar.petTreat(); toast(josa(S.name, '이', '가') + ' 좋아하던 간식을 올렸어요.'); }); return; }
   S.incense++; tributeTap('incense'); LIVE.act('incense');
   updateCount();
   scenes.altar.avatarDo('incense', () => { if (scenes.altar.burn()) toast('향을 올렸습니다. 삼가 고인의 명복을 빕니다.'); });
@@ -6021,7 +6542,7 @@ $('#act-flower').addEventListener('click', () => {
   });
 });
 $('#act-bow').addEventListener('click', () => {
-  scenes.altar.avatarDo('bow', () => toast('고개 숙여 묵념합니다.'));
+  scenes.altar.avatarDo('bow', () => toast(S.pet ? S.name + ', 함께해 줘서 고마워. 마음을 전했어요.' : '고개 숙여 묵념합니다.'));
 });
 $('#act-candle').addEventListener('click', (e) => {
   S.candles = !S.candles;
@@ -7167,9 +7688,12 @@ renderer.setAnimationLoop(() => {
     if (camera.position.y < gy) { camera.position.y = gy; camera.updateMatrixWorld(); }
   }
   scenes.active.update(t, dt);
+  if (window.__camFix) window.__camFix();
   FX.frame(t);
   FX.render();
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
+if (QS.get('shot') === '1') window.__setPhoto = (img) => { scenes.altar.setPhotoFromImage(img); try { scenes.grave.refreshPhotos(); } catch (e) {} };
+if (QS.get('shot') === '1') window.__setCam = (x, y, z, tx, ty, tz) => { controls.autoRotate = false; controls.minDistance = 0.1; controls.maxDistance = 100; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity; camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); window.__camFix = () => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); }; };
 window.__3dStarted = true; // 끝까지 실행됐다는 표시(안전장치가 본다)
 </script>
