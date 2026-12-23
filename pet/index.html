@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
+<meta name="robots" content="noai, noimageai">
 <meta charset="utf-8">
 <link rel="canonical" href="https://gonggamchumowon.co.kr/pet/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -29,11 +30,11 @@
   </div></section>
   <section class="section"><div class="wrap">
     <h2>이렇게 꾸며 드려요</h2>
-    <p class="lead">앱에서 실제로 꾸민 화면이에요. 무지개 분향소와 무지개 언덕에 아이의 사진을 모셔요.</p>
+    <p class="lead">앱에서 실제로 꾸민 화면이에요. 사람 추모관과 다른 반려동물 전용 공간이에요. 추모방에서 간식과 꽃을 올리고, 장지는 별빛 봉안당·수목장·메모리얼 스톤 중에서 골라요.</p>
     <div class="shots">
-      <figure><div class="img"><img src="/img/show/pet-hall-s.jpg?v=2" srcset="/img/show/pet-hall-s.jpg?v=2 600w, /img/show/pet-hall.jpg?v=2 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="무지개 분향소. 무지개 아래 노란 국화 제단과 아이 사진" loading="lazy" width="1200" height="900"></div><figcaption><b>무지개 분향소</b><span>무지개 아래 노란 국화 제단과 아이 사진</span></figcaption></figure>
-      <figure><div class="img"><img src="/img/show/pet-grave-s.jpg?v=2" srcset="/img/show/pet-grave-s.jpg?v=2 600w, /img/show/pet-grave.jpg?v=2 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="무지개 언덕. 아이 비석과 사진 액자, 밥그릇과 공" loading="lazy" width="1200" height="900"></div><figcaption><b>무지개 언덕</b><span>아이 비석과 사진 액자, 밥그릇과 공</span></figcaption></figure>
-      <figure><div class="img"><img src="/img/show/pet-grave2-s.jpg?v=2" srcset="/img/show/pet-grave2-s.jpg?v=2 600w, /img/show/pet-grave2.jpg?v=2 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="무지개 언덕 · 해 질 녘. 사진 액자와 비석" loading="lazy" width="1200" height="900"></div><figcaption><b>무지개 언덕 · 해 질 녘</b><span>사진 액자와 비석</span></figcaption></figure>
+      <figure><div class="img"><img src="/img/show/pet-hall-s.jpg?v=3" srcset="/img/show/pet-hall-s.jpg?v=3 600w, /img/show/pet-hall.jpg?v=3 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="반려동물 추모방. 꽃으로 꾸민 원목 꽃관과 아이 사진 액자, 유리 촛대, 하트 사진 유골함" loading="lazy" width="1200" height="900"></div><figcaption><b>추모방</b><span>꽃관과 사진 액자, 촛불, 간식과 장난감</span></figcaption></figure>
+      <figure><div class="img"><img src="/img/show/pet-grave-s.jpg?v=3" srcset="/img/show/pet-grave-s.jpg?v=3 600w, /img/show/pet-grave.jpg?v=3 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="별빛 봉안당. 원목 집 모양 칸 가운데 우리 아이 자리" loading="lazy" width="1200" height="900"></div><figcaption><b>별빛 봉안당</b><span>집 모양 칸 가운데 우리 아이 자리</span></figcaption></figure>
+      <figure><div class="img"><img src="/img/show/pet-grave2-s.jpg?v=3" srcset="/img/show/pet-grave2-s.jpg?v=3 600w, /img/show/pet-grave2.jpg?v=3 1200w" sizes="(max-width: 560px) 84vw, (max-width: 860px) 50vw, 370px" alt="수목장. 동그란 나무 아래 꽃잔디와 하트 이름표" loading="lazy" width="1200" height="900"></div><figcaption><b>수목장</b><span>동그란 나무 아래 하트 이름표</span></figcaption></figure>
     </div>
   </div></section>
   <section class="section"><div class="wrap">
@@ -74,7 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=33"></script>
+<script src="/js/site.js?v=34"></script>
 <script>
 const memCard = (m) => {
   const yrs = [m.born, m.died].map((d) => (d ? d.slice(0, 4) : '')).filter(Boolean).join('–');
