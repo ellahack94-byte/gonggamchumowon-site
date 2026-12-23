@@ -1113,10 +1113,10 @@ const PET = (() => {
   L.shapePhoto = (shape, tex) => {
     const g = new THREE.ShapeGeometry(shape, 24); g.computeBoundingBox(); const bb = g.boundingBox, uv = g.attributes.uv, p = g.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
-    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.35, roughness: 0.5 }));
+    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   };
   /* 새긴 글씨판(캔버스): 이름·날짜·한 줄 */
-  L.textTex = (w, h, draw) => makeTex(w, h, draw);
+  L.textTex = (w, h, draw) => { const t = makeTex(w, h, draw); t.anisotropy = ANISO; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   L.petName = () => S.name || '우리 아이';
   return L;
 })();
@@ -4408,7 +4408,7 @@ function buildGrave() {
     const dates = () => [S.born, S.died].filter(Boolean).join(' ~ ');
     const petPhotoMat = () => new THREE.MeshStandardMaterial({ map: ptex(), emissiveMap: ptex(), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.35, roughness: 0.5 });
     const petPhotos = []; // 사진이 바뀌면 다시 씌운다
-    const nameTex = (w, h, bg, fg, sub) => txt(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif(Math.round(h * 0.38), 700); c.fillText(P.petName(), w / 2, h * (sub ? 0.38 : 0.5)); if (sub) { c.font = '500 ' + Math.round(h * 0.17) + 'px "Noto Sans KR", sans-serif'; c.fillText(sub, w / 2, h * 0.76); } });
+    const nameTex = (w, h, bg, fg, sub) => txt(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 ' + Math.round(h * (sub ? 0.4 : 0.5)) + 'px "Noto Sans KR", "Apple SD Gothic Neo", sans-serif'; c.fillText(P.petName(), w / 2, h * (sub ? 0.38 : 0.5)); if (sub) { c.font = '600 ' + Math.round(h * 0.2) + 'px "Noto Sans KR", sans-serif'; c.fillText(sub, w / 2, h * 0.78); } });
     const roundTop = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.lineTo(-w / 2, 0); return s; };
     const pastelHouse = (() => { const s = P.houseShape(0.34, 0.36); const g = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }); g.translate(0, 0, -0.11); return g; })();
 
@@ -4446,7 +4446,7 @@ function buildGrave() {
       { const cx = 0, cy = 0.28 + 0.5 + 0.75, my = new THREE.Group(); my.position.set(cx, cy, -2.05); g.add(my); // 우리 아이 칸 (3칸×3칸 크기)
         const S3 = 1.5;
         for (const [w, h, x, y] of [[S3, 0.06, 0, S3 / 2], [S3, 0.06, 0, -S3 / 2], [0.06, S3, -S3 / 2, 0], [0.06, S3, S3 / 2, 0]]) my.add(P.box(m('birch'), w, h, 0.42, x, y, 0));
-        my.add(P.box(new THREE.MeshStandardMaterial({ color: '#f6e6d2', roughness: 0.9, emissive: '#ffe6c2', emissiveIntensity: 0.08 }), S3 - 0.08, S3 - 0.08, 0.02, 0, 0, -0.2));
+        my.add(P.box(new THREE.MeshStandardMaterial({ color: '#fbeedd', roughness: 0.95 }), S3 - 0.08, S3 - 0.08, 0.02, 0, 0, -0.2));
         const house = new THREE.Mesh(new THREE.ExtrudeGeometry(P.houseShape(0.95, 1.02), { depth: 0.3, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), m('birch')); house.position.set(0, -0.68, -0.18); house.castShadow = true; my.add(house);
         const roof = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.moveTo(-0.52, 0.6); s.lineTo(0, 1.06); s.lineTo(0.52, 0.6); s.lineTo(0.46, 0.56); s.lineTo(0, 0.98); s.lineTo(-0.46, 0.56); return s; })(), { depth: 0.34, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: '#ffb7c5', roughness: 0.6 })); roof.position.set(0, -0.68, -0.2); my.add(roof);
         const ph = P.shapePhoto(P.heartShape(0.46), ptex()); ph.position.set(0, -0.12, 0.185); my.add(ph); petPhotos.push(ph);
@@ -4455,12 +4455,12 @@ function buildGrave() {
         const pl = P.plush('#e8c9a2', 2.0); pl.position.set(0.42, -0.68, 0.06); pl.rotation.y = -0.4; my.add(pl);
         const bl = P.ball(0.05, '#7cc7ff'); bl.position.set(0.25, -0.63, 0.13); my.add(bl);
         const fl = new THREE.Group(); my.add(fl); P.bouquet(fl, -0.15, -0.6, 0.12, 0.12, 901, { n: 1.4, k: 1.2, sy: 0.4 });
-        const glass = new THREE.Mesh(new THREE.PlaneGeometry(S3 - 0.1, S3 - 0.1), m('glass')); glass.position.z = 0.21; my.add(glass);
+        // 12/23 대표님: 유리판·조명 때문에 사진이 뿌옇게 보여 유리는 테두리 반짝임만 남기고 판은 뺐다
+        { const fill = new THREE.PointLight('#fff1dc', 0.45, 2.6, 2); fill.position.set(0, 0.3, 0.9); my.add(fill); const strip = P.box(m('glowWarm'), S3 - 0.14, 0.015, 0.015, 0, S3 / 2 - 0.06, 0.16); my.add(strip); }
         const handle = P.box(m('brass'), 0.03, 0.18, 0.03, 0.62, 0, 0.23); my.add(handle);
-        const lamp = new THREE.PointLight('#ffdca8', 0.7, 1.8, 2); lamp.position.set(0, 0.5, 0.3); my.add(lamp);
         // 이름표: 칸 아래 동판
-        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.2), new THREE.MeshStandardMaterial({ map: nameTex(720, 160, '#f1d8a6', '#5a4020', dates()), roughness: 0.4, metalness: 0.4, envMap: envTex }));
-        tag.position.set(0, -S3 / 2 - 0.14, 0.23); my.add(tag); g.userData.tag = tag;
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: nameTex(1024, 256, '#fff3df', '#3e2a16', dates()), toneMapped: false }));
+        tag.add(P.box(m('birch'), 1.06, 0.31, 0.02, 0, 0, -0.012)); tag.position.set(0, -S3 / 2 - 0.17, 0.23); my.add(tag); g.userData.tag = tag;
       }
       /* 옆벽 4×5 둘 */
       for (const sx of [-1, 1]) { const w = wall(4, 5); w.position.set(sx * 2.4, 0.14, -1.05); w.rotation.y = -sx * Math.PI / 2; g.add(w); }
@@ -4507,7 +4507,7 @@ function buildGrave() {
       sg.add(P.box(m('oak'), 0.07, 0.75, 0.07, 0, 0.37, 0));
       const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(P.heartShape(0.56), { depth: 0.05, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 20 }), new THREE.MeshStandardMaterial({ color: '#ffd1dc', roughness: 0.5 })); heart.position.set(0, 0.95, -0.01); heart.castShadow = true; sg.add(heart);
       const hp = P.shapePhoto(P.heartShape(0.42), ptex()); hp.position.set(0, 0.97, 0.067); sg.add(hp); petPhotos.push(hp);
-      const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.13), new THREE.MeshStandardMaterial({ map: nameTex(500, 130, '#fff7ec', '#6b4a2a'), roughness: 0.7 })); nm.position.set(0, 0.62, 0.045); sg.add(nm);
+      const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.13), new THREE.MeshBasicMaterial({ map: nameTex(800, 208, '#fff7ec', '#3e2a16'), toneMapped: false })); nm.position.set(0, 0.62, 0.045); sg.add(nm);
       const bw = P.bowl(0.08); bw.position.set(-0.55, 0.05, 0.75); g.add(bw);
       const bl = P.ball(0.07, '#ffd46b'); bl.position.set(-0.25, 0.09, 0.95); g.add(bl);
       forms.pettree = g;
