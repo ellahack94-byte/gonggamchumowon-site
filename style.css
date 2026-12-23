@@ -748,3 +748,59 @@ body { background: var(--ink); color: var(--mum); }
 /* 12/16 휴대폰 틀도 밝게(흰 테두리), 반려동물 버튼은 연보라 */
 .phone, .ph-phone { background: #fff !important; box-shadow: 0 0 0 1px rgba(120,96,60,.14), 0 30px 64px rgba(80,60,30,.24) !important; }
 .btn.sky { background: linear-gradient(135deg, #D8CBF7, #9C85E0) !important; color: #1E1734 !important; border-color: transparent !important; }
+
+/* ========== 12/23 대표님: 무지개 정원·반려동물 쪽은 귀여운 그림체로 ==========
+   파스텔 하늘과 무지개, 뭉게구름, 동글동글한 카드와 버튼, 둥근 글씨(주아). 사람 추모 화면은 그대로 둔다. */
+:root { --cute: "Jua", "IBM Plex Sans KR", sans-serif; --c-pink: #ffc6d6; --c-butter: #ffe9a6; --c-mint: #c8efd9; --c-sky: #c7e3ff; --c-lav: #e0d3ff; --c-peach: #ffd7bd; --c-ink: #4a3b52; --c-sub: #7b6c84; }
+.band.dawn { background: linear-gradient(180deg, #cfe8ff 0%, #e9f3ff 38%, #fff4f6 78%, #fff9ef 100%); color: var(--c-ink); }
+.band.dawn::before { opacity: .75; background:
+  radial-gradient(circle at 50% 118%, transparent 46%, #ffb3c1 46.5%, #ffb3c1 48.2%, #ffd59a 48.3%, #ffd59a 50%, #fff0a0 50.1%, #fff0a0 51.8%, #bfe9c3 51.9%, #bfe9c3 53.6%, #b7dcff 53.7%, #b7dcff 55.4%, #d4c3ff 55.5%, #d4c3ff 57.2%, transparent 57.6%); }
+.band.dawn::after { content: ""; position: absolute; pointer-events: none; top: 28px; right: -30px; width: 260px; height: 90px; opacity: .9;
+  background: radial-gradient(circle at 30% 65%, #fff 0 34px, transparent 35px), radial-gradient(circle at 52% 45%, #fff 0 46px, transparent 47px), radial-gradient(circle at 74% 66%, #fff 0 32px, transparent 33px), radial-gradient(ellipse at 52% 80%, #fff 0 90px, transparent 91px); filter: drop-shadow(0 6px 10px rgba(120, 150, 200, .15)); }
+.band.dawn h2, .band.dawn .head h2 { font-family: var(--cute); font-weight: 400; color: var(--c-ink); letter-spacing: 0; }
+.band.dawn h2::after { content: " 🌈"; }
+.dawn .head::before { background: linear-gradient(90deg, #ffb3c1, #ffd59a, #bfe9c3, #b7dcff, #d4c3ff); height: 4px; border-radius: 4px; }
+.dawn .head p, .band.dawn .lead { color: var(--c-sub); }
+.dawn .card { color: var(--c-ink); background: rgba(255, 255, 255, .78); border-radius: 26px; padding: 12px 12px 16px; box-shadow: 0 10px 24px rgba(120, 130, 190, .14); transition: transform .2s; }
+.dawn .card:hover { transform: translateY(-3px); }
+.dawn .card b { font-family: var(--cute); font-weight: 400; font-size: 20px; color: var(--c-ink); }
+.dawn .card:hover b { color: #e0708f; }
+.dawn .card span { color: var(--c-sub); font-size: 13px; }
+.dawn .card.pet .pic { border-radius: 50%; aspect-ratio: 1 / 1; background: var(--c-pink); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-pink); margin: 6px 6px 4px; }
+.dawn .card.pet:nth-child(5n+2) .pic { background: var(--c-butter); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-butter); }
+.dawn .card.pet:nth-child(5n+3) .pic { background: var(--c-mint); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-mint); }
+.dawn .card.pet:nth-child(5n+4) .pic { background: var(--c-sky); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-sky); }
+.dawn .card.pet:nth-child(5n+5) .pic { background: var(--c-lav); box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-lav); }
+.dawn .card.pet .pic img { filter: none; }
+.dawn .card.pet .pic .sil { color: #fff; font-family: var(--cute); font-size: 46px; text-shadow: 0 2px 0 rgba(0, 0, 0, .06); }
+.dawn .card.pet .pic::after { content: "🐾"; display: block !important; position: absolute; right: 6%; bottom: 4%; font-size: 20px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.15)); }
+.dawn .card.pet.add { background: rgba(255, 255, 255, .5); box-shadow: none; border: 2px dashed #f2a9bd; }
+.dawn .card.pet.add .pic { background: #fff; box-shadow: none; border: 0; }
+.dawn .card.pet.add .pic::after { content: none; }
+.dawn .card.pet.add .sil { color: #f08aa8; }
+.band.dawn .btn, .pagehead.pet .btn, .petpage .btn { border-radius: 999px; font-family: var(--cute); font-weight: 400; font-size: 17px; }
+.btn.sky, .pagehead.pet .btn.gold { background: linear-gradient(135deg, #ffb3c7, #ff8fb0) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 8px 18px rgba(255, 120, 160, .3); }
+.btn.sky:hover, .pagehead.pet .btn.gold:hover { filter: brightness(1.04); }
+.btn.skyline, .pagehead.pet .btn.line { background: #fff !important; border: 2px solid #ffd0dc !important; color: var(--c-ink) !important; }
+/* 반려동물 추모관 페이지 전체 */
+.petpage { --mum: var(--c-ink); --mum-sub: var(--c-sub); background: #fffaf4; color: var(--c-ink); color-scheme: light; }
+.petpage main { background: #fffaf4; }
+.pagehead.pet { color: var(--c-ink); background: radial-gradient(circle at 88% 0%, #ffe3ec 0 18%, transparent 40%), radial-gradient(circle at 0% 100%, #e3f1ff 0 20%, transparent 45%), linear-gradient(180deg, #fff1f5, #fffaf4) !important; }
+.pagehead.pet h1, .petpage h2, .petpage h3 { font-family: var(--cute); font-weight: 400; color: var(--c-ink); }
+.pagehead.pet h1::after { content: " 🐶🐱"; font-size: .7em; }
+.pagehead.pet p, .petpage .lead { color: var(--c-sub); }
+.petpage .section { background: transparent; }
+.petpage .tile { background: #fff; border-radius: 24px; border: 0; box-shadow: 0 8px 20px rgba(200, 150, 170, .12); color: var(--c-ink); }
+.petpage .tile b { font-family: var(--cute); font-weight: 400; font-size: 21px; color: var(--c-ink); }
+.petpage .tile span { color: var(--c-sub); }
+.petpage .tiles .tile:nth-child(1) { background: #fff0f4; } .petpage .tiles .tile:nth-child(2) { background: #effaf3; } .petpage .tiles .tile:nth-child(3) { background: #fff8e4; }
+.petpage .shots figcaption b { font-family: var(--cute); font-weight: 400; color: var(--c-ink); }
+.petpage .shots .img { border-radius: 22px; overflow: hidden; }
+.petpage .flow li { color: var(--c-ink); border-color: #f3e3e8; }
+.petpage .flow li b { font-family: var(--cute); font-weight: 400; font-size: 20px; color: var(--c-ink); }
+.petpage .flow li span { color: var(--c-sub); }
+.petpage .flow li::before { color: #fff; background: #ffb3c7; border-radius: 50%; width: 36px; height: 36px; display: inline-grid; place-items: center; font-family: var(--cute); font-size: 18px; }
+.petpage .flow li:nth-child(2)::before { background: #ffd59a; } .petpage .flow li:nth-child(3)::before { background: #9fdcb5; } .petpage .flow li:nth-child(4)::before { background: #9ccfff; } .petpage .flow li:nth-child(5)::before { background: #c9b6ff; }
+.petpage .flow a { color: #e0708f; }
+.petpage .petloss { background: linear-gradient(180deg, #eaf4ff, #fff4f7); border-radius: 26px; }
+.petpage .petloss h2 { font-family: var(--cute); }
