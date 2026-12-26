@@ -7417,6 +7417,18 @@ window.__info = () => { const i = renderer.info; const out = { calls: i.render.c
 if (QS.get('selftest') === '1') window.__selftest = async () => {
   const errs = [], A = scenes.altar, Gr = scenes.grave;
   const tryIt = (label, fn) => { try { fn(); renderer.render(scenes.active.scene, camera); } catch (e) { errs.push(label + ' → ' + (e && e.message)); } };
+  if (S.pet) { // 12/26 반려동물: 추모방 꾸미기 25가지·장지 3형식·장소·메뉴를 모두 돌려 본다
+    setScene('altar');
+    for (const o of PDECO) tryIt('pdeco ' + o[0], () => { S.pdeco = [o[0]]; A.applyPdeco(); });
+    tryIt('pdeco all', () => { S.pdeco = PDECO.map((o) => o[0]); A.applyPdeco(); }); tryIt('pdeco none', () => { S.pdeco = []; A.applyPdeco(); });
+    for (let i = 0; i < 12; i++) tryIt('pet treat ' + i, () => A.offer());
+    for (const c of PET_CATS.altar.map((x) => x[0])) tryIt('panel pet altar ' + c, () => { currentCat.altar = c; renderPanel(); });
+    setScene('grave');
+    for (const f of PET_FORMS) for (const pl of PET_PLACES) tryIt('pet grave ' + f + '@' + pl, () => { S.form = f; S.place = pl; Gr.applyPlace(); Gr.applyForm(); Gr.frameGrave(); });
+    for (const c of PET_CATS.grave.map((x) => x[0])) tryIt('panel pet grave ' + c, () => { currentCat.grave = c; renderPanel(); });
+    for (const tm of ['morning', 'day', 'dusk', 'night']) tryIt('pet time ' + tm, () => { S.time = tm; Gr.applyTime(); });
+    setScene('altar'); return errs;
+  }
   setScene('altar');
   for (const th of ['hall', 'columbarium', 'temple', 'chapel', 'hanok', 'garden', 'vip', 'pet'])
     for (const rl of ['mu', 'yu', 'ki', 'bul']) tryIt('altar ' + th + '/' + rl, () => { S.theme = th; S.religion = rl; A.applyTheme(); A.applyReligion(); });
