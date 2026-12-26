@@ -408,7 +408,7 @@ function skin(p, kind = 'man') {
   if (!LOOK_KINDS.includes(kind)) kind = 'man'; if (p.kind === kind) return; p.kind = kind;
   loadPeople(kind).then((g) => { if (p.kind !== kind) return; if (p.model) p.root.remove(p.model);
     const obj = SkeletonUtils.clone(g.scene); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((LOOK_H[kind] || 1.7) / Math.max(0.1, bx.max.y - bx.min.y)); } p.root.add(wrap); p.model = wrap;
+    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((LOOK_H[kind] || 1.7) / Math.max(0.1, bx.max.y - bx.min.y)); } p.root.add(wrap); p.model = wrap; /* 12/26 모습을 바꾸면 다리 뼈를 새 모형에서 다시 찾고, 앉을 때 내려갈 높이를 모형 엉덩이 높이로 정한다(옛 뼈를 잡아 몸만 내려가 바닥에 박히던 것) */ p.legB = null; { p.root.updateMatrixWorld(true); let th = null; obj.traverse((o) => { if (o.isBone && o.name === 'L_Thigh') th = o; }); p.sitDrop = th ? Math.min(0.5, Math.max(0, th.getWorldPosition(new THREE.Vector3()).y - p.root.position.y - 0.46)) : 0; p.lieDrop = th ? Math.min(0.8, Math.max(0, th.getWorldPosition(new THREE.Vector3()).y - p.root.position.y - 0.08)) : 0; }
     const mixer = new THREE.AnimationMixer(obj), A = {}; g.animations.forEach((c) => { c.tracks = c.tracks.filter((t) => !t.name.endsWith('.position')); A[c.name] = mixer.clipAction(c); A[c.name].play(); });
     if (A.walk) { A.walk.setEffectiveWeight(0); A.walk.timeScale = 1.45; } if (A.idle) A.idle.time = Math.random() * 10;
     p.mixer = mixer; p.acts = A; p.ww = 0; p.bones = {}; obj.traverse((o) => { if (o.isBone && ['Spine01', 'Spine02', 'Head'].includes(o.name)) p.bones[o.name] = o; });
@@ -984,8 +984,8 @@ const _axS = new THREE.Vector3();
 function townFrame(dt, t) {
   if (me.lie && me.target) me.lie = false;
   if (me.model) { me.lieK = (me.lieK || 0) + ((me.lie ? 1 : 0) - (me.lieK || 0)) * Math.min(1, dt * 1.6);
-    if (me.lieK > 0.01 && !me.sit) { const k = me.lieK, k1 = Math.min(1, k / 0.45), k2 = Math.max(0, (k - 0.45) / 0.55), hy = 0.9, a = -Math.PI / 2 * k2; // 먼저 잔디에 앉고 → 천천히 등을 대고 눕는다(무릎은 세운 채)
-      me.model.rotation.x = a; me.model.position.y = -0.8 * k1 + hy - hy * Math.cos(a); me.model.position.z = -hy * Math.sin(a) * 0.9;
+    if (me.lieK > 0.01 && !me.sit) { const k = me.lieK, k1 = Math.min(1, k / 0.45), k2 = Math.max(0, (k - 0.45) / 0.55), hy = (me.lieDrop ?? 0.8) + 0.1, a = -Math.PI / 2 * k2; // 먼저 잔디에 앉고 → 천천히 등을 대고 눕는다(무릎은 세운 채)
+      me.model.rotation.x = a; me.model.position.y = -(me.lieDrop ?? 0.8) * k1 + hy - hy * Math.cos(a); me.model.position.z = -hy * Math.sin(a) * 0.9;
       if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
       me.root.updateMatrixWorld(true); _axS.set(1, 0, 0).applyQuaternion(me.root.quaternion);
       for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, -1.45 * k1 + 0.7 * k2); }
@@ -997,7 +997,7 @@ function townFrame(dt, t) {
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
   if (me.sit && me.target) standUp();
-  if (me.sit && me.model) { me.model.position.y = -0.42 + (me.sitAt && me.sitAt.h ? me.sitAt.h - 0.45 : 0); me.root.updateMatrixWorld(true); _axS.set(1, 0, 0).applyQuaternion(me.root.quaternion);
+  if (me.sit && me.model) { me.model.position.y = -(me.sitDrop ?? 0.42) + (me.sitAt && me.sitAt.h ? me.sitAt.h - 0.45 : 0); me.root.updateMatrixWorld(true); _axS.set(1, 0, 0).applyQuaternion(me.root.quaternion);
     if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
     for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, -1.45); }
     for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, 1.45); } }
@@ -1093,7 +1093,7 @@ renderer.setAnimationLoop(() => {
   controls.update(); if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__mg = { mPush, renderer, get composer() { return composer; }, mResolve, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort, musicZone, get mZone() { return mZone; }, get mKey() { return mKey; } };
+if (QS.get('shot')) window.__mg = { skin, mPush, renderer, get composer() { return composer; }, mResolve, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, SPACES, enterSpace, leaveSpace, get IN_SPACE() { return IN_SPACE; }, walkToM, HALLS, MCOLL, me, camera, controls, SEATS, FILLED, get DATA() { return DATA; }, TOWN, SEATS_T, THREE, get mtrees() { return mtrees; }, get lotus() { return lotus; }, LIVE, patOther, toggleComfort, musicZone, get mZone() { return mZone; }, get mKey() { return mKey; } };
 window.__ready = true;
 </script>
 <script type="module" src="tidy.js?v=2"></script>

@@ -1133,7 +1133,7 @@ function skin(p, kind) {
     if (p.model) p.root.remove(p.model);
     const obj = SkeletonUtils.clone(g.scene);
     obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 1; } } });
-    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((LOOK_H[kind] || 1.7) / Math.max(0.1, bx.max.y - bx.min.y)); } p.root.add(wrap); p.model = wrap;
+    const wrap = new THREE.Group(); wrap.rotation.y = -Math.PI / 2; wrap.add(obj); { const bx = new THREE.Box3().setFromObject(obj, true); wrap.scale.setScalar((LOOK_H[kind] || 1.7) / Math.max(0.1, bx.max.y - bx.min.y)); } p.root.add(wrap); p.model = wrap; /* 12/26 모습을 바꾸면 다리 뼈를 새 모형에서 다시 찾고, 앉을 때 내려갈 높이를 모형 엉덩이 높이로 정한다(옛 뼈를 잡아 몸만 내려가 바닥에 박히던 것) */ p.legB = null; { p.root.updateMatrixWorld(true); let th = null; obj.traverse((o) => { if (o.isBone && o.name === 'L_Thigh') th = o; }); p.sitDrop = th ? Math.min(0.5, Math.max(0, th.getWorldPosition(new THREE.Vector3()).y - p.root.position.y - 0.46)) : 0; p.lieDrop = th ? Math.min(0.8, Math.max(0, th.getWorldPosition(new THREE.Vector3()).y - p.root.position.y - 0.08)) : 0; }
     const mixer = new THREE.AnimationMixer(obj), A = {};
     // 12/14 대표님 '움직이면 사람이 떨린다': 걷기 동작에 엉덩이가 앞으로 나갔다 돌아오는 이동이 섞여 있어 매 걸음 튀었다 → 위치 움직임은 빼고 관절 회전만 쓴다
     g.animations.forEach((c) => { c.tracks = c.tracks.filter((t) => !t.name.endsWith('.position')); A[c.name] = mixer.clipAction(c); A[c.name].play(); });
