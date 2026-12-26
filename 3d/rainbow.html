@@ -321,13 +321,20 @@ const CLOUDS = [];
   const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
   for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: 0.92 })); const a = Math.random() * 6.28, r = 90 + Math.random() * 70; sp.position.set(Math.cos(a) * r, 34 + Math.random() * 24, Math.sin(a) * r); sp.scale.set(46 + Math.random() * 30, 23 + Math.random() * 12, 1); scene.add(sp); CLOUDS.push({ sp, a, r, v: 0.004 + Math.random() * 0.004 }); } }
 const FLOWER_C = ['#ff8fab', '#ffd166', '#ffffff', '#c3a6ff', '#8fd3ff', '#ffb070'];
-{ const geo = new THREE.IcosahedronGeometry(0.11, 0), stem = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4); stem.translate(0, 0.14, 0); geo.translate(0, 0.3, 0);
-  const N = 1300, fm = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), N), sm = new THREE.InstancedMesh(stem, M('#5aa04a'), N);
+/* 12/26 대표님 '쓸데없는 삼각형 도형 말고 기존 것을 예쁘게': 각진 보석 같던 꽃을 다섯 잎 꽃으로 */
+function flowerGeo(r) { const sh = new THREE.Shape(); for (let k = 0; k < 5; k++) { const a0 = k / 5 * Math.PI * 2 + Math.PI / 2, a1 = a0 + Math.PI * 2 / 5;
+    const p0 = [Math.cos(a0) * r * 0.32, Math.sin(a0) * r * 0.32], tip = [Math.cos((a0 + a1) / 2) * r, Math.sin((a0 + a1) / 2) * r], p1 = [Math.cos(a1) * r * 0.32, Math.sin(a1) * r * 0.32];
+    if (!k) sh.moveTo(p0[0], p0[1]); sh.bezierCurveTo(Math.cos(a0 + 0.15) * r * 1.05, Math.sin(a0 + 0.15) * r * 1.05, tip[0] + Math.cos(a0) * r * 0.35, tip[1] + Math.sin(a0) * r * 0.35, tip[0], tip[1]);
+    sh.bezierCurveTo(tip[0] + Math.cos(a1) * r * 0.35, tip[1] + Math.sin(a1) * r * 0.35, Math.cos(a1 - 0.15) * r * 1.05, Math.sin(a1 - 0.15) * r * 1.05, p1[0], p1[1]); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: r * 0.08, bevelEnabled: true, bevelSize: r * 0.06, bevelThickness: r * 0.05, bevelSegments: 2, curveSegments: 6 }); g.rotateX(-Math.PI / 2); return g; }
+{ const geo = flowerGeo(0.13), stem = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4); stem.translate(0, 0.14, 0); geo.rotateZ(0.25); geo.translate(0, 0.3, 0);
+  const eye = new THREE.SphereGeometry(0.035, 8, 6); eye.scale(1, 0.6, 1); eye.translate(0, 0.325, 0);
+  const N = 1300, fm = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), N), sm = new THREE.InstancedMesh(stem, M('#5aa04a'), N), em = new THREE.InstancedMesh(eye, M('#ffcf3a', { roughness: 0.5 }), N);
   const m4 = new THREE.Matrix4(), c3 = new THREE.Color(); let n = 0;
   while (n < N) { const a = Math.random() * 6.283, r = 8.6 + Math.random() * 54, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 2.9 || Math.abs(z) < 2.9 || z < -55) continue; // 길과 바닷가 모래는 비운다
-    const s = 0.7 + Math.random() * 0.6; m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); fm.setMatrixAt(n, m4); sm.setMatrixAt(n, m4); fm.setColorAt(n, c3.set(FLOWER_C[(n * 7 + Math.floor(r)) % 6])); n++; }
-  fm.receiveShadow = sm.receiveShadow = true; scene.add(fm); /* 12/16 줄기는 안 보여서 뺌(렉) */ }
+    const s = 0.7 + Math.random() * 0.6; m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28), new THREE.Vector3(s, s, s)); fm.setMatrixAt(n, m4); sm.setMatrixAt(n, m4); em.setMatrixAt(n, m4); fm.setColorAt(n, c3.set(FLOWER_C[(n * 7 + Math.floor(r)) % 6])); n++; }
+  fm.receiveShadow = sm.receiveShadow = true; scene.add(fm, em); /* 12/16 줄기는 안 보여서 뺌(렉) */ }
 // 길 양옆 하얀 나무 울타리
 { const post = new THREE.BoxGeometry(0.09, 0.62, 0.09); post.translate(0, 0.31, 0); const rail = new THREE.BoxGeometry(0.05, 0.06, 1.1);
   const list = []; [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dx, dz]) => { for (let d = 9; d <= 47.4; d += 1.1) for (const sd of [-1, 1]) { const x = dx ? dx * d : sd * 2.5, z = dz ? dz * d : sd * 2.5; list.push([x, z, dx !== 0]); } });
@@ -356,16 +363,32 @@ const SEATS = [];
       const x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 3.7 || Math.abs(z) < 3.7) continue; // 길(울타리 ±2.5m 바깥)
       SEATS.push({ no: SEATS.length + 1, x, z, rot: Math.atan2(-x, -z), ring }); } ring++; } }
 // 집: 몸체 + 지붕(무지개 빛) + 창(빈 자리는 어둡고, 아이가 있으면 따뜻하게 켜짐)
-const houseGeo = new THREE.BoxGeometry(1.25, 1.0, 1.1); houseGeo.translate(0, 0.5, 0);
-const roofGeo = new THREE.ConeGeometry(1.05, 0.75, 4); roofGeo.rotateY(Math.PI / 4); roofGeo.translate(0, 1.37, 0);
-const winGeo = new THREE.PlaneGeometry(0.55, 0.5); winGeo.translate(0, 0.55, 0.556);
-const bodyIM = new THREE.InstancedMesh(houseGeo, M('#fbead2', { roughness: 0.75 }), CAP);
-const roofIM = new THREE.InstancedMesh(roofGeo, M('#ffffff', { roughness: 0.6 }), CAP);
+/* 12/26 대표님 '강아지 집들 예쁘고 디테일하게': 상자+사각뿔 지붕 → 박공(뾰족) 지붕 원목 강아지 집. 판자 결 벽, 처마가 나온 기와 지붕, 둥근 문, 동그란 창, 돌 받침(모두 한 번에 그린다) */
+const houseGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.6, 0); sh.lineTo(0.6, 0); sh.lineTo(0.6, 0.78); sh.lineTo(0, 1.26); sh.lineTo(-0.6, 0.78); sh.lineTo(-0.6, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.96, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 }); g.translate(0, 0.1, -0.48); return g; })();
+const roofGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.82, 0.74); sh.lineTo(0, 1.42); sh.lineTo(0.82, 0.74); sh.lineTo(0.76, 0.66); sh.lineTo(0, 1.31); sh.lineTo(-0.76, 0.66); sh.lineTo(-0.82, 0.74);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 1.22, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }); g.translate(0, 0.1, -0.61); return g; })();
+const winGeo = new THREE.CircleGeometry(0.11, 20); winGeo.translate(0, 1.0, 0.508);
+const doorGeo = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.22, 0); sh.lineTo(0.22, 0); sh.lineTo(0.22, 0.36); sh.absarc(0, 0.36, 0.22, 0, Math.PI, false); sh.lineTo(-0.22, 0); const g = new THREE.ShapeGeometry(sh, 16); g.translate(0, 0.1, 0.507); return g; })();
+const trimGeo = (() => { const g = new THREE.TorusGeometry(0.235, 0.03, 6, 24, Math.PI); g.translate(0, 0.46, 0.51); return g; })();
+const baseGeo = (() => { const sh = new THREE.Shape(); const w = 0.78, d = 0.74, r = 0.12; sh.moveTo(-w + r, -d); sh.lineTo(w - r, -d); sh.quadraticCurveTo(w, -d, w, -d + r); sh.lineTo(w, d - r); sh.quadraticCurveTo(w, d, w - r, d); sh.lineTo(-w + r, d); sh.quadraticCurveTo(-w, d, -w, d - r); sh.lineTo(-w, -d + r); sh.quadraticCurveTo(-w, -d, -w + r, -d);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.12); return g; })();
+const plankTex = canvasTexB(256, 256, (x, w, h) => { x.fillStyle = '#fff4e2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? 'rgba(214,180,140,.18)' : 'rgba(255,255,255,.18)'; x.fillRect(i * 32, 0, 32, h); x.fillStyle = 'rgba(160,120,80,.35)'; x.fillRect(i * 32, 0, 2, h); }
+  for (let k = 0; k < 160; k++) { x.fillStyle = `rgba(170,130,90,${Math.random() * 0.12})`; x.fillRect(Math.random() * w, Math.random() * h, 1, 6 + Math.random() * 14); } }, 1);
+plankTex.repeat.set(1.6, 1.6);
+const shingleTex = canvasTexB(256, 256, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) { const ox = c * 32 - (r % 2) * 16, oy = r * 32; x.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.04})`; x.beginPath(); x.moveTo(ox, oy); x.lineTo(ox + 32, oy); x.lineTo(ox + 32, oy + 22); x.quadraticCurveTo(ox + 16, oy + 34, ox, oy + 22); x.closePath(); x.fill(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5; x.stroke(); } }, 1);
+shingleTex.repeat.set(2, 2);
+const bodyIM = new THREE.InstancedMesh(houseGeo, M('#ffffff', { map: plankTex, roughness: 0.8 }), CAP);
+const roofIM = new THREE.InstancedMesh(roofGeo, M('#ffffff', { map: shingleTex, roughness: 0.55 }), CAP);
 const winMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
 const winIM = new THREE.InstancedMesh(winGeo, winMat, CAP);
-[bodyIM, roofIM].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); }); scene.add(winIM);
+const doorIM = new THREE.InstancedMesh(doorGeo, M('#5a3b2a', { roughness: 0.9 }), CAP);
+const trimIM = new THREE.InstancedMesh(trimGeo, M('#ffffff', { roughness: 0.5 }), CAP);
+const baseIM = new THREE.InstancedMesh(baseGeo, M('#e9e1d3', { roughness: 0.85 }), CAP);
+[bodyIM, roofIM, baseIM, trimIM].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); }); scene.add(winIM, doorIM);
 const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-SEATS.forEach((s, i) => { q.setFromAxisAngle(up, s.rot); mtx.compose(new THREE.Vector3(s.x, 0, s.z), q, one); bodyIM.setMatrixAt(i, mtx); roofIM.setMatrixAt(i, mtx); winIM.setMatrixAt(i, mtx);
+const HOUSE_IMS = [bodyIM, roofIM, winIM, doorIM, trimIM, baseIM];
+SEATS.forEach((s, i) => { q.setFromAxisAngle(up, s.rot); mtx.compose(new THREE.Vector3(s.x, 0, s.z), q, one); HOUSE_IMS.forEach((m) => m.setMatrixAt(i, mtx));
   roofIM.setColorAt(i, col.set(RAIN[s.ring % 6])); winIM.setColorAt(i, col.set('#a9d6f2')); });
 const FILLED = new Map(); // 자리 번호 → 아이
 let DATA = { items: [], cap: CAP, hall: 1, left: CAP, stats: {} };
@@ -533,8 +556,8 @@ function applyData() {
   SEATS.forEach((s, i) => { const it = FILLED.get(s.no); winIM.setColorAt(i, col.set(it ? '#ffd88f' : '#a9d6f2'));
     // 12/14 아이가 있는 자리는 고급 동화 집(Tripo 모형)으로 바꾸고, 간단한 집은 숨긴다
     q.setFromAxisAngle(up, s.rot); mtx.compose(new THREE.Vector3(s.x, it ? -50 : 0, s.z), q, it ? new THREE.Vector3(0.001, 0.001, 0.001) : one);
-    bodyIM.setMatrixAt(i, mtx); roofIM.setMatrixAt(i, mtx); winIM.setMatrixAt(i, mtx); });
-  winIM.instanceColor.needsUpdate = true; bodyIM.instanceMatrix.needsUpdate = roofIM.instanceMatrix.needsUpdate = winIM.instanceMatrix.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
+    HOUSE_IMS.forEach((m) => m.setMatrixAt(i, mtx)); });
+  winIM.instanceColor.needsUpdate = true; HOUSE_IMS.forEach((m) => { m.instanceMatrix.needsUpdate = true; }); renderer.shadowMap.needsUpdate = true;
   for (const [no, it] of FILLED) {
     const s = SEATS[no - 1]; const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.rot; scene.add(g); frames.push(g);
     const lab = nameSprite(it.name, [yearOf(it.born), yearOf(it.died)].filter(Boolean).join(' – ')); lab.position.set(0, 2.95, 0); g.add(lab);
@@ -1577,9 +1600,12 @@ const ARB2 = { flies: [] };
   // 아이 나무 자리: 큰 길 양옆 9줄 × 10곳(입구 가까운 곳·길 가까운 곳부터 채운다)
   const spots = []; for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) for (const sd of [-1, 1]) spots.push(new THREE.Vector3(O.x + sd * (6.5 + c * 5.8), 0, O.z - 28 + r * 7)); /* 12/18 넓게: 옆 5→5.8m, 줄 6→7m */
   spots.sort((a, b) => (Math.abs(a.x - O.x) * 0.6 + (a.z - O.z)) - (Math.abs(b.x - O.x) * 0.6 + (b.z - O.z))); ARBOR_SPOTS.push(...spots);
-  { const m4 = new THREE.Matrix4(), mound = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 0.72, 0.1, 18), M('#9b7653'), spots.length); spots.forEach((p, i) => { m4.makeTranslation(p.x, 0.05, p.z); mound.setMatrixAt(i, m4); }); mound.receiveShadow = true; scene.add(mound);
-    const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.8 }), spots.length * 8), cols = ['#f7c6d0', '#fff3b0', '#c9e4ff', '#ffffff'].map((c) => new THREE.Color(c)); let n = 0;
-    spots.forEach((p) => { for (let f = 0; f < 8; f++) { const a = f / 8 * Math.PI * 2; m4.makeTranslation(p.x + Math.cos(a) * 0.95, 0.1, p.z + Math.sin(a) * 0.95); fl.setMatrixAt(n, m4); fl.setColorAt(n, cols[f % 4]); n++; } }); scene.add(fl);
+  { /* 12/26 다듬기: 흙 둔덕 → 둥근 돌 테두리 화단(흙·이끼), 둥근 점 꽃 → 다섯 잎 꽃 */
+    const m4 = new THREE.Matrix4(), mound = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.66, 0.7, 0.12, 28), M('#7a5a3e', { roughness: 1 }), spots.length); spots.forEach((p, i) => { m4.makeTranslation(p.x, 0.06, p.z); mound.setMatrixAt(i, m4); }); mound.receiveShadow = true; scene.add(mound);
+    const rimG = new THREE.TorusGeometry(0.72, 0.09, 8, 32); rimG.rotateX(Math.PI / 2); rimG.scale(1, 0.8, 1); const rim = new THREE.InstancedMesh(rimG, M('#d9d2c4', { roughness: 0.75 }), spots.length); spots.forEach((p, i) => { m4.makeTranslation(p.x, 0.1, p.z); rim.setMatrixAt(i, m4); }); rim.castShadow = rim.receiveShadow = true; scene.add(rim);
+    const fG = flowerGeo(0.1); fG.translate(0, 0.17, 0); const eG = new THREE.SphereGeometry(0.026, 8, 6); eG.scale(1, 0.6, 1); eG.translate(0, 0.19, 0);
+    const fl = new THREE.InstancedMesh(fG, new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), spots.length * 8), fe = new THREE.InstancedMesh(eG, M('#ffcf3a'), spots.length * 8), cols = ['#f7c6d0', '#fff3b0', '#c9e4ff', '#ffffff'].map((c) => new THREE.Color(c)); let n = 0;
+    spots.forEach((p) => { for (let f = 0; f < 8; f++) { const a = f / 8 * Math.PI * 2; m4.compose(new THREE.Vector3(p.x + Math.cos(a) * 0.98, 0, p.z + Math.sin(a) * 0.98), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a * 1.7), new THREE.Vector3(1, 1, 1)); fl.setMatrixAt(n, m4); fe.setMatrixAt(n, m4); fl.setColorAt(n, cols[f % 4]); n++; } }); scene.add(fl, fe);
     // 줄 사이 오솔길(가로)
     for (let r = 0; r < 9; r++) { const z = O.z - 28 + r * 7 + 3.5; for (const sd of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(26.5, 1.6), pathM); st.rotation.x = -Math.PI / 2; st.position.set(O.x + sd * 16.1, 0.025, z); st.receiveShadow = true; scene.add(st); } } }
   // 큰 길 가로등(따뜻한 빛)과 벤치
@@ -1712,10 +1738,14 @@ const BEACH_SEATS = []; const BEACH_FILLED = new Map();
 { let no = 0; for (let r = 0; r < 8; r++) for (let c = 0; c < 30; c++) { const side = c < 15 ? -1 : 1, k = c % 15; no++; BEACH_SEATS.push({ no, x: BO.x + side * (7.4 + k * 4.3), z: BO.z - 18 + r * 6 }); } /* 12/18 대표님 '촘촘해': 옆 3.6→4.3m, 줄 5→6m */
   // 빈 자리: 낮은 흰 돌판 + 조개 하나(누가 와도 반겨 주는 자리)
   const N = BEACH_SEATS.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(up, Math.PI), one = new THREE.Vector3(1, 1, 1);
-  const plinthG = new THREE.BoxGeometry(1.6, 0.18, 0.95); plinthG.translate(0, 0.09, 0.05);
-  const slabG = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 24, 1, false, 0, Math.PI); slabG.rotateZ(Math.PI / 2); slabG.rotateY(Math.PI / 2); slabG.translate(0, 0.18, 0.15);
-  const shellG = new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); shellG.scale(1, 0.5, 1.2); shellG.translate(0.42, 0.19, -0.18);
-  const pIM = new THREE.InstancedMesh(plinthG, M('#e6dccb', { roughness: 0.7 }), N), sIM = new THREE.InstancedMesh(slabG, M('#fbf8f2', { roughness: 0.45 }), N), shIM = new THREE.InstancedMesh(shellG, M('#f6c9d4', { roughness: 0.4 }), N);
+  /* 12/26 다듬기: 각진 상자 받침과 반달 돌 → 모서리 둥근 받침, 아치 모양 작은 비석(테두리 홈), 조개 대신 불가사리 */
+  const rr = (w, d, r) => { const sh = new THREE.Shape(); sh.moveTo(-w + r, -d); sh.lineTo(w - r, -d); sh.quadraticCurveTo(w, -d, w, -d + r); sh.lineTo(w, d - r); sh.quadraticCurveTo(w, d, w - r, d); sh.lineTo(-w + r, d); sh.quadraticCurveTo(-w, d, -w, d - r); sh.lineTo(-w, -d + r); sh.quadraticCurveTo(-w, -d, -w + r, -d); return sh; };
+  const plinthG = new THREE.ExtrudeGeometry(rr(0.78, 0.46, 0.14), { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }); plinthG.rotateX(-Math.PI / 2); plinthG.translate(0, 0.02, 0.05);
+  const slabG = (() => { const sh = new THREE.Shape(); sh.moveTo(-0.36, 0); sh.lineTo(0.36, 0); sh.lineTo(0.36, 0.34); sh.absarc(0, 0.34, 0.36, 0, Math.PI, false); sh.lineTo(-0.36, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 24 }); g.translate(0, 0.19, 0.12); return g; })();
+  const shellG = (() => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.045 : 0.12; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }); g.rotateX(-Math.PI / 2); g.rotateY(0.4); g.translate(0.5, 0.21, -0.22); return g; })();
+  const pIM = new THREE.InstancedMesh(plinthG, M('#e6dccb', { roughness: 0.7 }), N), sIM = new THREE.InstancedMesh(slabG, M('#fbf8f2', { roughness: 0.45 }), N), shIM = new THREE.InstancedMesh(shellG, M('#f7b39a', { roughness: 0.55 }), N);
   BEACH_SEATS.forEach((b, i) => { m4.compose(new THREE.Vector3(b.x, 0.0, b.z), q, one); pIM.setMatrixAt(i, m4); sIM.setMatrixAt(i, m4); shIM.setMatrixAt(i, m4); });
   for (const im of [pIM, sIM, shIM]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); } SEA2.empty = [pIM, sIM, shIM];
   // 줄 사이 꽃길(흰 자갈 띠 + 줄 번호 말뚝)
