@@ -6174,7 +6174,8 @@ function buyBar() {
   if (!items.length) return '';
   const total = items.reduce((a, b) => a + b.price, 0);
   return '<div class="buy"><div class="buy-t"><b>' + (isMember() ? '' : '무료 이용 중 · ') + '고급 꾸미기 미리보기</b><span>' + items[0].label + (items.length > 1 ? ' 외 ' + (items.length - 1) + '개' : '') + ' · 합계 ' + total.toLocaleString('ko-KR') + 'P</span></div>' +
-    '<button class="buy-btn" data-act="buy">구매하기</button></div>';
+    '<button class="buy-btn" data-act="buy">구매하기</button></div>' +
+    (isMember() ? '' : '<p class="note" style="margin:6px 2px 0;color:#b0456b;font-weight:600">🎁 회원가입(로그인)하면 VIP 3개월 무료 · 선착순 500명은 6개월 — 고급 꾸미기를 전부 무료로 써요</p>');
 }
 function startBuy() {
   const items = cartItems();
@@ -6332,7 +6333,7 @@ function renderPanel() {
       '<p class="note">' + (imgs.length ? '사진을 누르면 걸고, 한 번 더 누르면 내려요.' : '먼저 사진을 올려 주세요.') + '</p></div>';
   } else if (c === 'pdeco') {
     const mem = isMember(), grp = [...new Set(PDECO.map((o) => o[2]))];
-    h = buyBar() + (mem ? '' : '<div class="group pd-mem"><b>멤버십이면 반려 꾸미기 ' + PDECO.length + '가지를 모두 써요</b><p class="note">무지개 아치·천사 날개·꽃 벽부터 간식·장난감 진열까지, 하나씩 사면 모두 ' + PDECO.reduce((a, o) => a + priceOf('pdeco', o[0]), 0).toLocaleString('ko-KR') + 'P예요. 멤버십은 월 9,900원으로 전부 쓰고, 다른 고급 꾸미기도 함께 열려요.</p>' +
+    h = buyBar() + (mem ? '' : '<div class="group pd-mem"><b>멤버십이면 반려 꾸미기 ' + PDECO.length + '가지를 모두 써요</b><p class="note">무지개 아치·천사 날개·꽃 벽부터 간식·장난감 진열까지, 하나씩 사면 모두 ' + PDECO.reduce((a, o) => a + priceOf('pdeco', o[0]), 0).toLocaleString('ko-KR') + 'P예요. 지금은 회원가입(로그인)만 하면 VIP 3개월 무료(선착순 500명은 6개월)로 전부 쓸 수 있어요.</p>' +
       '<div class="opts"><button class="opt on" data-act="pdeco-all">모두 꾸며 보기</button><button class="opt" data-act="plans">멤버십 살펴보기</button></div></div>') +
       grp.map((gname) => '<div class="group"><span>' + gname + ' · 여러 개 고를 수 있어요</span><div class="opts" role="group" aria-label="' + gname + '">' +
         PDECO.filter((o) => o[2] === gname).map((o) => '<button class="opt" data-pdeco="' + o[0] + '" aria-pressed="' + (S.pdeco || []).includes(o[0]) + '">' + o[1] + (priceOf('pdeco', o[0]) ? priceTag('pdeco', o[0]) : '<small class="pr own">무료</small>') + '</button>').join('') + '</div></div>').join('') +
