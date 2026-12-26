@@ -19,7 +19,9 @@
   const links = MENU.map(([h, t]) => `<a href="${h}"${on(h)}>${t}</a>`).join('');
   const top = document.getElementById('site-top');
   if (top) {
-    top.outerHTML = `<div class="util"><div class="wrap">
+    /* 12/26 대표님: 선착순 500명 6개월 VIP 무료(가입하고 로그인하면 바로) */
+    top.outerHTML = `<a class="promo500" href="/login/?next=%2Fcreate%2F" style="display:block;text-align:center;padding:9px 16px;background:linear-gradient(90deg,#fff0f4,#fff7e6,#eef6ff);color:#3a2a1c;font-size:14.5px;font-weight:600;text-decoration:none;border-bottom:1px solid #f1e2cf;line-height:1.5">🎁 선착순 500명 · 가입만 하면 <b style="color:#c2456b">VIP 6개월 무료</b> — 모든 꾸미기·반려 꾸미기·저장 공간 2배까지 전부 <span style="text-decoration:underline;white-space:nowrap">지금 받기</span></a>
+    <div class="util"><div class="wrap">
       <span class="util-say">조문과 부고장은 언제나 무료입니다</span>
       <button class="bigtext" type="button" aria-pressed="${big}">글씨 크게</button>
       <a href="/support/?k=partner#write">제휴 문의</a>
