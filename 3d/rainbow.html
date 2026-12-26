@@ -124,8 +124,10 @@ setTimeout(function () {
 <script src="/js/nametag.js?v=1" defer></script>
 <script src="/js/meet.js?v=1" defer></script>
 <script src="/js/nudge.js?v=1" defer></script>
+<style>#ldcover{position:fixed;inset:0;z-index:999;background:#151a2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#efe6d6;font-size:15px;transition:opacity .5s}#ldcover.out{opacity:0;pointer-events:none}#ldcover i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(239,230,214,.25);border-top-color:#efe6d6;animation:ldspin 1s linear infinite}@keyframes ldspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#ldcover i{animation:none}}</style>
 </head>
 <body>
+<div id="ldcover" role="status"><i aria-hidden="true"></i><span>무지개 동산을 준비하고 있어요</span></div>
 <div class="top">
   <div class="lead"><a class="back" id="back" href="/3d/plaza.html?at=pets" aria-label="추모 광장으로 나가기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>광장</a>
     <div class="brand"><b>무지개 동산</b><span id="seat">1관 · 남은 자리 불러오는 중</span></div></div>
@@ -220,6 +222,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { bakeStatic, warmWatch, staticShadow, setLite } from './bake.js?v=4';
+
+// 12/26 대표님 '처음에 예전 유치한 그래픽·모델이 떴다가 최신으로 바뀐다': 모형을 다 불러올 때까지 덮개로 가린다(늦어도 12초면 연다)
+{ const LM = THREE.DefaultLoadingManager, t0 = performance.now(); let busy = 0, quiet = 0;
+  const pS = LM.onStart, pL = LM.onLoad, pE = LM.onError;
+  LM.onStart = (...a) => { busy++; quiet = 0; if (pS) pS(...a); };
+  LM.onLoad = (...a) => { busy = 0; quiet = performance.now(); if (pL) pL(...a); };
+  LM.onError = (...a) => { if (pE) pE(...a); };
+  const done = () => { const c = document.getElementById('ldcover'); if (c && !c.classList.contains('out')) { c.classList.add('out'); setTimeout(() => c.remove(), 700); } };
+  const iv = setInterval(() => { const now = performance.now(); if (now - t0 > 12000 || (now - t0 > 1500 && busy === 0 && quiet && now - quiet > 900) || (now - t0 > 4000 && !quiet && busy === 0)) { clearInterval(iv); done(); } }, 200); }
+
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
