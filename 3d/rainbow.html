@@ -2425,7 +2425,7 @@ async function callFn(fn, data) { const ch = window.ChumowonPlaza || window.Chum
 /* 12/18 대표님 요일 미션(mission.js). 로그인 안 한 분도 오늘 미션은 보이고, 하면 로그인 안내가 뜬다 */
 let MIS = null; function misDone(t) { try { if (MIS) MIS.done(t); } catch (e) {} }
 const misInfo = async () => { if (APP) return window.__appCall ? callFn('missionInfo', {}) : null; await loadFb(); return GG.call('missionInfo', {}); };
-import('./mission.js?v=1').then((m) => { MIS = m.petMission({ callFn, toast, quietInfo: misInfo }); }).catch(() => {});
+import('./mission.js?v=2').then((m) => { MIS = m.petMission({ callFn, toast, quietInfo: misInfo }); }).catch(() => {});
 /* 12/14 모이는 마당: 연못 둘레 사진첩 게시판·큰 화면·소식판·지도판 */
 const HUBR = 8.9, hubAt = (deg) => { const a = deg * Math.PI / 180, x = Math.cos(a) * HUBR, z = Math.sin(a) * HUBR; return [x, z, Math.atan2(-x, -z)]; };
 const HUB = makeHub({ snap: () => { try { if (composer && !lowQ) composer.render(); else renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; } }, THREE, scene, space: 'pet', api: WEB_API, toast, call: callFn, theme: { bg: '#fffaf0', fg: '#3a2f3a', accent: '#e5a0b4', wood: '#a0764e' },
@@ -2495,7 +2495,7 @@ renderer.setAnimationLoop(() => {
   if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
-if (QS.get('shot')) window.__rb = { COLL, pushOut, renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
+if (QS.get('shot')) window.__rb = { skin, COLL, pushOut, renderer, get composer() { return composer; }, get lowQ() { return lowQ; }, resolveColl, SOLID, solidsNow, get NAV() { return NAVI.NAV; }, get SCENE() { return scene; }, syncTrees, ARBOR_SPOTS, me, pet, camera, controls, M3D, SEATS, get pal() { return pal; }, ball, trees, TOWN, THREE, SEATS_T, ROOM, ORD, CARE, LIVE, patOther, toggleComfort, get INSIDE() { return INSIDE; }, get PLAY() { return PLAY; }, HUB, get musicKey() { return musicKey; }, get IN_SPACE() { return IN_SPACE; }, SPACES, enterSpace, leaveSpace, BEACH_SEATS, BEACH_FILLED, BEACH_OBJS, applyBeach, openDeco, goBeachSeat, get DATA() { return DATA; }, PACK, sitNearest, CARE, careCarry, throwBall, ball, CAFE_SEATS, goSitInside, get curZone2() { return curZone; }, renderChips: () => renderChips(), sizeOf, get curZone() { return curZone; }, CAFE_DOOR_IN, CAFE_DOOR_OUT, placeOrder, goSitInside, get INSIDE_() { return INSIDE; } };  // 화면 점검용
 window.__ready = true;
 </script>
 <script type="module" src="tidy.js?v=2"></script>

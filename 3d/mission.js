@@ -61,7 +61,10 @@ export function petMission(o) {
   return {
     async done(task) {
       if (task === 'ball') { if (++ballN < 3) return; }
-      if (task !== T[0] || st.done || busy) return; busy = true;
+      if (task !== T[0] || st.done || busy) return;
+      // 12/26 점검: 로그인 안 한 분이 바닷가에 들어가기만 해도 '마음을 남기려면 로그인이 필요해요' 창이 화면을 막았다 → 막지 않고 짧게 알려 준다
+      if (!st.logged) { st.done = true; draw(); o.toast('🎉 오늘의 미션 완료! 로그인하면 포인트도 받아요', 3200); return; }
+      busy = true;
       try { const r = await o.callFn('claimMission', { kind: 'pet', task });
         if (r && r.granted) { st.done = true; st.weekDone = Math.min(7, st.weekDone + 1); draw(); o.toast(`🎉 오늘의 미션 완료! +${r.granted}P` + (r.bonus ? ` · 이번 주 7개 모두 해서 +${r.bonus}P 더!` : ''), 3500); }
         else if (r && r.granted === 0 && !r.reason) { st.done = true; draw(); }
