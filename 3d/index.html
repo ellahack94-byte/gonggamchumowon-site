@@ -957,7 +957,13 @@ function skinVisitor(A, root, legs, upper, held) {
       wrap.position.y = 0;
       if (ease > 0.001) { root.updateMatrixWorld(true); const g0 = root.position.y + 0.5 * ease; let lo = Infinity;
         for (const n of ['L_Calf', 'R_Calf']) if (B[n]) { B[n].getWorldPosition(lowV); lo = Math.min(lo, lowV.y); } // 12/15 대표님 '공중 부양': 발끝이 아니라 무릎이 바닥에 닿게(정강이·발은 바닥에 눕는다)
-        if (lo < Infinity) wrap.position.y = g0 + 0.055 * ease - lo; }
+        if (lo < Infinity) wrap.position.y = g0 + 0.055 * ease - lo + 0.07 * ease; }
+      // 12/26 대표님 '장지에서 다른 캐릭터 골랐더니 바닥에 박힌다': 무릎 꿇은 다리가 풀에 가려 땅에 묻힌 것처럼 보였다
+      // → 앉을 때 무릎 아래에 방석을 깔고(방석 높이만큼 올림) 앉은 것이 분명히 보이게 한다
+      if (!A.cushion) { const cu = new THREE.Group(); const top = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.56), new THREE.MeshStandardMaterial({ color: '#7a2f36', roughness: 0.85 })); top.position.y = 0.035; cu.add(top);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: '#c9a86a', roughness: 0.5, metalness: 0.3 })); edge.position.y = 0.012; cu.add(edge); cu.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); cu.visible = false; A.cushion = cu; }
+      if (ease > 0.2) { if (!A.cushion.parent && root.parent) root.parent.add(A.cushion); root.updateMatrixWorld(true); const wp = root.getWorldPosition(new THREE.Vector3()); const fw = new THREE.Vector3(0, 0, 0.12).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+        if (A.cushion.parent) { A.cushion.parent.worldToLocal(wp.add(fw)); A.cushion.position.set(wp.x, root.position.y + 0.5 * ease, wp.z); A.cushion.rotation.y = root.rotation.y; } A.cushion.visible = true; } else if (A.cushion) A.cushion.visible = false;
     } };
   }).catch(() => {});
 }
@@ -7887,6 +7893,7 @@ renderer.setAnimationLoop(() => {
 });
 setTimeout(() => $('#hint').classList.add('gone'), 6000);
 if (QS.get('shot') === '1') window.__setPhoto = (img) => { scenes.altar.setPhotoFromImage(img); try { scenes.grave.refreshPhotos(); } catch (e) {} };
+if (QS.get('shot') === '1') window.__sitAv = () => sitAvatar();
 if (QS.get('shot') === '1') window.__setCam = (x, y, z, tx, ty, tz) => { controls.autoRotate = false; controls.minDistance = 0.1; controls.maxDistance = 100; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity; camera.position.set(x, y, z); controls.target.set(tx, ty, tz); controls.update(); window.__camFix = () => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); }; };
 window.__3dStarted = true; // 끝까지 실행됐다는 표시(안전장치가 본다)
 </script>
