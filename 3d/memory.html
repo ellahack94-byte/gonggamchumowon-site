@@ -415,10 +415,19 @@ function skin(p, kind = 'man') {
     p.mixer = mixer; p.acts = A; p.ww = 0; p.bones = {}; obj.traverse((o) => { if (o.isBone && ['Spine01', 'Spine02', 'Head'].includes(o.name)) p.bones[o.name] = o; });
     p.legs.forEach((l) => { l.visible = false; }); p.upper.children.forEach((c) => { c.visible = false; }); }).catch(() => {});
 }
+/* 12/27 대표님 휴대폰(광장): 서 있는데 무릎까지 바닥에 박혀 보였다 → 서 있을 땐 매 프레임 발목뼈를 바닥 위로 맞추고, 한 번이라도 고쳐 준 일이 생기면 앱으로 진단을 보낸다 */
+const _footV = new THREE.Vector3();
+function footGround(p) {
+  p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
+  if (!p.feet) { p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
+  if (!p.feet.length) return;
+  p.root.updateMatrixWorld(true); let fy = Infinity; for (const b of p.feet) { b.getWorldPosition(_footV); fy = Math.min(fy, _footV.y); }
+  const g = p.root.position.y; p._footFix = fy < g + 0.03; if (p._footFix) { p.model.position.y += g + 0.07 - fy;
+    if (!p._footRep && fy < g - 0.1) { p._footRep = 1; try { const o = JSON.stringify({ type: 'webError', kind: 'diag', msg: '[발 높이 보정] ' + location.pathname.split('/').pop() + ' ' + (p.kind || p.look || '') + ' ' + (fy - g).toFixed(2), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) }); if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(o); } catch (e) {} } } }
 function skinTick(p, dt, moving) {
   if (!p.mixer) return; p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
   if (p.acts.walk) p.acts.walk.setEffectiveWeight(p.ww); if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
-  p.mixer.update(dt); if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
+  p.mixer.update(dt); if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0; footGround(p);
   if (p.bow >= 0 && p.bones.Spine01) { const a = 0.55 * Math.sin(Math.PI * Math.min(1, p.bow)); _ax.set(1, 0, 0).applyQuaternion(p.root.quaternion); p.root.updateMatrixWorld(true);
     turnBoneWorld(p.bones.Spine01, _ax, a * 0.6); if (p.bones.Spine02) { p.bones.Spine02.updateMatrixWorld(true); turnBoneWorld(p.bones.Spine02, _ax, a * 0.4); } if (p.bones.Head) { p.bones.Head.updateMatrixWorld(true); turnBoneWorld(p.bones.Head, _ax, a * 0.3); } }
 }
@@ -991,7 +1000,7 @@ function townFrame(dt, t) {
       me.root.updateMatrixWorld(true); _axS.set(1, 0, 0).applyQuaternion(me.root.quaternion);
       for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, -1.45 * k1 + 0.7 * k2); }
       for (const n of ['L_Calf', 'R_Calf']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, 1.45 * k1); } }
-    else if (!me.sit) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0) me.model.position.y = 0; } }
+    else if (!me.sit) { me.model.rotation.x = 0; me.model.position.z = 0; if (me.lieK <= 0.01 && me.model.position.y !== 0 && !me._footFix) me.model.position.y = 0; } }
   if (!me.target && me.path && me.path.length) me.target = me.path.shift();
   candleWalkFrame(); hallFrame(); spaceFrame();
   { const off = controls.target.clone().sub(me.root.position); off.y = 0; const Lo = off.length(); if (Lo > 16) { const back = off.setLength(Lo - 16); controls.target.sub(back); camera.position.sub(back); } if (camera.position.y < 0.6) camera.position.y = 0.6; } // 12/14 화면은 자유롭게 옮기되 내 자리에서 16m 안

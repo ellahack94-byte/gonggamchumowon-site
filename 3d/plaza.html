@@ -1148,6 +1148,15 @@ function skin(p, kind) {
     if (p === me && typeof wearPZ === 'function') setTimeout(wearPZ, 0);
   }).catch(() => { if (!p.model) { p.legs.forEach((l) => { l.visible = true; }); p.upper.children.forEach((c) => { c.visible = true; }); } });
 }
+/* 12/27 대표님 휴대폰(광장): 서 있는데 무릎까지 바닥에 박혀 보였다 → 서 있을 땐 매 프레임 발목뼈를 바닥 위로 맞추고, 한 번이라도 고쳐 준 일이 생기면 앱으로 진단을 보낸다 */
+const _footV = new THREE.Vector3();
+function footGround(p) {
+  p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
+  if (!p.feet) { p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
+  if (!p.feet.length) return;
+  p.root.updateMatrixWorld(true); let fy = Infinity; for (const b of p.feet) { b.getWorldPosition(_footV); fy = Math.min(fy, _footV.y); }
+  const g = p.root.position.y; p._footFix = fy < g + 0.03; if (p._footFix) { p.model.position.y += g + 0.07 - fy;
+    if (!p._footRep && fy < g - 0.1) { p._footRep = 1; try { const o = JSON.stringify({ type: 'webError', kind: 'diag', msg: '[발 높이 보정] ' + location.pathname.split('/').pop() + ' ' + (p.kind || p.look || '') + ' ' + (fy - g).toFixed(2), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) }); if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(o); } catch (e) {} } } }
 function skinTick(p, dt, moving) {
   if (!p.mixer) return;
   p.ww += ((moving ? 1 : 0) - p.ww) * Math.min(1, dt * 6);
@@ -1155,7 +1164,7 @@ function skinTick(p, dt, moving) {
   if (p.acts.idle) p.acts.idle.setEffectiveWeight(1 - p.ww);
   p.mixer.update(dt);
   // 걷기 동작이 앞으로 밀고 나가지 않게 엉덩이를 제자리에 둔다(위아래 출렁임만 남긴다)
-  if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0;
+  if (p.model) p.model.position.y = moving && !reduceMotion ? Math.abs(Math.sin(p.mixer.time * 2.7)) * 0.025 * p.ww : 0; footGround(p);
   if (p.bow >= 0 && p.bones.Spine01) {
     const k = Math.min(1, p.bow), a = 0.55 * Math.sin(Math.PI * k);
     _ax.set(1, 0, 0).applyQuaternion(p.root.quaternion);
