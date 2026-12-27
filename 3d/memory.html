@@ -188,6 +188,7 @@ setTimeout(function () {
   <button class="btn main" id="stamp-go" style="width:100%">오늘 발도장 찍기</button>
 </div></div>
 
+<script>/* 12/27 서버 오류 기록: 오래된 휴대폰 화면(크롬 99 이전)엔 roundRect가 없어 광장이 멈췄다 → 없으면 직접 그린다 */(function(){var C=window.CanvasRenderingContext2D;if(C&&!C.prototype.roundRect){C.prototype.roundRect=function(x,y,w,h,r){var a=Array.isArray(r)?r[0]:(+r||0);a=Math.max(0,Math.min(a,Math.abs(w)/2,Math.abs(h)/2));this.moveTo(x+a,y);this.arcTo(x+w,y,x+w,y+h,a);this.arcTo(x+w,y+h,x,y+h,a);this.arcTo(x,y+h,x,y,a);this.arcTo(x,y,x+w,y,a);this.closePath();return this;};}})();</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
