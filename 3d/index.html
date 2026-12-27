@@ -7399,7 +7399,9 @@ if (S.music === 'pad' || (S.music && S.music.indexOf('hymn:') === 0)) S.music = 
 // 12/16 대표님: 들어올 때마다 음악은 기본으로 켜진다(끄기는 버튼으로). 기일·생신 날에는 그날 노래. 휴대폰이 소리를 막으면 첫 터치 때 시작
 { const md = (d) => { const m = String(d || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? (+m[2]) + '-' + (+m[3]) : ''; }; const t = new Date(), today = (t.getMonth() + 1) + '-' + t.getDate();
   const day = md(S.died) === today ? 'bgm:hall/anniv' : md(S.born) === today ? 'bgm:hall/bday' : '';
-  const keep = S.lastMusic && S.lastMusic.indexOf('bgm:') === 0 ? S.lastMusic : defaultBgm(); setMusic(day || keep, true); S.lastMusic = keep; /* 기일·생신 곡은 그날만 */ }
+  const keep = S.lastMusic && S.lastMusic.indexOf('bgm:') === 0 ? S.lastMusic : defaultBgm(); S.music = day || keep; S.lastMusic = keep; /* 기일·생신 곡은 그날만 */
+  /* 12/28 경쟁사 1점 "느려서 못 쓴다": 배경음(2MB)이 3D 모델과 같이 받아져 첫 화면이 늦었다 → 3D가 뜬 뒤에 음악을 받기 시작한다(최대 15초 기다림) */
+  const want = day || keep; let tries = 0; const go = () => { if (S.music !== want) return; if (window.__3dStarted || ++tries > 30) setMusic(want, true); else setTimeout(go, 500); }; setTimeout(go, 300); }
 addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#music-btn')) return; if (S.music && S.music.indexOf('bgm:') === 0 && Bgm.paused() && !document.hidden) Bgm.play(S.music.slice(4), true); }, true);
 renderNotes();
 try { scenes.grave.refreshPhotos(); } catch (e) {}
