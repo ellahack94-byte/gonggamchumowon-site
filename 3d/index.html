@@ -486,15 +486,24 @@ button:focus-visible,.opt:focus-visible,input:focus-visible,label.opt:focus-with
     else rep('js', (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || ''));
   }, true);
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; rep('promise', (r && (r.message || r)) || ''); });
-  setTimeout(function () {
-    if (window.__3dStarted) return;
-    var gl = ''; try { var cv = document.createElement('canvas'); gl = cv.getContext('webgl2') ? 'webgl2' : (cv.getContext('webgl') ? 'webgl1' : 'nogl'); } catch (x) { gl = 'glerr'; }
-    rep('start', '3D not started in 25s ' + gl);
+  var glKind = function () { try { var cv = document.createElement('canvas'); return cv.getContext('webgl2') ? 'webgl2' : (cv.getContext('webgl') ? 'webgl1' : 'nogl'); } catch (x) { return 'glerr'; } };
+  var failBox = function (gl) {
+    if (document.getElementById('fail3d')) return;
     var d = document.createElement('div');
     d.id = 'fail3d';
-    d.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0c0b;color:#f3ead9;font:16px/1.6 sans-serif;text-align:center;padding:24px';
-    d.innerHTML = '<div>3D 추모공간을 불러오지 못했어요.<br>기록은 안전하게 보관되어 있어요.</div><button style="padding:10px 22px;border-radius:22px;border:1px solid #c9a45a;background:#2a241c;color:#f3ead9;font-size:15px" onclick="location.reload()">다시 시도</button>';
+    d.style.cssText = 'position:fixed;inset:' + ((gl === 'nogl' || gl === 'glerr') ? '120px' : '0') + ' 0 0 0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0c0b;color:#f3ead9;font:16px/1.6 sans-serif;text-align:center;padding:24px';
+    /* 12/29 서버 기록: 3D 그래픽(WebGL)이 아예 없는 휴대폰이 있었다 → 25초 기다리게 하지 말고 바로, 다시 시도 대신 할 수 있는 일을 알린다 */
+    d.innerHTML = (gl === 'nogl' || gl === 'glerr')
+      ? '<div>이 휴대폰에서는 3D 그래픽을 켤 수 없어요.<br>휴대폰 설정의 절전 모드를 끄거나 크롬·시스템 웹뷰를 업데이트하면 보일 수 있어요.<br><br>추모 갤러리·방명록·편지는 그대로 쓰실 수 있고, 기록은 안전하게 보관되어 있어요.</div><button style="padding:10px 22px;border-radius:22px;border:1px solid #c9a45a;background:#2a241c;color:#f3ead9;font-size:15px" onclick="location.reload()">다시 시도</button>'
+      : '<div>3D 추모공간을 불러오지 못했어요.<br>기록은 안전하게 보관되어 있어요.</div><button style="padding:10px 22px;border-radius:22px;border:1px solid #c9a45a;background:#2a241c;color:#f3ead9;font-size:15px" onclick="location.reload()">다시 시도</button>';
     document.body.appendChild(d);
+  };
+  setTimeout(function () { if (window.__3dStarted) return; var g = glKind(); if (g === 'nogl' || g === 'glerr') { rep('start', '3D impossible ' + g); failBox(g); } }, 1500);
+  setTimeout(function () {
+    if (window.__3dStarted || document.getElementById('fail3d')) return;
+    var gl = glKind();
+    rep('start', '3D not started in 25s ' + gl);
+    failBox(gl);
   }, 25000);
 })();
 </script>
