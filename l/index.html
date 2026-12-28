@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>남기신 말씀 · 공감 추모원</title>
+<meta name="description" content="소중한 분이 생전에 남기신 말씀이에요.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="생전에 남기신 말씀">
+<meta property="og:description" content="소중한 분이 당신에게 남기신 말씀이에요.">
+<meta property="og:image" content="https://gonggamchumowon.co.kr/img/og-bugo.jpg">
+<meta name="theme-color" content="#f6f4ef">
+<link rel="icon" href="../icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+[hidden] { display: none !important; }
+:root {
+  --paper: #f6f4ef; --paper-2: #fffdf8; --ink: #24211d; --sub: #6b645a; --line: #d9d3c7; --gold: #9c7a37;
+  --display: "Song Myung", "Nanum Myeongjo", serif;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 18px/1.8 var(--body); word-break: keep-all; }
+main { max-width: 560px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 48px max(18px, env(safe-area-inset-left)); }
+.card { background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 34px 24px 30px; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+.from { text-align: center; color: var(--sub); font-size: 15px; letter-spacing: .08em; margin: 0 0 6px; }
+h1 { font: 400 28px/1.4 var(--display); text-align: center; margin: 0 0 22px; }
+.text { white-space: pre-wrap; font-size: 19px; line-height: 1.95; margin: 0; }
+.sign { text-align: right; margin: 26px 0 0; font: 400 20px/1.5 var(--display); }
+audio, video { width: 100%; margin: 22px 0 4px; }
+.locked { text-align: center; padding: 20px 0; }
+.locked b { display: block; font: 400 24px/1.5 var(--display); margin-bottom: 10px; }
+.foot { margin-top: 22px; color: var(--sub); font-size: 14px; text-align: center; line-height: 1.6; }
+.foot a { color: var(--gold); }
+.err { text-align: center; color: var(--sub); padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div id="box" class="card" aria-live="polite"><p class="err">말씀을 여는 중이에요…</p></div>
+  <p class="foot">이 말씀은 <a href="https://gonggamchumowon.co.kr">공감 추모원</a>의 "생전에 남기는 말"로 전해졌어요.<br>받는 분 한 분께만 보낸 링크예요. 다른 분께 보내지 말아 주세요.</p>
+</main>
+<script>
+// 12/29 생전에 남기는 말: 받는 분이 링크로 본다(로그인 없음). 열리는 날 전이면 날짜만 보여 준다.
+const API = 'https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/legacyView';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const box = document.getElementById('box');
+(async () => {
+  const t = new URLSearchParams(location.search).get('t') || '';
+  if (!/^[A-Z0-9]{16}$/.test(t)) { box.innerHTML = '<p class="err">링크가 올바르지 않아요. 받으신 링크를 다시 눌러 주세요.</p>'; return; }
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: { t } }) });
+    const j = await r.json();
+    if (j.error) { box.innerHTML = `<p class="err">${esc(j.error.message || '열 수 없는 링크예요.')}</p>`; return; }
+    const v = j.result || {};
+    const who = v.ownerName ? esc(v.ownerName) : '소중한 분';
+    if (v.locked) {
+      const d = new Date(v.openAt);
+      box.innerHTML = `<div class="locked"><b>${esc(v.to)}님께 남기신 말씀</b>${who}님이 정해 두신 날, <strong>${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일</strong>에 열려요.<br>그날 이 링크를 다시 눌러 주세요.</div>`;
+      return;
+    }
+    document.title = `${v.ownerName || ''}님이 남기신 말씀 · 공감 추모원`;
+    const media = v.audio ? (String(v.audioType).startsWith('video/') ? `<video controls playsinline preload="metadata" src="${esc(v.audio)}"></video>` : `<audio controls preload="metadata" src="${esc(v.audio)}"></audio>`) : '';
+    box.innerHTML = `<p class="from">${who}님이 ${esc(v.to)}님께</p><h1>${esc(v.title || '남기신 말씀')}</h1>${media}<p class="text">${esc(v.text)}</p><p class="sign">${who}</p>`;
+  } catch (e) {
+    box.innerHTML = '<p class="err">인터넷 연결을 확인하고 다시 열어 주세요.</p>';
+  }
+})();
+</script>
+</body>
+</html>
