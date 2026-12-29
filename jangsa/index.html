@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="canonical" href="https://gonggamchumowon.co.kr/jangsa/">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>전국 장례식장·화장시설·봉안당 찾기 · 공감 추모원</title>
+<meta name="description" content="전국 장례식장 1,083곳, 화장시설 62곳, 봉안당·수목장·묘지까지 2,627곳. 지역과 이름으로 찾고 주소·전화·공설/사설·정부에 신고된 가격을 확인하세요. 가입 없이 무료.">
+<meta property="og:title" content="전국 장례식장·화장시설·봉안당 찾기 · 공감 추모원">
+<meta property="og:description" content="보건복지부 e하늘 자료 2,627곳. 주소·전화·신고 가격을 가입 없이 확인하세요.">
+<meta property="og:image" content="https://gonggamchumowon.co.kr/img/og.jpg?v=3">
+<meta name="theme-color" content="#101216">
+<link rel="icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v=33">
+<style>
+.jfind{display:grid;gap:14px;max-width:760px}
+.jfind .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.jfind select,.jfind input[type=search]{width:100%;min-height:52px;padding:12px 14px;border-radius:12px;border:1px solid var(--ink-line);background:var(--ink-3);color:var(--mum);font:400 17px var(--body)}
+.jfind input[type=search]:focus,.jfind select:focus{outline:none;border-color:var(--gold)}
+.jcount{color:var(--mum-sub);font-size:15px;margin:6px 0 0}
+.jlist{display:grid;gap:12px;margin:14px 0 0;padding:0;list-style:none;max-width:760px}
+.jitem{padding:16px 18px;border-radius:16px;background:var(--ink-2);box-shadow:0 0 0 1px var(--ink-line);display:grid;gap:6px}
+.jitem h3{margin:0;font-size:19px;font-family:var(--body);font-weight:600;color:var(--mum)}
+.jtag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:999px;box-shadow:0 0 0 1px var(--gold-line);color:var(--gold-soft);margin-right:6px;font-weight:500}
+.jtag.pub{box-shadow:0 0 0 1px var(--ink-line);color:var(--mum-sub)}
+.jaddr{color:var(--mum-sub);font-size:15px;line-height:1.5}
+.jacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.jacts a,.jacts button{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--ink-line);background:none;color:var(--mum);font:500 15px var(--body);display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+.jacts a:hover,.jacts button:hover{border-color:var(--gold);color:var(--gold-soft)}
+.jprice{margin-top:6px;overflow-x:auto}
+.jprice table{width:100%;border-collapse:collapse;font-size:14.5px}
+.jprice td{padding:7px 6px;border-top:1px solid var(--ink-line);vertical-align:top;color:var(--mum-sub)}
+.jprice td.won{text-align:right;white-space:nowrap;color:var(--mum)}
+.jmore{margin:16px 0 0}
+.jsrc{color:var(--mum-sub);font-size:14px;line-height:1.6;max-width:760px}
+</style>
+</head>
+<body>
+<div id="site-top"></div>
+<main>
+  <section class="pagehead"><div class="wrap">
+    <h1>전국 장례식장·화장시설·봉안당 찾기</h1>
+    <p>장례식장, 화장시설, 봉안당, 수목장·자연장지, 묘지 2,627곳을 지역과 이름으로 찾고, 주소·전화·공설/사설·정부에 신고된 가격을 확인하세요. 가입하지 않아도 돼요.</p>
+  </div></section>
+
+  <section class="section"><div class="wrap">
+    <form class="jfind" id="f" role="search" onsubmit="return false">
+      <div class="chips" id="kinds" aria-label="시설 종류"></div>
+      <div class="row">
+        <select id="sd" aria-label="시·도"><option value="">전국</option></select>
+        <select id="sg" aria-label="시·군·구"><option value="">시·군·구 전체</option></select>
+      </div>
+      <input id="q" type="search" placeholder="시설 이름이나 동네로 찾기 (예: 승화원, 분당)" aria-label="시설 이름이나 동네">
+      <label class="check"><input type="checkbox" id="pub"> 공설(지자체 운영)만 보기</label>
+    </form>
+    <p class="jcount" id="cnt" aria-live="polite">자료를 불러오는 중이에요…</p>
+    <ul class="jlist" id="list"></ul>
+    <div class="jmore"><button class="btn line" id="more" hidden>더 보기</button></div>
+  </div></section>
+
+  <section class="section"><div class="wrap">
+    <h2>무빈소(가족장)로 모시려면</h2>
+    <p>빈소를 차리지 않아도 안치·입관과 화장은 장례식장이나 장례지도사가 맡아야 해요. 화장시설은 지역 주민이 먼저이고 예약이 필요해요. 부고와 조문은 공감 추모원의 무빈소 부고장과 온라인 분향소로 하실 수 있어요.</p>
+    <div class="pcta" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px"><a class="btn gold" href="/bugo/">무료 부고장 만들기</a><a class="btn line" href="/3d/?ex=1">예시 추모관 둘러보기</a></div>
+  </div></section>
+
+  <section class="section"><div class="wrap">
+    <p class="jsrc" id="src">출처: 보건복지부 e하늘 장사정보시스템(공공데이터포털 15178866). 가격은 시설이 정부에 신고한 값이라 실제와 다를 수 있으니 시설에 꼭 확인하세요. 화장시설 예약은 <a href="https://www.15774129.go.kr" target="_blank" rel="noopener">e하늘 장사정보시스템</a>에서 해요.</p>
+  </div></section>
+</main>
+<div id="site-foot"></div>
+<script src="/js/site.js?v=36"></script>
+<script>
+(() => {
+  const KINDS = [['', '전체'], ['fh', '장례식장'], ['cr', '화장시설'], ['bo', '봉안당'], ['na', '수목장·자연장'], ['gr', '묘지']];
+  const KNAME = { fh: '장례식장', cr: '화장시설', bo: '봉안당', na: '자연장지', gr: '묘지' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const url = new URL(location.href);
+  let data = [], sidos = [], shown = 0, hits = [];
+  const det = {}; // 시·도 번호 → 자세히(가격) 묶음
+  $('kinds').innerHTML = KINDS.map(([k, n]) => `<label><input type="radio" name="k" value="${k}" ${k === (url.searchParams.get('k') || '') ? 'checked' : ''}><span>${n}</span></label>`).join('');
+
+  function fill() {
+    const sd = $('sd').value;
+    const sgs = [...new Set(data.filter((x) => x.sd === sd).map((x) => x.sg).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    $('sg').innerHTML = '<option value="">시·군·구 전체</option>' + sgs.map((g) => `<option>${esc(g)}</option>`).join('');
+  }
+  function run() {
+    const k = (document.querySelector('input[name=k]:checked') || {}).value || '';
+    const sd = $('sd').value, sg = $('sg').value, pub = $('pub').checked;
+    const words = $('q').value.trim().split(/\s+/).filter(Boolean);
+    hits = data.filter((x) => (!k || x.k === k) && (!sd || x.sd === sd) && (!sg || x.sg === sg) && (!pub || x.pub === '공설')
+      && words.every((w) => (x.n + ' ' + x.a).includes(w)));
+    shown = 0; $('list').innerHTML = ''; more();
+    $('cnt').textContent = hits.length ? `${hits.length.toLocaleString()}곳을 찾았어요` : '맞는 곳이 없어요. 지역이나 이름을 바꿔 보세요.';
+    const u = new URL(location.href);
+    for (const [key, v] of [['k', k], ['sd', sd], ['sg', sg], ['q', $('q').value.trim()]]) v ? u.searchParams.set(key, v) : u.searchParams.delete(key);
+    history.replaceState(null, '', u);
+  }
+  function more() {
+    const part = hits.slice(shown, shown + 30); shown += part.length;
+    $('list').insertAdjacentHTML('beforeend', part.map((x) => {
+      const map = 'https://map.kakao.com/link/search/' + encodeURIComponent(x.n);
+      return `<li class="jitem" data-id="${esc(x.id)}"><div><span class="jtag">${KNAME[x.k] || ''}</span>${x.pub ? `<span class="jtag pub">${esc(x.pub)}</span>` : ''}</div>
+        <h3>${esc(x.n)}</h3><div class="jaddr">${esc(x.a)}${x.t ? `<br>전화 ${esc(x.t)}` : ''}</div>
+        <div class="jacts">${x.t ? `<a href="tel:${esc(x.t.replace(/[^0-9]/g, ''))}">전화하기</a>` : ''}<a href="${map}" target="_blank" rel="noopener">지도·길찾기</a>${x.np > 0 ? `<button type="button" data-price>신고 가격 보기 (${x.np})</button>` : x.np < 0 ? '<a href="https://www.15774129.go.kr" target="_blank" rel="noopener">가격은 e하늘에서 확인</a>' : ''}</div>
+        <div class="jprice" hidden></div></li>`;
+    }).join(''));
+    $('more').hidden = shown >= hits.length;
+  }
+  $('list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-price]'); if (!b) return;
+    const li = b.closest('.jitem'), box = li.querySelector('.jprice');
+    if (!box.hidden) { box.hidden = true; return; }
+    const x = data.find((y) => y.id === li.dataset.id); const i = sidos.indexOf(x.sd);
+    box.hidden = false; box.textContent = '불러오는 중이에요…';
+    try {
+      det[i] = det[i] || await (await fetch(`data/d${i}.json?v=${window.JV}`)).json();
+      const d = det[i][x.id] || { p: [] };
+      box.innerHTML = `<table>${d.p.map((r) => `<tr><td>${esc([r[1], r[2]].filter(Boolean).join(' · '))}</td><td class="won">${r[3] ? Number(r[3]).toLocaleString() + '원' : '-'}</td></tr>`).join('')}</table>${d.h ? `<p class="jaddr" style="margin:8px 0 0"><a href="${esc(d.h)}" target="_blank" rel="noopener">시설 홈페이지</a></p>` : ''}`;
+    } catch { box.textContent = '가격을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+  });
+  $('more').onclick = more;
+  $('f').addEventListener('change', (e) => { if (e.target.id === 'sd') fill(); run(); });
+  let t; $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 250); });
+  window.JV = '1';
+  fetch('data/list.json?v=1').then((r) => r.json()).then((j) => {
+    sidos = j.sidos; window.JV = j.asof;
+    data = j.items.map((r) => ({ id: r[0], k: r[1], n: r[2], sd: j.sidos[r[3]], sg: r[4], a: r[5], t: r[6], pub: r[7], np: r[8] }));
+    $('sd').innerHTML = '<option value="">전국</option>' + sidos.map((s) => `<option>${esc(s)}</option>`).join('');
+    $('sd').value = url.searchParams.get('sd') || ''; fill(); $('sg').value = url.searchParams.get('sg') || '';
+    $('q').value = url.searchParams.get('q') || '';
+    const a = String(j.asof); $('src').insertAdjacentText('afterbegin', `자료 기준일 20${a.slice(0, 2)}.${a.slice(2, 4)}.${a.slice(4, 6)} · `);
+    run();
+  }).catch(() => { $('cnt').textContent = '자료를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.'; });
+})();
+</script>
+</body>
+</html>
