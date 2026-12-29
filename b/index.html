@@ -114,6 +114,44 @@ dd a.tel { font-weight: 600; text-decoration: underline; text-underline-offset: 
 .cform .gift .chk input { width: 20px; height: 20px; accent-color: var(--black); }
 .gcount { color: var(--sub); font-size: 14.5px; margin: 2px 0 0; }
 
+/* 12/30 모바일 분향소: 부고장 안에서 분향·헌화 → 명복·방명록 → 부의금 */
+.rite { margin: 26px 0 0; background: #1c1917; color: #f2efe8; border-radius: 16px; padding: 24px 18px 20px; text-align: center; }
+.rite h2 { font-family: var(--display); font-weight: 400; font-size: 23px; margin: 0; }
+.rite .sub { color: #c9c1b4; font-size: 15px; margin: 6px 0 0; line-height: 1.6; }
+.rite .steps { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 10px; padding: 0; margin: 14px 0 0; font-size: 13.5px; color: #8f8576; }
+.rite .steps li.done { color: #e6cf9f; }
+.rite .steps li + li::before { content: "·"; margin-right: 10px; color: #5d554b; }
+.altar { position: relative; height: 200px; max-width: 300px; margin: 16px auto 4px; }
+.altar .pf { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 72px; height: 96px; padding: 3px; background: #0d0c0b; box-shadow: 0 0 0 1px #4a4038; }
+.altar .pf img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.2); }
+.altar .pf .em { width: 100%; height: 100%; display: grid; place-items: center; background: #24201c; color: #c9a45c; font-family: var(--display); font-size: 15px; line-height: 1.3; }
+.altar svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 100px; }
+.altar .smoke { position: absolute; left: 50%; bottom: 66px; width: 2px; height: 40px; margin-left: -1px; opacity: 0; }
+.altar .smoke i { position: absolute; left: 0; bottom: 0; width: 6px; height: 6px; margin-left: -2px; border-radius: 50%; background: rgba(240, 232, 218, .45); filter: blur(2px); }
+.altar.lit .smoke { opacity: 1; }
+.altar.lit .smoke i { animation: smoke 3.6s ease-in infinite; }
+.altar.lit .smoke i:nth-child(2) { animation-delay: 1.2s; }
+.altar.lit .smoke i:nth-child(3) { animation-delay: 2.4s; }
+@keyframes smoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(8px, -54px) scale(2.4); opacity: 0; } }
+.altar .glow { position: absolute; left: 50%; bottom: 58px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #ff9a4a; box-shadow: 0 0 12px 4px rgba(255, 140, 60, .55); opacity: 0; transition: opacity .6s; }
+.altar.lit .glow { opacity: 1; }
+.altar .fl { position: absolute; bottom: 30px; width: 30px; height: 30px; opacity: 0; transform: translateY(8px) scale(.8); transition: opacity .5s, transform .5s; }
+.altar .fl.on { opacity: 1; transform: none; }
+.rite .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.rite .rbtn { appearance: none; cursor: pointer; min-height: 54px; border-radius: 12px; border: 1px solid #4a4038; background: #2a2521; color: #f2efe8; font: 600 17px/1.2 var(--body); }
+.rite .rbtn.on { border-color: #c9a45c; color: #e6cf9f; }
+.rite .next { appearance: none; cursor: pointer; width: 100%; min-height: 54px; margin-top: 10px; border-radius: 12px; border: 0; background: #c9a45c; color: #1d1608; font: 600 17px/1.2 var(--body); }
+.rite .cnt { color: #9d9384; font-size: 14px; margin: 12px 0 0; }
+.rite .give { margin-top: 14px; padding-top: 14px; border-top: 1px solid #3a332c; }
+.rite .give p { color: #c9c1b4; font-size: 15px; margin: 0 0 4px; }
+#accts.hl { animation: hl 1.6s ease-out 1; }
+@keyframes hl { 0% { background: #f3e6c8; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .altar.lit .smoke i, #accts.hl { animation: none; } .altar.lit .smoke i { opacity: .5; transform: translateY(-20px) scale(1.6); } .altar .fl, .altar .glow { transition: none; } }
+
+.how { margin: 24px 0 0; text-align: center; }
+.how-t { font-family: var(--display); font-size: 19px; margin-bottom: 8px; }
+.how-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.how-b .btn { width: 100%; }
 .state { text-align: center; padding: 80px 0; }
 .state h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0; }
 .state p { color: var(--sub); }
@@ -204,6 +242,25 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   const many = (b.chief || []).length > 10;
   const chief = (b.chief || []).map((c, i) => `<div${many && i >= 8 ? ' class="more" hidden' : ''}><span>${esc(c.rel)}</span>${esc(c.name)}${c.tel ? `<a class="call" href="tel:${esc(c.tel)}" aria-label="${esc(c.name)}님께 전화">전화</a>` : ''}</div>`).join('')
     + (many ? `<div style="grid-column:1/-1"><button class="btn" type="button" id="chief-all" style="width:100%">상주 모두 보기 (${b.chief.length}명)</button></div>` : '');
+  // 12/30 모바일 장례식장: 무빈소면 '공감 모바일 장례식장', 빈소가 있으면 그 장례식장 이름을 그대로 얹는다
+  const hallName = b.nobinso ? '공감 모바일 장례식장' : (place || '모바일 빈소');
+  const FL = '<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="#f4efe4">' + [0, 45, 90, 135, 180, 225, 270, 315].map((r) => `<ellipse cx="15" cy="8" rx="3.2" ry="6.5" transform="rotate(${r} 15 15)"/>`).join('') + '</g><circle cx="15" cy="15" r="4" fill="#e9d9a8"/></svg>';
+  const rite = `<section class="rite" id="rite" aria-label="${esc(hallName)}">
+      <h2>${esc(hallName)}</h2>
+      <p class="sub">${b.nobinso ? '고인의 뜻에 따라 빈소를 차리지 않고 가족끼리 조용히 모십니다.<br>이곳에서 조문해 주세요.' : '빈소에 가지 못하셔도 이곳에서 조문하실 수 있어요.'}</p>
+      <ol class="steps"><li data-s="1">분향·헌화</li><li data-s="2">명복·방명록</li>${(b.accounts || []).length ? '<li data-s="3">부의금</li>' : ''}</ol>
+      <div class="altar" id="altar">
+        <div class="pf">${photo ? `<img src="${esc(photo)}" alt="">` : `<div class="em">故<br>${esc(b.name)}</div>`}</div>
+        ${[56, 214, 22, 248, 39, 231].map((x, i) => `<div class="fl" data-i="${i}" style="left:${x}px">${FL}</div>`).join('')}
+        <div class="glow"></div><div class="smoke"><i></i><i></i><i></i></div>
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><rect x="10" y="62" width="280" height="6" rx="2" fill="#4a3d30"/><rect x="24" y="68" width="252" height="32" fill="#2c241d"/><path d="M128 62 h44 l-6 -18 h-32 z" fill="#8a7350"/><rect x="132" y="40" width="36" height="5" rx="2" fill="#a88b5d"/><rect x="149" y="12" width="2" height="30" fill="#7a5a3a"/></svg>
+      </div>
+      <div class="acts"><button class="rbtn" type="button" id="r-inc">향 피우기</button><button class="rbtn" type="button" id="r-fl">국화 올리기</button></div>
+      <button class="next" type="button" id="r-next" hidden>명복을 빌며 방명록 남기기</button>
+      ${msgCount ? `<p class="cnt">지금까지 ${msgCount}분이 조문하셨어요.</p>` : ''}
+      <div class="give" id="r-give" hidden><p>마음을 전하시려면 상주께 부의금을 보내실 수 있어요.</p><button class="next" type="button" id="r-acct">부의금 전하기</button></div>
+      ${memorialOpen && b.code ? `<p class="cnt"><a href="../m/?c=${esc(b.code)}" style="color:#e6cf9f">3D 분향소에서도 조문하기</a></p>` : ''}
+    </section>`;
   const accts = (b.accounts || []).map((a) => `<div class="acct"><div class="t"><div class="who">${esc(a.who)}</div><div class="num">${esc([a.bank, a.num].filter(Boolean).join(' '))}</div></div><button data-num="${esc(a.num)}" data-full="${esc([a.bank, a.num].filter(Boolean).join(' '))}">복사</button></div>`).join('');
   $('#main').innerHTML = `
   ${b.thanks ? `<section class="thanks"><b>감사 인사 드립니다</b><p>${esc(b.thanks)}</p></section>` : ''}
@@ -212,17 +269,18 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
     ${photo ? `<div class="photo"><img src="${esc(photo)}" alt="故 ${esc(b.name)}님 영정"></div>` : ''}
     <p class="lead"><b>故 ${esc(b.name)}${b.title ? ' ' + esc(b.title) : ''}</b>님께서 ${full(b.died) || '이번에'} ${esc(term)}하셨기에<br>삼가 알려드립니다.</p>
     ${b.age ? `<div class="age">향년 ${b.age}세${b.religion ? ' · ' + esc(b.religion) : ''}</div>` : ''}
+    ${!b.nobinso ? `<div class="how"><div class="how-t">빈소 방문하기</div><div class="how-b"><button class="btn" type="button" data-go="hall">직접 찾아가기</button><button class="btn dark" type="button" data-go="rite">모바일로 방문하기</button></div></div>` : ''}
     ${chief ? `<section class="sec"><h2>상주</h2><div class="chief">${chief}</div></section>` : ''}
-    ${b.nobinso ? `<section class="sec"><h2>가족장 (무빈소)</h2><p class="msg" style="margin-top:0">고인의 뜻에 따라 가족장(무빈소)으로 조용히 모십니다. 빈소는 차리지 않아요.</p>${memorialOpen && b.code ? `<p class="tip">빈소 대신 온라인 분향소에서 헌화하고 추모글을 남겨 주세요.</p><div class="btns"><a class="btn dark" href="../m/?c=${esc(b.code)}">온라인 분향소에서 조문하기</a></div>` : '<p class="tip">아래 방명록에 이름과 추도글을 남기시면 상주께 전해져요.</p>'}</section>` : ''}
-    ${!b.nobinso && (place || b.addr) ? `<section class="sec"><h2>빈소</h2><dl>${place ? `<dt>장례식장</dt><dd>${esc(place)}</dd>` : ''}${b.addr ? `<dt>주소</dt><dd>${esc(b.addr)}</dd>` : ''}${b.tel ? `<dt>전화</dt><dd><a class="tel" href="tel:${esc(b.tel)}">${esc(b.tel)}</a></dd>` : ''}</dl>
+    ${b.nobinso ? rite : ''}
+    ${!b.nobinso && (place || b.addr) ? `<section class="sec" id="hall"><h2>빈소</h2><dl>${place ? `<dt>장례식장</dt><dd>${esc(place)}</dd>` : ''}${b.addr ? `<dt>주소</dt><dd>${esc(b.addr)}</dd>` : ''}${b.tel ? `<dt>전화</dt><dd><a class="tel" href="tel:${esc(b.tel)}">${esc(b.tel)}</a></dd>` : ''}</dl>
       ${q ? `<div class="btns"><a class="btn dark" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵 길찾기</a><a class="btn" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버 지도</a></div>` : ''}
       <div class="btns">${b.tel ? `<a class="btn" href="tel:${esc(b.tel)}">빈소에 전화</a>` : ''}${b.addr ? `<button class="btn" type="button" id="addr-copy">주소 복사</button>` : ''}</div></section>` : ''}
     ${b.visit || b.coffin || b.leave || b.burial ? `<section class="sec"><h2>장례 일정</h2><dl>${b.visit && !b.nobinso ? `<dt>조문</dt><dd>${when(b.visit, true)}부터</dd>` : ''}${b.coffin ? `<dt>입관</dt><dd>${when(b.coffin, true)}</dd>` : ''}${b.leave ? `<dt>발인</dt><dd>${when(b.leave, true)}</dd>` : ''}${b.burial ? `<dt>장지</dt><dd>${esc(b.burial)}</dd>` : ''}</dl></section>` : ''}
+    ${b.nobinso ? '' : rite}
     ${b.nobinso ? '' : realWreath(b, place)}
     ${b.msg ? `<section class="sec"><h2>전하는 말씀</h2><p class="msg">${esc(b.msg)}</p></section>` : ''}
-    ${accts ? `<section class="sec"><h2>마음 전하실 곳</h2>${accts}<p class="tip">보내시기 전에 예금주가 위 상주분과 같은지 꼭 확인해 주세요. 의심스러우면 상주께 직접 전화로 여쭤 보세요.</p></section>`
+    ${accts ? `<section class="sec" id="accts"><h2>마음 전하실 곳</h2>${accts}<p class="tip">보내시기 전에 예금주가 위 상주분과 같은지 꼭 확인해 주세요. 의심스러우면 상주께 직접 전화로 여쭤 보세요.</p></section>`
       : accountsClosed ? `<section class="sec"><h2>마음 전하실 곳</h2><p class="tip">${accountsClosed === 'reported' ? '신고가 들어와 계좌 안내를 닫았어요. 상주께 직접 여쭤 주세요.' : '장례를 마쳐 계좌 안내를 닫았어요.'}</p></section>` : ''}
-    ${memorialOpen && b.code && !b.nobinso ? `<section class="sec"><h2>온라인 조문</h2><p class="tip" style="margin-top:0">빈소에 오시기 어려우면 온라인 추모관에서 헌화하고 추모글을 남길 수 있어요.</p><div class="btns"><a class="btn dark" href="../m/?c=${esc(b.code)}">온라인으로 조문하기</a></div></section>` : ''}
     <section class="sec" id="guest"><h2>방명록 · 추도글</h2>
       ${msgCount ? `<p class="gcount">방명록에 ${msgCount}분이 마음을 남기셨어요.</p>` : ''}
       ${ml ? `<ul class="msgs">${ml}</ul>` : '<p style="color:var(--sub);margin:0">방명록에 이름을 남기고 상주께 위로의 말씀을 전해 주세요.</p>'}
@@ -247,6 +305,38 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
   { const ac = $('#addr-copy'); if (ac) ac.onclick = async () => { try { await navigator.clipboard.writeText(b.addr); toast('주소를 복사했어요'); } catch (e) { toast('주소를 길게 눌러 복사해 주세요'); } }; }
   { const rw = $('#rw-copy'); if (rw) rw.onclick = async () => { try { await navigator.clipboard.writeText(rw.dataset.full); toast('빈소 정보를 복사했어요'); } catch (e) { toast('복사가 안 되면 위 빈소 정보를 보고 적어 주세요'); } }; }
   document.querySelectorAll('.acct button').forEach((btn) => { btn.onclick = () => copy(btn.dataset.full); });
+  // 12/30 모바일 빈소: 분향·헌화 → 명복·방명록 → 부의금 (이 휴대폰에서 한 것만 기억)
+  {
+    const RK = 'rite_' + id; let st = {};
+    try { st = JSON.parse(sessionStorage.getItem(RK) || '{}') || {}; } catch (e) { st = {}; }
+    const save = () => { try { sessionStorage.setItem(RK, JSON.stringify(st)); } catch (e) {} };
+    const go = (sel, block) => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: block || 'start' }); return el; };
+    const paint = () => {
+      const al = $('#altar'); if (!al) return;
+      al.classList.toggle('lit', !!st.inc);
+      al.querySelectorAll('.fl').forEach((f) => f.classList.toggle('on', +f.dataset.i < (st.fl || 0)));
+      $('#r-inc').classList.toggle('on', !!st.inc); $('#r-inc').textContent = st.inc ? '향을 피웠어요' : '향 피우기';
+      $('#r-fl').classList.toggle('on', !!st.fl); $('#r-fl').textContent = st.fl ? `국화 ${st.fl}송이` : '국화 올리기';
+      $('#r-next').hidden = !(st.inc || st.fl) || !!st.signed;
+      const gv = $('#r-give'); if (gv) gv.hidden = !(st.signed && accts);
+      document.querySelectorAll('.rite .steps li').forEach((li) => { const n = +li.dataset.s; li.classList.toggle('done', n === 1 ? !!(st.inc || st.fl) : n === 2 ? !!st.signed : !!st.gave); });
+    };
+    if ($('#altar')) {
+      $('#r-inc').onclick = () => { if (!st.inc) { st.inc = 1; save(); toast('향을 피웠어요. 삼가 고인의 명복을 빕니다.'); } paint(); };
+      $('#r-fl').onclick = () => { if ((st.fl || 0) < 6) { st.fl = (st.fl || 0) + 1; save(); toast('국화를 올렸어요.'); } paint(); };
+      $('#r-next').onclick = () => {
+        go('#guest');
+        const ct = $('#ct'); if (ct && !ct.value.trim()) ct.value = '삼가 고인의 명복을 빕니다.';
+        const on = document.querySelector('input[name=cv][value=online]'); if (on) on.checked = true;
+        setTimeout(() => { const cw = $('#cw'); if (cw) cw.focus({ preventScroll: true }); }, 450);
+      };
+      const ra = $('#r-acct'); if (ra) ra.onclick = () => { st.gave = 1; save(); paint(); const a = go('#accts', 'center'); if (a) { a.classList.remove('hl'); void a.offsetWidth; a.classList.add('hl'); } };
+      paint();
+      if (st.jump) { delete st.jump; save(); setTimeout(() => go('#rite', 'start'), 60); }
+    }
+    document.querySelectorAll('[data-go]').forEach((b2) => { b2.onclick = () => go('#' + b2.dataset.go); });
+    window.__riteSigned = () => { st.signed = 1; st.jump = 1; save(); };
+  }
   wireReports(document.querySelector('.msgs'), 'bugo', id);
   // 12/29 빈소 QR 안내문으로 들어오면 방명록으로 바로
   if (location.hash === '#guest' && !window.__guestJumped) { window.__guestJumped = true; setTimeout(() => { const g = document.getElementById('guest'); if (g) g.scrollIntoView({ block: 'start' }); }, 50); }
@@ -284,6 +374,7 @@ function render(b, memorialOpen, photo, msgs, msgCount, accountsClosed) {
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error || '남기지 못했어요.');
       toast(text ? '방명록과 추도글을 전했어요' : '방명록에 이름을 남겼어요');
+      if (window.__riteSigned) window.__riteSigned();
       load();
     } catch (err) { $('#ce').textContent = err.message; $('#cs').disabled = false; }
   };
