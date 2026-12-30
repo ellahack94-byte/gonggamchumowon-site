@@ -76,6 +76,14 @@
         </div>
         <div class="fieldset">
           <h2>빈소와 일정</h2>
+          <div class="field"><span class="lab">빈소</span>
+            <div class="chips" role="radiogroup" aria-label="빈소">
+              <label><input type="radio" name="kind" value="hall" checked><span>빈소가 있어요</span></label>
+              <label><input type="radio" name="kind" value="nobinso"><span>무빈소(가족장)</span></label>
+            </div>
+            <p class="hint" id="nbnote" hidden>빈소를 차리지 않아요. 부고장에 "공감 모바일 장례식장"이 열려 오지 못하는 분도 향·국화·방명록으로 조문하고, 마음 전하실 곳(계좌)도 볼 수 있어요.</p>
+          </div>
+          <div id="hallbox">
           <div class="field"><label for="hq">장례식장 찾기 <span class="hint">(이름을 적고 찾기를 누르면 주소·전화가 채워져요)</span></label>
             <div style="display:flex;gap:8px"><input type="search" id="hq" maxlength="40" placeholder="예: 서울대병원 장례식장" style="flex:1;min-width:0"><button class="btn-find" type="button" id="findHall" style="margin:0">찾기</button></div></div>
           <ul class="hits" id="hits" hidden></ul>
@@ -86,6 +94,7 @@
           <div class="field"><label for="addr">주소</label><input type="text" id="addr" maxlength="80" placeholder="받는 분이 지도로 찾아갈 수 있게 적어 주세요"></div>
           <div class="field"><label for="tel">장례식장 전화 <span class="hint">(선택)</span></label><input type="tel" id="tel" maxlength="20"></div>
           <div class="field"><label for="visit">조문 시작 <span class="hint">(선택)</span></label><input type="datetime-local" id="visit"></div>
+          </div>
           <div class="row2">
             <div class="field"><label for="coffin">입관 일시 <span class="hint">(선택)</span></label><input type="datetime-local" id="coffin"></div>
             <div class="field"><label for="leave">발인 일시</label><input type="datetime-local" id="leave"></div>
@@ -184,6 +193,7 @@
       (b.accounts || []).forEach((a) => addAcct(a.who, a.bank, a.num));
       if (accountsClosed) $('#accts').insertAdjacentHTML('beforebegin', '<p class="warn">계좌는 이미 가려진 상태라 다시 보이지 않아요.</p>');
       $('#msgt').value = b.msg || ''; $('#thanks').value = b.thanks || ''; $('#code').value = b.code || '';
+      window._nb = b.nobinso === true;
       if (b.photo) $('#photonote').textContent = '지금 영정 사진이 있어요. 새 사진을 고르면 바뀌어요.';
       window._hadPhoto = !!b.photo;
     } catch (e) { msg(e.message, true); }
@@ -195,12 +205,19 @@
     const img = new Image(); img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.toBlob((b) => (b ? res(b) : rej(new Error('사진을 읽지 못했어요.'))), 'image/jpeg', 0.86); URL.revokeObjectURL(img.src); };
     img.onerror = () => rej(new Error('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')); img.src = URL.createObjectURL(file);
   });
+  // 12/30 무빈소(가족장): 앱과 같이 nobinso:true 를 보내고 빈소 칸은 비운다
+  const isNb = () => (document.querySelector('input[name=kind]:checked') || {}).value === 'nobinso';
+  const setNb = (on) => { const r = document.querySelector(`input[name=kind][value="${on ? 'nobinso' : 'hall'}"]`); if (r) r.checked = true; $('#hallbox').hidden = !!on; $('#nbnote').hidden = !on; };
+  document.querySelectorAll('input[name=kind]').forEach((r) => r.addEventListener('change', () => setNb(isNb())));
+  if (qs.get('nobinso') === '1') setNb(true);
+  if (window._nb) setNb(true);
   const collect = () => ({
     name: $('#name').value.trim(), title: $('#title').value.trim(), age: $('#age').value, died: $('#died').value,
     term: (document.querySelector('input[name=term]:checked') || {}).value || '별세',
+    nobinso: isNb(),
     chief: [...$('#chief').children].map((d) => ({ rel: d.querySelector('.c-rel').value.trim(), name: d.querySelector('.c-name').value.trim(), tel: d.querySelector('.c-tel').value.trim() })).filter((c) => c.name),
-    hall: $('#hall').value.trim(), room: $('#room').value.trim(), addr: $('#addr').value.trim(), tel: $('#tel').value.trim(),
-    coffin: $('#coffin').value, leave: $('#leave').value, visit: $('#visit').value, burial: $('#burial').value.trim(),
+    hall: isNb() ? '' : $('#hall').value.trim(), room: isNb() ? '' : $('#room').value.trim(), addr: isNb() ? '' : $('#addr').value.trim(), tel: isNb() ? '' : $('#tel').value.trim(),
+    coffin: $('#coffin').value, leave: $('#leave').value, visit: isNb() ? '' : $('#visit').value, burial: $('#burial').value.trim(),
     accounts: [...$('#accts').children].map((d) => ({ who: d.querySelector('.a-who').value.trim(), bank: d.querySelector('.a-bank').value.trim(), num: d.querySelector('.a-num').value.trim() })).filter((a) => a.num),
     msg: $('#msgt').value.trim(), thanks: $('#thanks').value.trim(), code: $('#code').value, photo: !!window._hadPhoto,
   });
@@ -210,6 +227,7 @@
   const fill = (b) => {
     ['name', 'title', 'age', 'died', 'hall', 'room', 'addr', 'tel', 'burial', 'coffin', 'leave', 'visit'].forEach((k) => { if (b[k] != null) $('#' + k).value = b[k]; });
     const t = document.querySelector(`input[name=term][value="${b.term || '별세'}"]`); if (t) t.checked = true;
+    setNb(b.nobinso === true);
     $('#chief').innerHTML = ''; (b.chief || []).forEach((c) => addChief(c.rel, c.name, c.tel || '')); if (!$('#chief').children.length) addChief();
     $('#accts').innerHTML = ''; (b.accounts || []).forEach((a) => addAcct(a.who, a.bank, a.num));
     $('#msgt').value = b.msg || ''; if (b.thanks != null) $('#thanks').value = b.thanks;
