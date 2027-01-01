@@ -630,7 +630,8 @@ function skin(p, kind = 'girl') {
 const _footV = new THREE.Vector3();
 function footGround(p) {
   p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
-  if (!p.feet) { p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
+  // 1/2 발목뼈를 처음 한 번만 찾아 두면 모델이 다 불러와지기 전(뼈 없음)이나 모습을 바꾼 뒤(옛 모델 뼈)에 안전장치가 꺼져 있었다 → 모델이 바뀌면 다시 찾는다
+  if (p.feetFor !== p.model) { p.feetFor = p.model; p._legB = null; p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
   if (!p.feet.length) return;
   p.root.updateMatrixWorld(true); let fy = Infinity; for (const b of p.feet) { b.getWorldPosition(_footV); fy = Math.min(fy, _footV.y); }
   const g = p.root.position.y; p._footFix = fy < g + 0.03; if (p._footFix) { p.model.position.y += g + 0.07 - fy;

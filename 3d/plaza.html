@@ -1150,12 +1150,29 @@ function skin(p, kind) {
 }
 /* 12/27 대표님 휴대폰(광장): 서 있는데 무릎까지 바닥에 박혀 보였다 → 서 있을 땐 매 프레임 발목뼈를 바닥 위로 맞추고, 한 번이라도 고쳐 준 일이 생기면 앱으로 진단을 보낸다 */
 const _footV = new THREE.Vector3();
+/* 1/2 진단: 위 제목 '추모 광장'을 5번 누르면 휴대폰 그래픽 정보와 내 캐릭터 높이를 화면에 띄운다(대표님 휴대폰에서만 박혀 보이는 원인 찾기) */
+{ let n = 0, t0 = 0, box = null; const br = document.querySelector('.brand');
+  if (br) br.style.pointerEvents = 'auto';
+  if (br) br.addEventListener('click', () => { const t = performance.now(); n = t - t0 < 1500 ? n + 1 : 1; t0 = t; if (n < 5 || box) return;
+    box = document.createElement('pre'); box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(max(12px,env(safe-area-inset-top)) + 70px);z-index:99;background:rgba(0,0,0,.82);color:#9f9;font:12px/1.45 monospace;padding:10px;border-radius:10px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(box);
+    const gl = renderer.getContext(); let gpu = ''; try { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
+    const hp = gl.getShaderPrecisionFormat(gl.VERTEX_SHADER, gl.HIGH_FLOAT), c = renderer.capabilities;
+    const fixed = `버전 0102 · ${gpu}\nWebGL${c.isWebGL2 ? 2 : 1} 깊이 ${gl.getParameter(gl.DEPTH_BITS)}비트 · 정점 highp ${hp && hp.precision} · 정점텍스처 ${c.maxVertexTextures} · floatVT ${c.floatVertexTextures}`;
+    setInterval(() => { const m = me; box.textContent = fixed + `\n모습 ${m.kind || m.look || '?'} · 앉음 ${!!m.sit} · 바닥 ${m.root.position.y.toFixed(2)} · 몸 ${m.model ? m.model.position.y.toFixed(2) : '-'}\n발목 ${m._footY != null ? m._footY.toFixed(2) : '-'} · 무릎 ${m._kneeY != null ? m._kneeY.toFixed(2) : '-'} · 발목보정 ${m._footFixN || 0} · 무릎보정 ${m._kneeFixN || 0}\n(이 화면을 찍어 보내 주세요)`; }, 400); }); }
 function footGround(p) {
   p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
-  if (!p.feet) { p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
+  // 1/2 발목뼈를 처음 한 번만 찾아 두면 모델이 다 불러와지기 전(뼈 없음)이나 모습을 바꾼 뒤(옛 모델 뼈)에 안전장치가 꺼져 있었다 → 모델이 바뀌면 다시 찾는다
+  if (p.feetFor !== p.model) { p.feetFor = p.model; p._legB = null; p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
   if (!p.feet.length) return;
   p.root.updateMatrixWorld(true); let fy = Infinity; for (const b of p.feet) { b.getWorldPosition(_footV); fy = Math.min(fy, _footV.y); }
-  const g = p.root.position.y; p._footFix = fy < g + 0.03; if (p._footFix) { p.model.position.y += g + 0.07 - fy;
+  const g = p.root.position.y;
+  // 1/2 대표님 휴대폰(최신 앱)에서 또 무릎까지 박혀 보였다(발목 보정 기록 0건). 발목은 바닥 위인데 무릎이 굽어 내려간 경우까지 잡는다: 서 있는데 무릎뼈가 바닥에서 25cm 안이면 다리 뼈를 곧게 돌려놓는다
+  if (!p._legB) { p._legB = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_(Thigh|Calf)$/.test(o.name)) p._legB.push([o, o.quaternion.clone()]); }); }
+  let ky = Infinity; for (const [b] of p._legB) if (/Calf/.test(b.name)) { b.getWorldPosition(_footV); ky = Math.min(ky, _footV.y); }
+  p._kneeY = ky - g; p._footY = fy - g;
+  if (ky < g + 0.25 && p._legB.length) { for (const [b, q] of p._legB) b.quaternion.copy(q); p.root.updateMatrixWorld(true); p._kneeFixN = (p._kneeFixN || 0) + 1; fy = Infinity; for (const b of p.feet) { b.getWorldPosition(_footV); fy = Math.min(fy, _footV.y); }
+    if (!p._kneeRep) { p._kneeRep = 1; try { if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(JSON.stringify({ type: 'webError', kind: 'diag', msg: '[무릎 보정] plaza ' + (p.kind || p.look || '') + ' ' + (ky - g).toFixed(2), page: 'plaza.html', ua: navigator.userAgent.slice(0, 150) })); } catch (e) {} } }
+  p._footFix = fy < g + 0.03; if (p._footFix) { p._footFixN = (p._footFixN || 0) + 1; p.model.position.y += g + 0.07 - fy;
     if (!p._footRep && fy < g - 0.1) { p._footRep = 1; try { const o = JSON.stringify({ type: 'webError', kind: 'diag', msg: '[발 높이 보정] ' + location.pathname.split('/').pop() + ' ' + (p.kind || p.look || '') + ' ' + (fy - g).toFixed(2), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) }); if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(o); } catch (e) {} } } }
 function skinTick(p, dt, moving) {
   if (!p.mixer) return;
