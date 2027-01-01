@@ -161,7 +161,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="/js/fb.js?v=20"></script>
-<script src="/js/site.js?v=36"></script>
+<script src="/js/site.js?v=37"></script>
 <script>
 (async () => {
   // 12/11: 먼저 쓰고, 보낼 때 로그인할지 고른다(급한 분은 로그인 없이). 쓰던 내용은 이 브라우저에 저절로 저장돼 로그인하고 돌아와도 그대로다.
@@ -288,7 +288,8 @@
     $('#go').disabled = true; msg('저장하는 중이에요…');
     try {
       const isNew = !id;
-      const r = await GG.call('saveBugo', { bugo: b, id: id || undefined });
+      const srcOf = () => { try { const o = JSON.parse(localStorage.getItem('gg-src') || 'null'); return o && Date.now() - o.t < 30 * 86400e3 ? o.f : 'direct'; } catch (e) { return 'direct'; } };
+      const r = await GG.call('saveBugo', id ? { bugo: b, id } : { bugo: b, src: srcOf() });
       id = r.id;
       if (isNew) { step('web_bugo_sent'); adsDone(); }
       const file = $('#photo').files[0];

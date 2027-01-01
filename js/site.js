@@ -131,7 +131,10 @@ window.figBrowser = (box, figs, card, opts) => {
     // 12/23 구글 광고(gad)·메타 광고(meta)·뉴스와이어·인스타도 센다. 구글 광고는 주소에 gclid가 붙어 오면 알아본다.
     if (!f && qs.get('gclid')) f = 'gad';
     if (!f && qs.get('fbclid')) f = /instagram/i.test(document.referrer || '') ? 'ig' : 'meta';
-    if (!['bugo', 'memo', 'qr', 'blog', 'nad', 'gad', 'gad2', 'meta', 'newswire', 'ig', 'youtube'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
+    if (!['bugo', 'memo', 'qr', 'blog', 'nad', 'gad', 'gad2', 'meta', 'newswire', 'ig', 'youtube'].includes(f)) return;
+    // 1/1 처음 들어온 경로를 30일 동안 기억해 두고, 웹에서 부고장을 새로 만들 때 함께 보낸다(경로 이름만, 개인 정보 없음)
+    try { const o = JSON.parse(localStorage.getItem('gg-src') || 'null'); if (!o || !(Date.now() - o.t < 30 * 86400e3)) localStorage.setItem('gg-src', JSON.stringify({ f, t: Date.now() })); } catch (e) {}
+    if (sessionStorage.getItem('ref-' + f)) return;
     sessionStorage.setItem('ref-' + f, '1');
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
   } catch (e) {}
