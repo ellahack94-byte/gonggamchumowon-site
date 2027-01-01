@@ -131,7 +131,7 @@ window.figBrowser = (box, figs, card, opts) => {
     // 12/23 구글 광고(gad)·메타 광고(meta)·뉴스와이어·인스타도 센다. 구글 광고는 주소에 gclid가 붙어 오면 알아본다.
     if (!f && qs.get('gclid')) f = 'gad';
     if (!f && qs.get('fbclid')) f = /instagram/i.test(document.referrer || '') ? 'ig' : 'meta';
-    if (!['bugo', 'memo', 'qr', 'blog', 'nad', 'gad', 'meta', 'newswire', 'ig'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
+    if (!['bugo', 'memo', 'qr', 'blog', 'nad', 'gad', 'gad2', 'meta', 'newswire', 'ig', 'youtube'].includes(f) || sessionStorage.getItem('ref-' + f)) return;
     sessionStorage.setItem('ref-' + f, '1');
     fetch('https://asia-northeast3-gonggam-chumowon.cloudfunctions.net/web?ref=' + f, { mode: 'no-cors', keepalive: true }).catch(() => {});
   } catch (e) {}
