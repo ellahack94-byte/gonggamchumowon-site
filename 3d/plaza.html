@@ -1158,8 +1158,20 @@ const _footV = new THREE.Vector3();
     const gl = renderer.getContext(); let gpu = ''; try { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
     const hp = gl.getShaderPrecisionFormat(gl.VERTEX_SHADER, gl.HIGH_FLOAT), c = renderer.capabilities;
     const fixed = `버전 0102 · ${gpu}\nWebGL${c.isWebGL2 ? 2 : 1} 깊이 ${gl.getParameter(gl.DEPTH_BITS)}비트 · 정점 highp ${hp && hp.precision} · 정점텍스처 ${c.maxVertexTextures} · floatVT ${c.floatVertexTextures}`;
-    setInterval(() => { const m = me; box.textContent = fixed + `\n모습 ${m.kind || m.look || '?'} · 앉음 ${!!m.sit} · 바닥 ${m.root.position.y.toFixed(2)} · 몸 ${m.model ? m.model.position.y.toFixed(2) : '-'}\n발목 ${m._footY != null ? m._footY.toFixed(2) : '-'} · 무릎 ${m._kneeY != null ? m._kneeY.toFixed(2) : '-'} · 발목보정 ${m._footFixN || 0} · 무릎보정 ${m._kneeFixN || 0}\n(이 화면을 찍어 보내 주세요)`; }, 400); }); }
+    setInterval(() => { const m = me; box.textContent = fixed + `\n모습 ${m.kind || m.look || '?'} · 앉음 ${!!m.sit} · 바닥 ${m.root.position.y.toFixed(2)} · 몸 ${m.model ? m.model.position.y.toFixed(2) : '-'}\n발목 ${m._footY != null ? m._footY.toFixed(2) : '-'} · 무릎 ${m._kneeY != null ? m._kneeY.toFixed(2) : '-'} · 발목보정 ${m._footFixN || 0} · 무릎보정 ${m._kneeFixN || 0}\n가장 낮은 뼈 ${m._lowY != null ? m._lowY.toFixed(2) : '-'} · 바닥 아래 막음 ${m._nbN || 0}\n(이 화면을 찍어 보내 주세요)`; }, 400); }); }
+/* 1/2 대표님: "원천적으로 이런 문제가 안 생기게" → 원칙 하나: 서 있든 앉든 눕든, 사람·반려동물의 어떤 뼈도 그 자리 바닥 아래로 내려갈 수 없다.
+   뼈 이름에 기대지 않고 모델의 모든 뼈를 매 프레임(화면을 그리기 바로 전, 모든 자세 계산이 끝난 뒤) 재서 바닥 밑이면 그만큼 올린다. 모델이 바뀌면 뼈를 다시 찾는다. */
+const PEOPLE = new Set(), _nbV = new THREE.Vector3();
+function neverBelow(p) {
+  if (!p.model || !p.root) return; if (!p.root.parent) { PEOPLE.delete(p); return; }
+  if (p._allFor !== p.model) { p._allFor = p.model; p._allB = []; p.model.traverse((o) => { if (o.isBone) p._allB.push(o); }); }
+  if (!p._allB.length) return;
+  p.root.updateMatrixWorld(true); let m = Infinity; for (const b of p._allB) { b.getWorldPosition(_nbV); if (_nbV.y < m) m = _nbV.y; }
+  const g = p.root.position.y; p._lowY = m - g;
+  if (m < g - 0.02) { p.model.position.y += (g - m) / (p.root.scale.y || 1); p._nbN = (p._nbN || 0) + 1;
+    if (!p._nbRep) { p._nbRep = 1; try { if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(JSON.stringify({ type: 'webError', kind: 'diag', msg: '[바닥 아래 막음] ' + location.pathname.split('/').pop() + ' ' + (p.kind || p.look || '') + ' ' + (m - g).toFixed(2), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) })); } catch (e) {} } } }
 function footGround(p) {
+  PEOPLE.add(p);
   p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
   // 1/2 발목뼈를 처음 한 번만 찾아 두면 모델이 다 불러와지기 전(뼈 없음)이나 모습을 바꾼 뒤(옛 모델 뼈)에 안전장치가 꺼져 있었다 → 모델이 바뀌면 다시 찾는다
   if (p.feetFor !== p.model) { p.feetFor = p.model; p._legB = null; p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
@@ -1891,6 +1903,7 @@ renderer.setAnimationLoop(() => {
   // 카메라가 언덕이나 땅 속으로 들어가 화면이 하얗게 되지 않게
   atmosFrame(t, dt);
   { const floor = hillY(camera.position.x, camera.position.z) + 1.0; if (camera.position.y < floor) camera.position.y = floor; }
+  for (const p of PEOPLE) neverBelow(p);
   if (composer && bloomOn) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
@@ -1993,7 +2006,8 @@ for (const k of ['board', 'screen', 'notice', 'map']) { const [x, z] = hubAt({ b
 const _sitAx = new THREE.Vector3(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
 function sitTurn(b, ax, a) { b.parent.getWorldQuaternion(_sq2); _sq.setFromAxisAngle(ax, a); b.quaternion.premultiply(_sq2.clone().invert().multiply(_sq).multiply(_sq2)); }
 function benchSitFrame() {
-  if (me.sit && me.target) { me.sit = false; me.sitAt = null; if (me.model) me.model.position.y = 0; }
+  // 1/2 원칙: 앉은 자세는 그 자리에서만. 느린 휴대폰에선 '갈 곳'이 생겼다가 같은 순간 도착해 사라져 일어서기를 건너뛰고, 앉은 자세(몸 40cm 내림·다리 굽힘) 그대로 서 있어 무릎이 바닥에 박혀 보였다 → 자리에서 25cm만 벗어나도 어떤 길로 움직였든 일어선다
+  if (me.sit && (me.target || !me.sitAt || Math.hypot(me.root.position.x - me.sitAt.seat.x, me.root.position.z - me.sitAt.seat.z) > 0.25)) { me.sit = false; me.sitAt = null; if (me.model) me.model.position.y = 0; }
   if (me.sitAt && !me.sit && !me.target) { me.root.position.copy(me.sitAt.seat); me.root.rotation.y = me.sitAt.rot; me.sit = true; toast('앉았어요. 땅을 누르면 일어나요'); }
   if (me.sit && me.model) {
     // 12/26 모습(사람)을 바꾸면 옛 모델의 다리 뼈를 계속 잡고 있어 다리는 안 굽고 몸만 0.42 내려가 바닥에 박혔다 → 모델마다 다리 뼈·엉덩이 높이를 따로 잡는다

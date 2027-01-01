@@ -418,7 +418,19 @@ function skin(p, kind = 'man') {
 }
 /* 12/27 대표님 휴대폰(광장): 서 있는데 무릎까지 바닥에 박혀 보였다 → 서 있을 땐 매 프레임 발목뼈를 바닥 위로 맞추고, 한 번이라도 고쳐 준 일이 생기면 앱으로 진단을 보낸다 */
 const _footV = new THREE.Vector3();
+/* 1/2 대표님: "원천적으로 이런 문제가 안 생기게" → 원칙 하나: 서 있든 앉든 눕든, 사람·반려동물의 어떤 뼈도 그 자리 바닥 아래로 내려갈 수 없다.
+   뼈 이름에 기대지 않고 모델의 모든 뼈를 매 프레임(화면을 그리기 바로 전, 모든 자세 계산이 끝난 뒤) 재서 바닥 밑이면 그만큼 올린다. 모델이 바뀌면 뼈를 다시 찾는다. */
+const PEOPLE = new Set(), _nbV = new THREE.Vector3();
+function neverBelow(p) {
+  if (!p.model || !p.root) return; if (!p.root.parent) { PEOPLE.delete(p); return; }
+  if (p._allFor !== p.model) { p._allFor = p.model; p._allB = []; p.model.traverse((o) => { if (o.isBone) p._allB.push(o); }); }
+  if (!p._allB.length) return;
+  p.root.updateMatrixWorld(true); let m = Infinity; for (const b of p._allB) { b.getWorldPosition(_nbV); if (_nbV.y < m) m = _nbV.y; }
+  const g = p.root.position.y; p._lowY = m - g;
+  if (m < g - 0.02) { p.model.position.y += (g - m) / (p.root.scale.y || 1); p._nbN = (p._nbN || 0) + 1;
+    if (!p._nbRep) { p._nbRep = 1; try { if (window.ChumowonApp && window.ChumowonApp.postMessage) window.ChumowonApp.postMessage(JSON.stringify({ type: 'webError', kind: 'diag', msg: '[바닥 아래 막음] ' + location.pathname.split('/').pop() + ' ' + (p.kind || p.look || '') + ' ' + (m - g).toFixed(2), page: location.pathname.split('/').pop(), ua: navigator.userAgent.slice(0, 150) })); } catch (e) {} } } }
 function footGround(p) {
+  PEOPLE.add(p);
   p._footFix = false; if (!p.model || !p.root || p.sit || p.lie || (p.lieK && p.lieK > 0.02)) return;
   // 1/2 발목뼈를 처음 한 번만 찾아 두면 모델이 다 불러와지기 전(뼈 없음)이나 모습을 바꾼 뒤(옛 모델 뼈)에 안전장치가 꺼져 있었다 → 모델이 바뀌면 다시 찾는다
   if (p.feetFor !== p.model) { p.feetFor = p.model; p._legB = null; p.feet = []; p.model.traverse((o) => { if (o.isBone && /^(L|R)_Foot$/.test(o.name)) p.feet.push(o); }); }
@@ -1008,7 +1020,8 @@ function townFrame(dt, t) {
   { const off = controls.target.clone().sub(me.root.position); off.y = 0; const Lo = off.length(); if (Lo > 16) { const back = off.setLength(Lo - 16); controls.target.sub(back); camera.position.sub(back); } if (camera.position.y < 0.6) camera.position.y = 0.6; } // 12/14 화면은 자유롭게 옮기되 내 자리에서 16m 안
   const z = zoneOf(me.root.position); if (z !== curZone) { curZone = z; renderChips(); }
   if (me.sitAt && !me.target && !me.sit) { me.root.position.copy(me.sitAt.pos); me.root.rotation.y = me.sitAt.rot; me.sit = true; renderChips(); toast('앉았어요. "일어나기"로 일어나요'); }
-  if (me.sit && me.target) standUp();
+  // 1/2 원칙: 앉은 자세는 그 자리에서만. 느린 휴대폰에선 '갈 곳'이 생겼다가 같은 순간 도착해 사라져 일어서기를 건너뛰고, 앉은 자세(몸 40cm 내림·다리 굽힘) 그대로 서 있어 무릎이 바닥에 박혀 보였다 → 자리에서 25cm만 벗어나도 어떤 길로 움직였든 일어선다
+  if (me.sit && (me.target || !me.sitAt || Math.hypot(me.root.position.x - me.sitAt.pos.x, me.root.position.z - me.sitAt.pos.z) > 0.25)) standUp();
   if (me.sit && me.model) { me.model.position.y = -(me.sitDrop ?? 0.42) + (me.sitAt && me.sitAt.h ? me.sitAt.h - 0.45 : 0); me.root.updateMatrixWorld(true); _axS.set(1, 0, 0).applyQuaternion(me.root.quaternion);
     if (!me.legB) { me.legB = {}; me.model.traverse((o) => { if (o.isBone && ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf'].includes(o.name)) me.legB[o.name] = o; }); }
     for (const n of ['L_Thigh', 'R_Thigh']) if (me.legB[n]) { me.legB[n].updateMatrixWorld(true); turnBoneWorld(me.legB[n], _axS, -1.45); }
@@ -1102,6 +1115,7 @@ renderer.setAnimationLoop(() => {
   LANT.forEach((l) => { l.position.y = 0.35 + Math.sin(t * 0.8 + l.userData.ph) * 0.06; });
   if (!reduceMotion) { for (let i = 0; i < FLY; i++) { const b = flyBase[i]; flyPos[i * 3] = b[0] + Math.sin(t * 0.4 + b[3]) * 0.8; flyPos[i * 3 + 1] = b[1] + Math.sin(t * 0.9 + b[3] * 2) * 0.35; flyPos[i * 3 + 2] = b[2] + Math.cos(t * 0.35 + b[3]) * 0.8; } flyGeo.attributes.position.needsUpdate = true; }
   ringMark.material.opacity = 0.55 + Math.sin(t * 2.4) * 0.25;
+  for (const p of PEOPLE) neverBelow(p);
   controls.update(); if (composer && !lowQ) composer.render(); else renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
