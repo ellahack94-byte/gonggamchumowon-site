@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<script>/* 1/2: 휴대폰이 옛 화면을 10분 쓰던 문제 → 열 때마다 최신판 번호를 확인해 다르면 바로 최신판으로 다시 연다 */(function(){var B='20270102b';try{var u=new URL(location.href);fetch('/3d/ver.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=(t||'').trim();if(t&&t!==B&&u.searchParams.get('v')!==t){u.searchParams.set('v',t);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
+<script>/* 1/2: 휴대폰이 옛 화면을 10분 쓰던 문제 → 열 때마다 최신판 번호를 확인해 다르면 바로 최신판으로 다시 연다 */(function(){if(location.hostname==='127.0.0.1')return;/* 앱 안 사본은 앱 업데이트로만 바뀜 */var B='20270102b';try{var u=new URL(location.href);fetch('/3d/ver.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=(t||'').trim();if(t&&t!==B&&u.searchParams.get('v')!==t){u.searchParams.set('v',t);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>추모 광장 · 공감 추모원</title>
